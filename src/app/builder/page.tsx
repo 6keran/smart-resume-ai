@@ -4001,7 +4001,7 @@ function ResumeBuilderContent() {
                         id: `cert_${Date.now()}`,
                         name: '',
                         issuer: '',
-                        date: '2024',
+                        date: '',
                         type: 'Certification',
                       },
                     ])

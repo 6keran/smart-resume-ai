@@ -10,7 +10,9 @@
  * - Safe to run against fresh or already-populated databases.
  */
 
+import { SEED_COURSES } from '../src/server/db/checklists.mjs';
 import pg from 'pg';
+import { learningTableDefinitions } from '../src/server/db/learningSchema.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -438,11 +440,13 @@ const TABLE_SCHEMAS = [
       CREATE TABLE IF NOT EXISTS job_applications (
         id TEXT PRIMARY KEY,
         user_id TEXT NOT NULL,
-        job_id TEXT NOT NULL,
+        job_id TEXT,
         job_title TEXT NOT NULL,
         company TEXT NOT NULL,
         location TEXT,
-        job_url TEXT NOT NULL,
+        source TEXT,
+        job_url TEXT,
+        applied_at TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'Applied',
         notes TEXT,
         resume_id TEXT,
@@ -694,6 +698,7 @@ const TABLE_SCHEMAS = [
       CREATE INDEX IF NOT EXISTS idx_uis_user ON user_interview_sessions(user_id);
     `,
   },
+  ...learningTableDefinitions(),
 ];
 
 async function initSchema() {
@@ -730,10 +735,9 @@ async function initSchema() {
     }
 
     const columnReconciliations = [
+      fs.readFileSync(new URL('./migrations/20261127_learning_postgres_compat.sql', import.meta.url), 'utf8'),
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS resume_id TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS applied_confirmed_at TEXT',
-      'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS description_snippet TEXT',
-      'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS salary TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS cover_letter TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS tailored_summary TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS checklist_state TEXT',
@@ -789,11 +793,10 @@ async function initSchema() {
       { name: 'Data Analysis', category: 'AI / Data', description: 'Pandas, NumPy, data cleaning, exploratory data analysis, statistics, and visualization.' },
     ];
 
-    const skillCheck = await client.query('SELECT COUNT(*) as c FROM skills_catalog');
-    if (parseInt(skillCheck.rows[0].c, 10) === 0) {
+    {
       const now = new Date().toISOString();
       for (const s of defaultSkills) {
-        const slug = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const slug = s.name === 'C#' ? 'c-sharp' : s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         await client.query(
           `INSERT INTO skills_catalog (id, name, slug, category, description, is_active, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, 1, $6, $6) ON CONFLICT (name) DO NOTHING`,
@@ -808,25 +811,16 @@ async function initSchema() {
       console.log(`✓ Default skills catalog seeded (${defaultSkills.length} skills).`);
     }
 
-    const defaultCourses = [
-      { id: 'crs_full_stack_dev', slug: 'full-stack-web-dev', title: 'Full-Stack Web Development Career Path', category: 'Software Engineering', description: 'Master modern full-stack development with Next.js, Node.js, TypeScript, and cloud deployment pipelines.', totalLessons: 12, durationMinutes: 360, level: 'Intermediate' },
-      { id: 'crs_react_ts_mastery', slug: 'modern-react-typescript', title: 'Modern React & TypeScript Mastery', category: 'Frontend Engineering', description: 'Deep dive into advanced React patterns, performance optimization, hooks architecture, and strict TypeScript.', totalLessons: 10, durationMinutes: 240, level: 'Advanced' },
-      { id: 'crs_python_ai_systems', slug: 'python-data-science-ai', title: 'Python for Data Science & AI Systems', category: 'Data & AI', description: 'Build production AI applications, understand LLM engineering, data manipulation, and modern Python tooling.', totalLessons: 15, durationMinutes: 450, level: 'Intermediate' },
-      { id: 'crs_system_design', slug: 'system-design-architecture', title: 'System Design & Scalable Architecture', category: 'Architecture', description: 'Learn distributed caching, microservices, load balancing, message queues, and high-concurrency architectures.', totalLessons: 8, durationMinutes: 300, level: 'Advanced' },
-      { id: 'crs_tech_interview_ats', slug: 'tech-interview-ats-prep', title: 'Technical Interview & ATS Strategy Bootcamp', category: 'Career Strategy', description: 'Ace technical hiring screens, behavioral interviews, coding challenges, and ATS optimization.', totalLessons: 6, durationMinutes: 180, level: 'All Levels' },
-    ];
-
-    const courseCheck = await client.query('SELECT COUNT(*) as c FROM courses');
-    if (parseInt(courseCheck.rows[0].c, 10) === 0) {
+    {
       const now = new Date().toISOString();
-      for (const c of defaultCourses) {
+      for (const c of SEED_COURSES) {
         await client.query(
           `INSERT INTO courses (id, slug, title, category, description, total_lessons, duration_minutes, level, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (slug) DO NOTHING`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,
           [c.id, c.slug, c.title, c.category, c.description, c.totalLessons, c.durationMinutes, c.level, now]
         );
       }
-      console.log(`✓ Default career courses seeded (${defaultCourses.length} courses).`);
+      console.log(`✓ Default career courses seeded (${SEED_COURSES.length} courses).`);
     }
 
     const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();

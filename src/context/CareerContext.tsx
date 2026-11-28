@@ -1,12 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useUserProfile } from '@/components/user/UserContext';
 import { usePathname } from 'next/navigation';
 import {
   SupportedSkill,
   UserSkill,
   AssessmentAttempt,
-  SkillCertificate,
 } from '@/types/skills';
 import { JobMatchResult } from '@/types/jobs';
 import {
@@ -27,9 +27,7 @@ interface CareerContextType {
   removeSkill: (id: string) => Promise<{ success: boolean; error?: string; skillName?: string; wasVerified?: boolean }>;
   refreshSkills: () => Promise<void>;
   claimSkill: (name: SupportedSkill) => void;
-  recordAssessmentResult: (attempt: AssessmentAttempt) => SkillCertificate | null;
-  certificates: SkillCertificate[];
-  getCertificateById: (id: string) => SkillCertificate | undefined;
+  recordAssessmentResult: (attempt: AssessmentAttempt) => void;
   metrics: DashboardMetrics;
   activities: ActivityLogItem[];
   addActivity: (type: ActivityLogItem['type'], title: string, description: string, meta?: ActivityLogItem['meta']) => void;
@@ -41,9 +39,11 @@ interface CareerContextType {
 const CareerContext = createContext<CareerContextType | undefined>(undefined);
 
 export function CareerProvider({ children }: { children: React.ReactNode }) {
+  const {user}=useUserProfile();
+  const owner=user?.id;
+  const activeRequest=useRef(0);
   const pathname = usePathname();
   const [skills, setSkills] = useState<UserSkill[]>(INITIAL_USER_SKILLS);
-  const [certificates, setCertificates] = useState<SkillCertificate[]>([]);
   const [metrics, setMetrics] = useState<DashboardMetrics>(INITIAL_METRICS);
   const [activities, setActivities] = useState<ActivityLogItem[]>(INITIAL_ACTIVITIES);
   const [jobMatches, setJobMatches] = useState<JobMatchResult[]>([]);
@@ -53,48 +53,23 @@ export function CareerProvider({ children }: { children: React.ReactNode }) {
     pathname === '/register' ||
     Boolean(pathname?.startsWith('/admin'));
 
-  // Load skills from persistent API or local storage fallback
   const refreshSkills = useCallback(async () => {
-    // If on public/admin route or browser has no session, skip network request
-    if (
-      typeof window !== 'undefined' &&
-      (isPublicOrAdmin || !document.cookie.includes('sra_user_session='))
-    ) {
-      try {
-        const savedSkills = localStorage.getItem('sra_skills');
-        if (savedSkills) setSkills(JSON.parse(savedSkills));
-      } catch {}
-      return;
-    }
-
+    const current=++activeRequest.current;
+    if (!owner || isPublicOrAdmin) {setSkills([]);return;}
     try {
-      const res = await fetch('/api/user/skills', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.skills && Array.isArray(data.skills) && data.skills.length > 0) {
-          setSkills(data.skills);
-          return;
-        }
+      const response=await fetch('/api/user/skills',{cache:'no-store'});
+      if(response.ok){
+        const data=await response.json();
+        if(current===activeRequest.current && Array.isArray(data.skills)) setSkills(data.skills);
       }
-    } catch {
-      // ignore
-    }
-
-    try {
-      const savedSkills = localStorage.getItem('sra_skills');
-      if (savedSkills) setSkills(JSON.parse(savedSkills));
     } catch {}
-  }, [isPublicOrAdmin]);
+  },[owner,isPublicOrAdmin]);
 
   useEffect(() => {
-    if (!isPublicOrAdmin) {
-      refreshSkills();
-    }
+    setSkills([]);
+    refreshSkills();
 
     try {
-      const savedCerts = localStorage.getItem('sra_certs');
-      if (savedCerts) setCertificates(JSON.parse(savedCerts));
-
       const savedMatches = localStorage.getItem('sra_matches');
       if (savedMatches) setJobMatches(JSON.parse(savedMatches));
     } catch {
@@ -102,21 +77,8 @@ export function CareerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isPublicOrAdmin, refreshSkills]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('sra_skills', JSON.stringify(skills));
-    } catch {
-      // ignore
-    }
-  }, [skills]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('sra_certs', JSON.stringify(certificates));
-    } catch {
-      // ignore
-    }
-  }, [certificates]);
+
 
   const addSkill = async (
     name: SupportedSkill,
@@ -211,25 +173,8 @@ export function CareerProvider({ children }: { children: React.ReactNode }) {
     addActivity('skill_claimed', `Skill Claimed: ${name}`, 'Marked as claimed, ready for assessment.');
   };
 
-  const recordAssessmentResult = (attempt: AssessmentAttempt): SkillCertificate | null => {
-    let cert: SkillCertificate | null = null;
-
+  const recordAssessmentResult = (attempt: AssessmentAttempt) => {
     if (attempt.passed) {
-      const certId = `SRA-VER-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-      cert = {
-        id: certId,
-        verificationCode: certId,
-        userName: 'Candidate',
-        skill: attempt.skill,
-        score: attempt.score,
-        passingScore: 7,
-        issuedAt: new Date().toISOString().split('T')[0],
-        verificationStatus: 'VERIFIED',
-        issuer: 'Smart Resume AI Career Intelligence',
-      };
-
-      setCertificates((prev) => [cert!, ...prev]);
-
       // Update skill status to verified
       setSkills((prev) =>
         prev.map((s) =>
@@ -239,7 +184,6 @@ export function CareerProvider({ children }: { children: React.ReactNode }) {
                 status: 'verified',
                 verifiedDate: new Date().toISOString().split('T')[0],
                 score: attempt.score,
-                certificateId: certId,
               }
             : s
         )
@@ -255,7 +199,7 @@ export function CareerProvider({ children }: { children: React.ReactNode }) {
       addActivity(
         'skill_verified',
         `${attempt.skill} Skill Verified`,
-        `Passed 10-question assessment with score ${attempt.score}/10. Issued Certificate ${certId}.`,
+        `Passed the assessment with score ${attempt.score}.`,
         { skillName: attempt.skill, score: attempt.score }
       );
     } else {
@@ -267,16 +211,11 @@ export function CareerProvider({ children }: { children: React.ReactNode }) {
       addActivity(
         'assessment_completed',
         `${attempt.skill} Assessment Completed`,
-        `Completed assessment with score ${attempt.score}/10 (Passing is 7/10).`,
+        `Completed the assessment with score ${attempt.score}.`,
         { skillName: attempt.skill, score: attempt.score }
       );
     }
 
-    return cert;
-  };
-
-  const getCertificateById = (id: string): SkillCertificate | undefined => {
-    return certificates.find((c) => c.id === id || c.verificationCode === id);
   };
 
   const addActivity = (
@@ -331,8 +270,6 @@ export function CareerProvider({ children }: { children: React.ReactNode }) {
         refreshSkills,
         claimSkill,
         recordAssessmentResult,
-        certificates,
-        getCertificateById,
         metrics,
         activities,
         addActivity,

@@ -1,0 +1,1358 @@
+{
+  "checkedAt": "2026-11-26T15:25:56.265Z",
+  "sources": [
+    {
+      "id": "programming-historian",
+      "name": "Programming Historian",
+      "domain": "programminghistorian.org",
+      "entry": "https://programminghistorian.org/en/lessons/",
+      "terms": "https://programminghistorian.org/en/about",
+      "attribution": "Programming Historian and the credited lesson authors · CC BY",
+      "items": [
+        {
+          "providerKey": "10.46430/phpt0045",
+          "url": "https://programminghistorian.org/pt/licoes/git-ferramenta-metodologica-projetos-historia-1",
+          "title": "Git como ferramenta metodológica em projetos de História (parte 1)",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0045",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "Eric Brasil",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Git"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0045",
+          "url": "https://programminghistorian.org/en/lessons/extracting-keywords",
+          "title": "Using Gazetteers to Extract Sets of Keywords from Free-Flowing Texts",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0045",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Adam Crymble",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0054",
+          "url": "https://programminghistorian.org/en/lessons/intro-to-powershell",
+          "title": "Introduction to the Windows Command Line with PowerShell",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0054",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Ted Dawson",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "PowerShell"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0076",
+          "url": "https://programminghistorian.org/en/lessons/getting-started-with-mysql-using-r",
+          "title": "Introduction to MySQL with R",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0076",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Jeff Blackadar",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "MySQL"
+            },
+            {
+              "type": "skill",
+              "key": "R"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phfr0013",
+          "url": "https://programminghistorian.org/fr/lecons/redaction-durable-avec-pandoc-et-markdown",
+          "title": "Rédaction durable avec Pandoc et Markdown",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phfr0013",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "fr",
+            "format": "Self-paced tutorial",
+            "attribution": "Dennis Tenen, Grant Wythoff",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Markdown"
+            },
+            {
+              "type": "skill",
+              "key": "Pandoc"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phfr0015",
+          "url": "https://programminghistorian.org/fr/lecons/installation-modules-python-pip",
+          "title": "Installation de bibliothèques Python avec pip",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phfr0015",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "fr",
+            "format": "Self-paced tutorial",
+            "attribution": "Fred Gibbs",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Python"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0044",
+          "url": "https://programminghistorian.org/pt/licoes/aplicacao-web-interativa-r-shiny-leaflet",
+          "title": "Criando uma aplicação Web interativa com R e Shiny",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0044",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "Yann Ryan",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "R"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phes0056",
+          "url": "https://programminghistorian.org/es/lecciones/publicar-archivos-tei-ceteicean",
+          "title": "Introducción a la publicación web de archivos TEI con CETEIcean",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phes0056",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "es",
+            "format": "Self-paced tutorial",
+            "attribution": "Gabriel Calarco, Gimena del Río Riande",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "TEI"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0039",
+          "url": "https://programminghistorian.org/pt/licoes/georreferenciamento-qgis",
+          "title": "Georreferenciamento com o QGIS 3.20",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0039",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "Jim Clifford, Josh MacFadyen, Daniel Macfarlane",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "QGIS"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phes0045",
+          "url": "https://programminghistorian.org/es/lecciones/construir-repositorio-de-fuentes",
+          "title": "Construir un repositorio de fuentes históricas con Omeka Classic",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phes0045",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "es",
+            "format": "Self-paced tutorial",
+            "attribution": "Jairo Antonio Melo Flórez",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Omeka"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0065",
+          "url": "https://programminghistorian.org/en/lessons/fetch-and-parse-data-with-openrefine",
+          "title": "Fetching and Parsing Data from the Web with OpenRefine",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0065",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Evan Peter Williamson",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "OpenRefine"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0088",
+          "url": "https://programminghistorian.org/en/lessons/working-with-batches-of-pdf-files",
+          "title": "Working with batches of PDF files",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0088",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Moritz Mähr",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0001",
+          "url": "https://programminghistorian.org/en/lessons/automated-downloading-with-wget",
+          "title": "Automated Downloading with Wget",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0001",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Ian Milligan",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0052",
+          "url": "https://programminghistorian.org/en/lessons/installing-omeka",
+          "title": "Installing Omeka",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0052",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Jonathan Reeve",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Omeka"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0090",
+          "url": "https://programminghistorian.org/en/lessons/collaborative-blog-with-jekyll-github",
+          "title": "Running a Collaborative Research Website and Blog with Jekyll and GitHub",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0090",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Amanda Visconti, Brandon Walsh, Scholars' Lab Community",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0042",
+          "url": "https://programminghistorian.org/pt/licoes/analise-correspondencia-pesquisa-historica-R",
+          "title": "Análise de Correspondência para Pesquisa Histórica com R",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0042",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "Ryan Deschamps",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "R"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phfr0037",
+          "url": "https://programminghistorian.org/fr/lecons/visualisations-interactives-plotly",
+          "title": "Créer des visualisations interactives avec Plotly",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phfr0037",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "fr",
+            "format": "Self-paced tutorial",
+            "attribution": "Grace Di Méo",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phfr0006",
+          "url": "https://programminghistorian.org/fr/lecons/comprendre-les-expressions-regulieres",
+          "title": "Comprendre les expressions régulières",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phfr0006",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "fr",
+            "format": "Self-paced tutorial",
+            "attribution": "Doug Knox",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0007",
+          "url": "https://programminghistorian.org/pt/licoes/instalacao-linux",
+          "title": "Configurar um ambiente de desenvolvimento integrado para Python (Linux)",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0007",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "William J. Turkel, Adam Crymble",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Python"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0044",
+          "url": "https://programminghistorian.org/en/lessons/creating-network-diagrams-from-historical-sources",
+          "title": "From Hermeneutics to Data to Networks: Data Extraction and Network Visualization of Historical Sources",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0044",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Marten Düring",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0003",
+          "url": "https://programminghistorian.org/en/lessons/counting-frequencies",
+          "title": "Counting Word Frequencies with Python",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0003",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "William J. Turkel, Adam Crymble",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Python"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0019",
+          "url": "https://programminghistorian.org/en/lessons/windows-installation",
+          "title": "Setting Up an Integrated Development Environment for Python (Windows)",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0019",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "William J. Turkel, Adam Crymble",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Python"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0066",
+          "url": "https://programminghistorian.org/en/lessons/geocoding-qgis",
+          "title": "Geocoding Historical Data using QGIS",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0066",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Justin Colson",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "QGIS"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0031",
+          "url": "https://programminghistorian.org/pt/licoes/palavras-chave-contexto-usando-n-grams-python",
+          "title": "Palavras-chave em Contexto (Usando n-gramas) com Python",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0031",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "William J. Turkel, Adam Crymble",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "Python"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0033",
+          "url": "https://programminghistorian.org/pt/licoes/introducao-dados-abertos-conectados",
+          "title": "Introdução aos Dados Abertos Conectados",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0033",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "Jonathan Blaney",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0047",
+          "url": "https://programminghistorian.org/pt/licoes/download-automatico-wget",
+          "title": "Download Automático com Wget",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0047",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "Ian Milligan",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phfr0044",
+          "url": "https://programminghistorian.org/fr/lecons/edition-critique-continu-pt1",
+          "title": "L’édition critique en continu&amp;nbsp;: publier au rythme de l’encodage (Partie 1)",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phfr0044",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "fr",
+            "format": "Self-paced tutorial",
+            "attribution": "Clément Godbarge",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phfr0041",
+          "url": "https://programminghistorian.org/fr/lecons/vision-par-ordinateur-apprentissage-profond-pt1",
+          "title": "La vision par ordinateur pour les sciences humaines&amp;nbsp;: introduction à la classification d'images par apprentissage profond (partie 1)",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phfr0041",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "fr",
+            "format": "Self-paced tutorial",
+            "attribution": "Daniel van Strien, Kaspar Beelen, Melvin Wevers, Thomas Smits, Katherine McDonough",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0069",
+          "url": "https://programminghistorian.org/en/lessons/intro-to-twitterbots",
+          "title": "An Introduction to Twitterbots with Tracery",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0069",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Shawn Graham",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0135",
+          "url": "https://programminghistorian.org/en/lessons/iiif-images-and-manifests-github",
+          "title": "Creating and Hosting Basic IIIF Images and Manifests Using GitHub",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0135",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Kiran Mohammadi-Williams",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0043",
+          "url": "https://programminghistorian.org/en/lessons/corpus-analysis-with-antconc",
+          "title": "Corpus Analysis with Antconc",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0043",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Heather Froehlich",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phen0033",
+          "url": "https://programminghistorian.org/en/lessons/understanding-regular-expressions",
+          "title": "Understanding Regular Expressions",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phen0033",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Self-paced tutorial",
+            "attribution": "Doug Knox",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0035",
+          "url": "https://programminghistorian.org/pt/licoes/manipulacao-transformacao-dados-r",
+          "title": "Manipulação e transformação de dados com R",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0035",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "Nabeel Siddiqui",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "R"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0001",
+          "url": "https://programminghistorian.org/pt/licoes/preservar-os-seus-dados-de-investigacao",
+          "title": "Preservar os seus dados de investigação",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0001",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "James Baker",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        },
+        {
+          "providerKey": "10.46430/phpt0053",
+          "url": "https://programminghistorian.org/pt/licoes/visualizacao-basica-dados-tabulares-r",
+          "title": "Visualização básica de dados tabulares com R",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Crossref DOI 10.46430/phpt0053",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "pt",
+            "format": "Self-paced tutorial",
+            "attribution": "Diana Santos",
+            "license": "CC BY",
+            "access": "Free to read"
+          },
+          "facets": [
+            {
+              "type": "category",
+              "key": "Digital humanities"
+            },
+            {
+              "type": "skill",
+              "key": "R"
+            }
+          ],
+          "offers": [
+            {
+              "market": "GLOBAL",
+              "tier": "Published tutorial",
+              "access": "free",
+              "credential": "unknown",
+              "fee": "unknown",
+              "outcome": "verified",
+              "locator": "Publisher Diamond Open Access policy",
+              "checkedAt": "2026-11-26T15:25:56.265Z",
+              "expiresAt": "2026-12-26T15:25:56.265Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "software-carpentry",
+      "name": "Software Carpentry",
+      "domain": "swcarpentry.github.io",
+      "entry": "https://swcarpentry.github.io/sql-novice-survey/",
+      "terms": "https://github.com/swcarpentry/sql-novice-survey/blob/main/LICENSE.md",
+      "attribution": "Software Carpentry contributors · CC BY 4.0",
+      "items": [
+        {
+          "providerKey": "sql-novice-survey",
+          "url": "https://swcarpentry.github.io/sql-novice-survey/",
+          "title": "Databases and SQL",
+          "kind": "training",
+          "state": "verified",
+          "locator": "Official lesson title and setup",
+          "checkedAt": "2026-11-26T15:25:56.265Z",
+          "details": {
+            "language": "en",
+            "format": "Online lesson",
+            "license": "CC BY 4.0"
+          },
+          "facets": [
+            {
+              "type": "skill",
+              "key": "SQL"
+            },
+            {
+              "type": "category",
+              "key": "Data analysis"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

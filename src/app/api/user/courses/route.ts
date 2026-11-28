@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { courseId, lessonsCompleted } = body;
 
-    if (!courseId || typeof lessonsCompleted !== 'number') {
+    if (typeof courseId !== 'string' || !Number.isSafeInteger(lessonsCompleted)) {
       return NextResponse.json(
         { message: 'Course ID and lessonsCompleted (number) are required.' },
         { status: 400 }

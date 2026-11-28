@@ -64,6 +64,13 @@ async function runSuite() {
   // -------------------------------------------------------------
   // Test 1: Preservation of existing data (No tables reset)
   // -------------------------------------------------------------
+  if (!(await db.prepare('SELECT id FROM users LIMIT 1').get())) {
+    const now = new Date().toISOString();
+    const {user} = await registerUser({name:'Synthetic preservation fixture',email:'version-fixture@example.invalid',password:'Synthetic-test-only-305!'});
+    await saveResumeVersion(user.id,null,{personalInfo:{fullName:'Synthetic preservation fixture'},certifications:[]},'Fixture baseline');
+    await db.prepare("INSERT INTO job_applications (id,user_id,job_title,company,applied_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?)")
+      .run('version-fixture',user.id,'Synthetic role','Fixture employer',now,now,now);
+  }
   const existingUsers = (await db.prepare('SELECT COUNT(*) as c FROM users').get()).c;
   const existingResumes = (await db.prepare('SELECT COUNT(*) as c FROM resumes').get()).c;
   const existingApps = (await db.prepare('SELECT COUNT(*) as c FROM job_applications').get()).c;

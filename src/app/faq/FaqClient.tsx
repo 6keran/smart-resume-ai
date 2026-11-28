@@ -169,8 +169,7 @@ const FAQ_DATA: FaqCategory[] = [
         question: 'Do I receive a certificate after an assessment?',
         answer: (
           <span>
-            Yes. Achieving a score of 70% or higher on an assessment generates an authentic digital skill certificate. Each credential includes
-            a unique certificate ID, issue date, and a public verification link that you can share with hiring managers or display on your LinkedIn profile.
+            Assessments record your score and assessed skills. External learning providers set their own requirements and issue any certificates.
           </span>
         ),
       },
@@ -180,7 +179,7 @@ const FAQ_DATA: FaqCategory[] = [
         answer: (
           <span>
             Yes. If you do not pass an assessment or wish to benchmark your knowledge after additional study, you can retake the quiz. The system
-            records your highest verified score and updates your credential status accordingly.
+            records your assessment result on your dashboard.
           </span>
         ),
       },
@@ -197,7 +196,7 @@ const FAQ_DATA: FaqCategory[] = [
           <span>
             You can explore the platform, benchmark your ATS score with our <Link href="/ats-score" className="font-semibold text-[#111111] underline hover:opacity-80">ATS Score</Link> tool,
             and draft a resume in the builder without an account. Creating a free candidate account is required to save resumes to your cloud library,
-            save application records, maintain version snapshots, and earn verified skill certificates.
+            save application records, maintain version snapshots, and review skill assessment results.
           </span>
         ),
       },

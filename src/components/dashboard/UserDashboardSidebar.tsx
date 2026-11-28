@@ -42,6 +42,8 @@ export function UserDashboardSidebar({ user }: UserDashboardSidebarProps) {
 
   const primaryNavItems: Array<{ label: string; href: string; icon: any; badge?: string }> = [
     { label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
+    { label: 'Course discovery', href: '/dashboard/courses', icon: Compass },
+    { label: 'My Learning', href: '/dashboard/courses/my-learning', icon: Award },
     { label: 'Career Roadmap', href: '/guidance', icon: Compass },
     { label: 'My Career Data', href: '/dashboard/my-data', icon: Database },
     { label: 'Resume Builder', href: '/builder', icon: FileEdit },

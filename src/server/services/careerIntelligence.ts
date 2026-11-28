@@ -606,7 +606,7 @@ export async function performSkillGapAnalysis(
     ...(missingCriticalSkills.length > 0
       ? [`Master critical core skills: ${missingCriticalSkills.slice(0, 3).join(', ')}.`]
       : []),
-    'Take Smart Resume AI skill assessments to earn verified credentials for proven qualifications.',
+    'Take Smart Resume AI skill assessments to document your assessment results.',
     'Build an end-to-end portfolio project applying missing skills in realistic production workflows.',
     'Tailor resume bullet points using quantifiable metrics to prove business impact with your matched skills.',
   ];
@@ -827,8 +827,8 @@ export function generateLearningRoadmap(
     {
       id: 'step-cap-2',
       title: 'Pass Smart Resume AI Proctored Skill Assessments',
-      description: 'Take 10-question technical assessments under anti-cheat proctoring to earn cryptographic badges and elevate your hiring profile.',
-      skillsCovered: ['Proctored Assessment', 'Credentialing'],
+      description: 'Take 10-question technical assessments under anti-cheat proctoring to record your score and review your assessed skills.',
+      skillsCovered: ['Proctored Assessment'],
       estimatedHours: 4,
       completed: false,
       assessmentSkill: (['Python', 'JavaScript', 'React', 'Java', 'SQL'] as SupportedSkill[]).find((s) =>
@@ -866,7 +866,7 @@ export function generateLearningRoadmap(
     {
       id: 'm-4',
       phase: 'Phase 4',
-      title: 'Capstone Proof & Credential Verification',
+      title: 'Capstone Project & Skill Assessment',
       description: 'Prove competence through verified proctored evaluations and an impactful GitHub capstone repository.',
       estimatedWeeks: 2,
       steps: phase4Steps,
@@ -2174,7 +2174,7 @@ ${gapList}
 
 ### 3-Step Strategy to Prove Skill Mastery:
 1. **Focus on Hiring Requirements**: Master the core concepts of **${primarySkillToMaster}** and how they apply in ${curated ? curated.title : target} projects.
-2. **Earn Cryptographic Credentials**: Take our proctored evaluation to earn a verified certificate in [Skill Assessments](/skills).
+2. **Assess a skill**: Review your score in [Skill Assessments](/skills). Explore external training in [Course discovery](/dashboard/courses).
 3. **Apply in Projects**: Integrate newly verified skills directly into your portfolio projects.
 
 Start your skill verification now:
@@ -2219,7 +2219,7 @@ Start your skill verification now:
 ${nextActionsBlock}
 ### How I Can Guide You Today:
 1. **Resume Optimization**: Improve bullet points with the Google XYZ formula in the [Resume Builder](/builder) and check scores in the [ATS Score Checker](/ats-score).
-2. **Close Skill Gaps**: Practice and earn certificates in [Skill Assessments](/skills) and explore roadmaps in [Career Guidance](/guidance).
+2. **Close Skill Gaps**: Practice and assess your skills in [Skill Assessments](/skills) and explore roadmaps in [Career Guidance](/guidance).
 3. **Interview Practice**: Run mock technical and behavioral interviews in [AI Interview Preparation](/interview-prep).
 4. **Discover Jobs**: Filter entry-level and internship listings in [Job Opportunities](/jobs).
 

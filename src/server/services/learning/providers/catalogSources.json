@@ -1,0 +1,527 @@
+[
+  {
+    "id": "microsoft-beginner-curricula",
+    "providerId": "microsoft-open-curricula",
+    "name": "Microsoft",
+    "domain": "github.com",
+    "adapter": "github-curricula",
+    "entry": "https://github.com/microsoft/",
+    "listing": "https://api.github.com/search/repositories",
+    "organization": "microsoft",
+    "nameSuffix": "-for-beginners",
+    "origins": [
+      "https://api.github.com",
+      "https://github.com"
+    ],
+    "paths": [
+      "https://github.com/microsoft/"
+    ],
+    "terms": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
+    "attribution": "Microsoft and the credited curriculum authors. Each included repository identifies an MIT license.",
+    "reviewedAt": "2026-11-27T04:30:00.000Z",
+    "expiresAt": "2027-02-25T04:30:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "python-howtos",
+    "providerId": "python-software-foundation",
+    "name": "Python Software Foundation",
+    "domain": "docs.python.org",
+    "adapter": "sphinx-howtos",
+    "entry": "https://docs.python.org/3/howto/",
+    "listing": "https://docs.python.org/3/howto/index.html",
+    "origins": [
+      "https://docs.python.org"
+    ],
+    "paths": [
+      "https://docs.python.org/3/howto/"
+    ],
+    "terms": "https://docs.python.org/3/license.html",
+    "attribution": "Python Software Foundation and the credited Python documentation authors.",
+    "reviewedAt": "2026-11-27T04:30:00.000Z",
+    "expiresAt": "2027-02-25T04:30:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "hugging-face-agents",
+    "providerId": "hugging-face",
+    "name": "Hugging Face",
+    "domain": "huggingface.co",
+    "adapter": "agents-certificate",
+    "entry": "https://huggingface.co/learn/agents-course/",
+    "listing": "https://huggingface.co/learn/agents-course/unit0/introduction",
+    "origins": [
+      "https://huggingface.co"
+    ],
+    "paths": [
+      "https://huggingface.co/learn/agents-course/"
+    ],
+    "terms": "https://github.com/huggingface/agents-course/blob/main/LICENSE",
+    "attribution": "Hugging Face Agents Course contributors. Course source under Apache-2.0.",
+    "reviewedAt": "2026-11-27T04:30:00.000Z",
+    "expiresAt": "2027-02-25T04:30:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "swayam-catalog",
+    "providerId": "swayam",
+    "name": "SWAYAM",
+    "domain": "swayam.gov.in",
+    "adapter": "swayam-catalog",
+    "entry": "https://learn.swayam2.ac.in/unique-courses",
+    "listing": "https://learn.swayam2.ac.in/unique-courses",
+    "excludeCoordinators": [
+      "NPTEL",
+      "AICTE"
+    ],
+    "maxItems": 96,
+    "pageSize": 24,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 4500000,
+    "origins": [
+      "https://learn.swayam2.ac.in",
+      "https://onlinecourses.swayam2.ac.in"
+    ],
+    "paths": [
+      "https://learn.swayam2.ac.in/",
+      "https://onlinecourses.swayam2.ac.in/e-learning/preview/"
+    ],
+    "terms": "https://swayam.gov.in/about",
+    "attribution": "SWAYAM Ministry of Education (Government of India) and partner National Coordinators.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "aicte-swayam",
+    "providerId": "aicte",
+    "name": "AICTE (via SWAYAM)",
+    "domain": "aicte-india.org",
+    "adapter": "swayam-catalog",
+    "entry": "https://learn.swayam2.ac.in/unique-courses?nc=AICTE",
+    "listing": "https://learn.swayam2.ac.in/unique-courses",
+    "includeCoordinators": [
+      "AICTE"
+    ],
+    "maxItems": 24,
+    "pageSize": 12,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 4500000,
+    "origins": [
+      "https://learn.swayam2.ac.in",
+      "https://onlinecourses.swayam2.ac.in"
+    ],
+    "paths": [
+      "https://learn.swayam2.ac.in/",
+      "https://onlinecourses.swayam2.ac.in/e-learning/preview/"
+    ],
+    "terms": "https://swayam.gov.in/about",
+    "attribution": "All India Council for Technical Education (AICTE) National Coordinator on SWAYAM.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "nptel-catalog",
+    "providerId": "nptel",
+    "name": "NPTEL",
+    "domain": "nptel.ac.in",
+    "adapter": "nptel-catalog",
+    "entry": "https://nptel.ac.in/courses",
+    "listing": "https://nptel.ac.in/courses",
+    "maxItems": 96,
+    "pageSize": 24,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 4500000,
+    "origins": [
+      "https://nptel.ac.in"
+    ],
+    "paths": [
+      "https://nptel.ac.in/"
+    ],
+    "terms": "https://nptel.ac.in/faq",
+    "attribution": "NPTEL (IITs and IISc). Course contents are open under CC BY-NC-SA; optional exam certification applies.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "greatlearning-sitemap",
+    "providerId": "great-learning",
+    "name": "Great Learning Academy",
+    "domain": "mygreatlearning.com",
+    "adapter": "greatlearning-sitemap",
+    "entry": "https://www.mygreatlearning.com/academy",
+    "listing": "https://www.mygreatlearning.com/gl_academy_sitemap.xml",
+    "allowOriginRedirects": true,
+    "maxItems": 40,
+    "pageSize": 10,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 3000000,
+    "origins": [
+      "https://www.mygreatlearning.com"
+    ],
+    "paths": [
+      "https://www.mygreatlearning.com/"
+    ],
+    "terms": "https://www.mygreatlearning.com/terms",
+    "attribution": "Great Learning Academy. Free online course access; paid fee applies for optional certificates.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "mslearn-catalog-api",
+    "providerId": "microsoft-learn",
+    "name": "Microsoft Learn",
+    "domain": "learn.microsoft.com",
+    "adapter": "mslearn-catalog-api",
+    "entry": "https://learn.microsoft.com/en-us/training/",
+    "listing": "https://learn.microsoft.com/api/catalog/?locale=en-us&type=learningPaths,certifications",
+    "maxItems": 44,
+    "pageSize": 14,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 5000000,
+    "origins": [
+      "https://learn.microsoft.com"
+    ],
+    "paths": [
+      "https://learn.microsoft.com/en-us/training/",
+      "https://learn.microsoft.com/en-us/credentials/certifications/"
+    ],
+    "terms": "https://learn.microsoft.com/en-us/legal/termsofuse",
+    "attribution": "Microsoft Learn Catalog API for self-paced training and Microsoft Certifications.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "cognitiveclass-sitemap",
+    "providerId": "cognitive-class",
+    "name": "IBM Cognitive Class",
+    "domain": "cognitiveclass.ai",
+    "adapter": "cognitiveclass-sitemap",
+    "entry": "https://cognitiveclass.ai/courses",
+    "listing": "https://cognitiveclass.ai/sitemap.xml",
+    "maxItems": 20,
+    "pageSize": 10,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2500000,
+    "origins": [
+      "https://cognitiveclass.ai"
+    ],
+    "paths": [
+      "https://cognitiveclass.ai/"
+    ],
+    "terms": "https://cognitiveclass.ai/terms",
+    "attribution": "IBM Cognitive Class public course catalog.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "skillsbuild-credentials",
+    "providerId": "ibm-skillsbuild",
+    "name": "IBM SkillsBuild",
+    "domain": "skillsbuild.org",
+    "adapter": "skillsbuild-nextjs",
+    "entry": "https://skillsbuild.org/digital-credentials",
+    "listing": "https://skillsbuild.org/digital-credentials",
+    "allowSearch": true,
+    "maxItems": 48,
+    "pageSize": 16,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 3500000,
+    "origins": [
+      "https://skillsbuild.org"
+    ],
+    "paths": [
+      "https://skillsbuild.org/"
+    ],
+    "terms": "https://skillsbuild.org/terms-of-use",
+    "attribution": "IBM SkillsBuild Digital Credentials catalog.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "skillshop-exceedlms",
+    "providerId": "google-skillshop",
+    "name": "Google Skillshop",
+    "domain": "skillshop.exceedlms.com",
+    "adapter": "skillshop-exceedlms",
+    "entry": "https://skillshop.exceedlms.com/student/catalog",
+    "listing": "https://skillshop.exceedlms.com/student/catalog",
+    "allowOriginRedirects": true,
+    "maxItems": 16,
+    "pageSize": 8,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2000000,
+    "origins": [
+      "https://skillshop.exceedlms.com"
+    ],
+    "paths": [
+      "https://skillshop.exceedlms.com/student/"
+    ],
+    "terms": "https://policies.google.com/terms",
+    "attribution": "Google Skillshop (ExceedLMS). Free training and completion awards.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "saylor-moodle",
+    "providerId": "saylor-academy",
+    "name": "Saylor Academy",
+    "domain": "learn.saylor.org",
+    "adapter": "saylor-moodle",
+    "entry": "https://learn.saylor.org/course/index.php",
+    "listing": "https://learn.saylor.org/course/index.php",
+    "categories": [
+      "6",
+      "10",
+      "5",
+      "7",
+      "23",
+      "13",
+      "8",
+      "11",
+      "12",
+      "14",
+      "15",
+      "16",
+      "21",
+      "24",
+      "9"
+    ],
+    "maxItems": 45,
+    "pageSize": 15,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2000000,
+    "origins": [
+      "https://learn.saylor.org"
+    ],
+    "paths": [
+      "https://learn.saylor.org/course/"
+    ],
+    "terms": "https://www.saylor.org/terms-of-use/",
+    "attribution": "Saylor Academy open tuition-free courses and certificates (CC BY).",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "mit-ocw",
+    "providerId": "mit-ocw",
+    "name": "MIT OpenCourseWare",
+    "domain": "ocw.mit.edu",
+    "adapter": "mit-ocw-sitemap",
+    "entry": "https://ocw.mit.edu/",
+    "listing": "https://ocw.mit.edu/sitemap.xml",
+    "maxItems": 48,
+    "pageSize": 12,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2500000,
+    "origins": [
+      "https://ocw.mit.edu"
+    ],
+    "paths": [
+      "https://ocw.mit.edu/"
+    ],
+    "terms": "https://ocw.mit.edu/terms/",
+    "attribution": "MIT OpenCourseWare (Massachusetts Institute of Technology), CC BY-NC-SA 4.0.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "webdev-learn",
+    "providerId": "google-webdev",
+    "name": "web.dev (Google)",
+    "domain": "web.dev",
+    "adapter": "webdev-learn",
+    "entry": "https://web.dev/learn",
+    "listing": "https://web.dev/learn",
+    "maxItems": 15,
+    "pageSize": 8,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2000000,
+    "origins": [
+      "https://web.dev"
+    ],
+    "paths": [
+      "https://web.dev/"
+    ],
+    "terms": "https://developers.google.com/site-terms",
+    "attribution": "Google Chrome Developers (web.dev), CC BY 4.0.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "fullstackopen-helsinki",
+    "providerId": "university-of-helsinki",
+    "name": "University of Helsinki",
+    "domain": "fullstackopen.com",
+    "adapter": "fullstackopen",
+    "entry": "https://fullstackopen.com/en/",
+    "listing": "https://fullstackopen.com/en/",
+    "maxItems": 5,
+    "pageSize": 5,
+    "pageTimeoutMs": 60000,
+    "maxResponseBytes": 2000000,
+    "origins": [
+      "https://fullstackopen.com"
+    ],
+    "paths": [
+      "https://fullstackopen.com/en/"
+    ],
+    "terms": "https://fullstackopen.com/en/about/",
+    "attribution": "University of Helsinki Department of Computer Science.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "huggingface-learn",
+    "providerId": "hugging-face",
+    "name": "Hugging Face",
+    "domain": "huggingface.co",
+    "adapter": "huggingface-learn",
+    "entry": "https://huggingface.co/learn",
+    "listing": "https://huggingface.co/learn",
+    "maxItems": 10,
+    "pageSize": 5,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2000000,
+    "origins": [
+      "https://huggingface.co"
+    ],
+    "paths": [
+      "https://huggingface.co/"
+    ],
+    "terms": "https://huggingface.co/terms-of-service",
+    "attribution": "Hugging Face Learn open courses and community contributors.",
+    "reviewedAt": "2026-11-27T06:00:00.000Z",
+    "expiresAt": "2027-02-26T06:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "alison-catalog",
+    "providerId": "alison",
+    "name": "Alison",
+    "domain": "alison.com",
+    "adapter": "alison-catalog",
+    "entry": "https://alison.com/courses/business",
+    "listing": "https://alison.com/courses/business",
+    "allowOriginRedirects": true,
+    "categories": [
+      "health",
+      "engineering",
+      "business",
+      "management",
+      "marketing",
+      "education",
+      "language",
+      "it"
+    ],
+    "maxItems": 40,
+    "pageSize": 10,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2500000,
+    "origins": [
+      "https://alison.com"
+    ],
+    "paths": [
+      "https://alison.com/courses/",
+      "https://alison.com/course/"
+    ],
+    "terms": "https://alison.com/about/terms-of-use",
+    "attribution": "Alison free online courses. Course access is free; official digital/printed certificates incur a fee.",
+    "reviewedAt": "2026-11-27T09:00:00.000Z",
+    "expiresAt": "2027-02-26T09:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "aws-certification",
+    "providerId": "aws-training",
+    "name": "Amazon Web Services (AWS)",
+    "domain": "aws.amazon.com",
+    "adapter": "aws-certification",
+    "entry": "https://aws.amazon.com/certification/",
+    "listing": "https://aws.amazon.com/certification/",
+    "maxItems": 12,
+    "pageSize": 6,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2500000,
+    "origins": [
+      "https://aws.amazon.com"
+    ],
+    "paths": [
+      "https://aws.amazon.com/certification/"
+    ],
+    "terms": "https://aws.amazon.com/terms/",
+    "attribution": "Amazon Web Services (AWS) Certification official catalog.",
+    "reviewedAt": "2026-11-27T09:00:00.000Z",
+    "expiresAt": "2027-02-26T09:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "comptia-certifications",
+    "providerId": "comptia",
+    "name": "CompTIA",
+    "domain": "www.comptia.org",
+    "adapter": "comptia-certifications",
+    "entry": "https://www.comptia.org/en-us/certifications/",
+    "listing": "https://www.comptia.org/en-us/certifications/",
+    "maxItems": 16,
+    "pageSize": 8,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2500000,
+    "origins": [
+      "https://www.comptia.org"
+    ],
+    "paths": [
+      "https://www.comptia.org/en-us/certifications/"
+    ],
+    "terms": "https://www.comptia.org/en-us/legal/",
+    "attribution": "CompTIA official industry certifications directory.",
+    "reviewedAt": "2026-11-27T09:00:00.000Z",
+    "expiresAt": "2027-02-26T09:00:00.000Z",
+    "cadenceDays": 7
+  },
+  {
+    "id": "fao-elearning",
+    "providerId": "fao-elearning",
+    "name": "FAO elearning Academy",
+    "domain": "elearning.fao.org",
+    "adapter": "fao-elearning",
+    "entry": "https://elearning.fao.org/course/index.php",
+    "listing": "https://elearning.fao.org/course/index.php",
+    "allowOriginRedirects": true,
+    "categories": [
+      "32",
+      "114",
+      "38",
+      "27",
+      "34",
+      "84"
+    ],
+    "allowSearch": true,
+    "maxItems": 18,
+    "pageSize": 9,
+    "pageTimeoutMs": 120000,
+    "maxResponseBytes": 2000000,
+    "origins": [
+      "https://elearning.fao.org"
+    ],
+    "paths": [
+      "https://elearning.fao.org/course/"
+    ],
+    "terms": "https://elearning.fao.org/",
+    "attribution": "Food and Agriculture Organization of the United Nations (FAO) elearning Academy.",
+    "reviewedAt": "2026-11-27T09:00:00.000Z",
+    "expiresAt": "2027-02-26T09:00:00.000Z",
+    "cadenceDays": 7
+  }
+]

@@ -155,22 +155,12 @@ export default async function UserAssessmentsPage() {
                     </span>
                   </div>
 
-                  {a.certificateCode ? (
-                    <Link
-                      href="/dashboard/certificates"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 text-xs font-semibold transition-all"
-                    >
-                      <Award className="w-3.5 h-3.5" />
-                      <span>View Certificate</span>
-                    </Link>
-                  ) : (
                     <Link
                       href={`/skills/assess/${encodeURIComponent(a.skill)}`}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-all cursor-pointer"
                     >
                       <span>Retake</span>
                     </Link>
-                  )}
                 </div>
               </div>
             );

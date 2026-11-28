@@ -1,7 +1,9 @@
 import 'server-only';
 import crypto from 'node:crypto';
+import { SEED_COURSES } from './checklists.mjs';
 import { SEED_SKILLS, INITIAL_ASSESSMENT_QUESTIONS } from './seedQuestions';
 import { getDb as getDbFromAdapter, getActiveTx, type DatabaseClient } from './adapter';
+import { readLearningSchema } from './learningSchema.mjs';
 import { isClientDraftResumeId } from '@/types/resume';
 
 function skillSlug(name: string): string {
@@ -740,6 +742,20 @@ export function getDb(): DatabaseClient {
       }
     }
 
+    dbInstance.exec('SAVEPOINT init_external_learning');
+    try {
+      if (dbInstance.prepare('PRAGMA foreign_keys').get()?.foreign_keys !== 1) {
+        throw new Error('Learning data requires SQLite foreign key enforcement.');
+      }
+      dbInstance.exec(readLearningSchema());
+      dbInstance.exec('RELEASE init_external_learning');
+    } catch (error) {
+      isInitialized = false;
+      dbInstance.exec('ROLLBACK TO init_external_learning');
+      dbInstance.exec('RELEASE init_external_learning');
+      throw error;
+    }
+
     // Ensure default admin user is seeded securely
     ensureAdminUserExists(dbInstance);
 
@@ -1066,75 +1082,13 @@ function ensureSeedQuestionsAndSkills(db: DatabaseClient) {
   }
 }
 
-export const SEED_COURSES = [
-  {
-    id: 'crs_full_stack_dev',
-    slug: 'full-stack-web-dev',
-    title: 'Full-Stack Web Development Career Path',
-    category: 'Software Engineering',
-    description: 'Master modern full-stack development with Next.js, Node.js, TypeScript, and cloud deployment pipelines.',
-    totalLessons: 12,
-    durationMinutes: 360,
-    level: 'Intermediate',
-  },
-  {
-    id: 'crs_react_ts_mastery',
-    slug: 'modern-react-typescript',
-    title: 'Modern React & TypeScript Mastery',
-    category: 'Frontend Engineering',
-    description: 'Deep dive into advanced React patterns, performance optimization, hooks architecture, and strict TypeScript.',
-    totalLessons: 10,
-    durationMinutes: 240,
-    level: 'Advanced',
-  },
-  {
-    id: 'crs_python_ai_systems',
-    slug: 'python-data-science-ai',
-    title: 'Python for Data Science & AI Systems',
-    category: 'Data & AI',
-    description: 'Build production AI applications, understand LLM engineering, data manipulation, and modern Python tooling.',
-    totalLessons: 15,
-    durationMinutes: 450,
-    level: 'Intermediate',
-  },
-  {
-    id: 'crs_system_design',
-    slug: 'system-design-architecture',
-    title: 'System Design & Scalable Architecture',
-    category: 'Architecture',
-    description: 'Learn distributed caching, microservices, load balancing, message queues, and high-concurrency architectures.',
-    totalLessons: 8,
-    durationMinutes: 300,
-    level: 'Advanced',
-  },
-  {
-    id: 'crs_tech_interview_ats',
-    slug: 'tech-interview-ats-strategy',
-    title: 'Technical Interview & ATS Optimization Strategy',
-    category: 'Career Prep',
-    description: 'Proven strategies for resume keyword optimization, behavioral interview storytelling, and technical rounds.',
-    totalLessons: 6,
-    durationMinutes: 180,
-    level: 'All Levels',
-  },
-  {
-    id: 'crs_sql_cloud_databases',
-    slug: 'sql-cloud-databases',
-    title: 'SQL & Cloud Database Management',
-    category: 'Backend & Data',
-    description: 'Write complex SQL queries, optimize indexes, manage relational schemas, and migrate to cloud database engines.',
-    totalLessons: 8,
-    durationMinutes: 220,
-    level: 'Beginner',
-  },
-];
+export { SEED_COURSES } from './checklists.mjs';
 
 function ensureSeedCourses(db: DatabaseClient) {
   try {
-    const count = (db.prepare('SELECT COUNT(*) as c FROM courses').get() as { c: number }).c;
-    if (count === 0) {
+    {
       const stmt = db.prepare(`
-        INSERT INTO courses (id, slug, title, category, description, total_lessons, duration_minutes, level, created_at)
+        INSERT OR IGNORE INTO courses (id, slug, title, category, description, total_lessons, duration_minutes, level, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const now = new Date().toISOString();
@@ -3340,7 +3294,7 @@ export async function startAssessmentAttempt(skillName: string, visitorId?: stri
   };
 }
 
-export async function submitAssessmentAttempt(data: {
+interface AssessmentSubmission {
   attemptId: string;
   userAnswers: Record<string, string | number>;
   proctoringEvents?: any[];
@@ -3348,7 +3302,24 @@ export async function submitAssessmentAttempt(data: {
   terminationReason?: string;
   requesterUserId?: string;
   requesterVisitorId?: string;
-}): Promise<{
+}
+
+export async function submitAssessmentAttempt(data: AssessmentSubmission) {
+  const {readinessOwner,...result} = await getDb().transaction(tx => gradeOwnedAssessment(tx,data));
+  if (readinessOwner) {
+    try {
+      const {recordStudentReadinessSnapshot} = await import('@/server/services/unifiedStudentContext');
+      await recordStudentReadinessSnapshot(readinessOwner,'assessment_completed',
+        `${result.passed?'Passed':'Completed'} ${result.skill} assessment (${result.percentage}%)`);
+    } catch (error) {
+      console.warn('[Assessment Attempt] Readiness snapshot unavailable',error instanceof Error ? error.name : 'unknown');
+    }
+  }
+  return result;
+}
+
+async function gradeOwnedAssessment(db: DatabaseClient, data: AssessmentSubmission): Promise<{
+  readinessOwner?:string;
   id: string;
   skill: string;
   score: number;
@@ -3362,11 +3333,12 @@ export async function submitAssessmentAttempt(data: {
   durationSeconds: number;
   violationCount: number;
   terminationReason?: string;
-  certificateId?: string;
 }> {
-  const db = getDb();
-  const attempt = await db.prepare('SELECT * FROM assessments WHERE id = ?').get(data.attemptId) as any;
-  if (!attempt) {
+  const attempt = await db.prepare('SELECT * FROM assessments WHERE id = ?' + (db.isPostgres ? ' FOR UPDATE' : '')).get(data.attemptId) as any;
+  const owned = attempt && (attempt.user_id
+    ? attempt.user_id === data.requesterUserId
+    : Boolean(attempt.visitor_id && attempt.visitor_id === data.requesterVisitorId));
+  if (!owned) {
     return {
       error: 'attempt_not_found',
       message: 'Assessment attempt not found.',
@@ -3375,7 +3347,6 @@ export async function submitAssessmentAttempt(data: {
 
   // Prevent double submission and repeated answer changes after termination or completion
   if (attempt.status !== 'in_progress' && attempt.status !== 'in-progress') {
-    const certRow = await db.prepare('SELECT certificate_code FROM certificates WHERE assessment_id = ?').get(attempt.id) as any;
     const isTerm = attempt.status === 'INCOMPLETE';
     return {
       id: attempt.id,
@@ -3391,22 +3362,7 @@ export async function submitAssessmentAttempt(data: {
       durationSeconds: attempt.duration_seconds,
       violationCount: attempt.proctoring_violation_count,
       terminationReason: attempt.termination_reason || undefined,
-      certificateId: isTerm ? undefined : (certRow?.certificate_code || undefined),
     };
-  }
-
-  // Validate attempt ownership
-  if (data.requesterUserId && attempt.user_id && attempt.user_id !== data.requesterUserId) {
-    return {
-      error: 'unauthorized_candidate',
-      message: 'Unauthorized: assessment attempt belongs to a different candidate.',
-    } as any;
-  }
-  if (data.requesterVisitorId && attempt.visitor_id && attempt.visitor_id !== data.requesterVisitorId && !attempt.user_id) {
-    return {
-      error: 'unauthorized_visitor',
-      message: 'Unauthorized: assessment attempt belongs to a different visitor.',
-    } as any;
   }
 
   const snapshots = await db.prepare(`
@@ -3517,7 +3473,6 @@ export async function submitAssessmentAttempt(data: {
   const userName = await getUserNameById(attempt.user_id);
   const actorName = userName || 'Name not provided';
 
-  let certificateCode: string | undefined;
   if (passed) {
     const vsId = `vsk_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     await db.prepare(`
@@ -3526,22 +3481,15 @@ export async function submitAssessmentAttempt(data: {
     `).run(vsId, attempt.visitor_id || null, attempt.user_id || null, attempt.skill, data.attemptId, now, now);
 
     if (attempt.user_id) {
-      certificateCode = `CERT-${new Date().getFullYear()}-${attempt.skill.toUpperCase().replace(/[^A-Z0-9]/g, '')}-${Math.floor(100000 + Math.random() * 900000)}`;
-      const certId = `crt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      await db.prepare(`
-        INSERT INTO certificates (id, user_id, assessment_id, skill, score, total_questions, certificate_code, issue_date, verification_status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'VERIFIED', ?)
-      `).run(certId, attempt.user_id, data.attemptId, attempt.skill, score, totalQuestions, certificateCode, now, now);
-
-      await syncUserSkillVerification(attempt.user_id, attempt.skill, score, certificateCode, now.split('T')[0]);
+      await syncUserSkillVerification(attempt.user_id, attempt.skill, score, now.split('T')[0]);
     }
 
     await logAuditEvent({
       eventType: 'SKILL_VERIFIED',
       actorType: attempt.user_id ? 'USER' : 'VISITOR',
       actorId: attempt.user_id || attempt.visitor_id,
-      description: `${actorName} verified skill "${attempt.skill}" with score ${score}/${totalQuestions}${certificateCode ? ` (Certificate: ${certificateCode})` : ''}`,
-      metadata: { skill: attempt.skill, assessmentId: data.attemptId, score, certificateCode, userId: attempt.user_id, userName },
+      description: `${actorName} verified skill "${attempt.skill}" with score ${score}/${totalQuestions}`,
+      metadata: { skill: attempt.skill, assessmentId: data.attemptId, score, userId: attempt.user_id, userName },
     });
   }
 
@@ -3564,20 +3512,9 @@ export async function submitAssessmentAttempt(data: {
     },
   });
 
-  if (attempt.user_id) {
-    try {
-      const { recordStudentReadinessSnapshot } = await import('@/server/services/unifiedStudentContext');
-      await recordStudentReadinessSnapshot(
-        attempt.user_id,
-        'assessment_completed',
-        `${passed ? 'Passed' : 'Completed'} ${attempt.skill} assessment (${Math.round((score / totalQuestions) * 100)}%)`
-      );
-    } catch (snapErr) {
-      console.warn('[Assessment Attempt] Non-blocking snapshot error:', snapErr);
-    }
-  }
 
   return {
+    readinessOwner: attempt.user_id || undefined,
     id: data.attemptId,
     skill: attempt.skill,
     score,
@@ -3591,7 +3528,6 @@ export async function submitAssessmentAttempt(data: {
     durationSeconds: duration,
     violationCount: violations.length,
     terminationReason: terminationReason || undefined,
-    certificateId: isTerminated ? undefined : (certificateCode || (passed ? `SRA-VER-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}` : undefined)),
   };
 }
 
@@ -3718,7 +3654,7 @@ export async function getUserDashboardData(userId: string) {
       (SELECT COUNT(*) FROM job_matches WHERE user_id = ?) as job_matches_count,
       (SELECT COUNT(*) FROM verified_skills WHERE user_id = ? AND status = 'VERIFIED') as verified_skills_count,
       (SELECT COUNT(*) FROM assessments WHERE user_id = ? AND status = 'COMPLETED') as assessments_count,
-      (SELECT COUNT(*) FROM certificates WHERE user_id = ?) as certificates_count,
+      (SELECT COUNT(*) FROM user_external_credentials WHERE user_id = ? AND withdrawn_at IS NULL) as certificates_count,
       (SELECT COUNT(*) FROM course_progress WHERE user_id = ? AND status = 'Completed') as courses_completed_count
   `).get(
     userId, userId, userId, userId, userId, userId, userId, userId, userId, userId, userId
@@ -4022,28 +3958,6 @@ export async function getStudentCareerTimeline(
       });
     }
 
-    // 7. Verified Certificates
-    const certs = (await db
-      .prepare(`
-        SELECT id, skill, score, total_questions, certificate_code, issue_date, created_at
-        FROM certificates
-        WHERE user_id = ?
-        ORDER BY created_at DESC
-        LIMIT 6
-      `)
-      .all(userId)) as any[];
-    for (const c of certs) {
-      events.push({
-        id: `ev_cert_${c.id}`,
-        type: 'certificate_earned',
-        title: `Certificate Earned: ${c.skill}`,
-        description: `Official credential issued (${c.certificate_code}) with verified proctored score.`,
-        timestamp: c.issue_date || c.created_at,
-        badge: 'Verified',
-        href: '/dashboard/certificates',
-        meta: { certificateCode: c.certificate_code },
-      });
-    }
   } catch (err) {
     console.warn('[getStudentCareerTimeline] Error compiling timeline:', err);
   }
@@ -4075,28 +3989,6 @@ export async function getStudentAchievements(userId: string): Promise<Array<{
   }> = [];
 
   try {
-    // 1. Certificates
-    const certs = (await db
-      .prepare(`
-        SELECT id, skill, score, total_questions, certificate_code, issue_date, created_at
-        FROM certificates
-        WHERE user_id = ?
-        ORDER BY created_at DESC
-      `)
-      .all(userId)) as any[];
-    for (const c of certs) {
-      const pct = c.total_questions > 0 ? Math.round((c.score / c.total_questions) * 100) : 0;
-      achievements.push({
-        id: `ach_cert_${c.id}`,
-        type: 'certificate',
-        title: `${c.skill} Certified`,
-        subtitle: `Proctored verification badge (${pct}% score) • ${c.certificate_code}`,
-        date: c.issue_date || c.created_at,
-        badge: 'Verified Skill',
-        href: '/dashboard/certificates',
-      });
-    }
-
     // 2. Completed Guided Projects
     const compProjects = (await db
       .prepare(`
@@ -4927,6 +4819,8 @@ export async function runDatabaseMigrations(dbClient?: DatabaseClient): Promise<
     }
   }
 
+  await db.transaction(async tx => { await tx.exec(readLearningSchema()); });
+  applied.push('External learning schema and indexes');
   return { applied, skipped, success: true };
 }
 
@@ -5611,10 +5505,9 @@ export async function getUserSkillsStatus(userId: string) {
 
   return Promise.all(catalog.map(async (skill) => {
     const verified = await db.prepare(`
-      SELECT vs.*, a.score, a.total_questions, c.certificate_code
+      SELECT vs.*, a.score, a.total_questions
       FROM verified_skills vs
       LEFT JOIN assessments a ON vs.assessment_id = a.id
-      LEFT JOIN certificates c ON vs.assessment_id = c.assessment_id
       WHERE vs.user_id = ? AND LOWER(vs.skill_name) = LOWER(?) AND vs.status = 'VERIFIED'
       ORDER BY vs.verified_at DESC
       LIMIT 1
@@ -5630,7 +5523,7 @@ export async function getUserSkillsStatus(userId: string) {
         score: verified.score ? `${verified.score}/${verified.total_questions}` : null,
         percentage: verified.score ? Math.round((verified.score / verified.total_questions) * 100) : null,
         verifiedAt: verified.verified_at,
-        certificateCode: verified.certificate_code || null,
+        certificateCode: null,
       };
     }
 
@@ -5672,9 +5565,7 @@ export async function getUserSkillsStatus(userId: string) {
 export async function getUserAssessments(userId: string) {
   const db = getDb();
   const rows = await db.prepare(`
-    SELECT a.*, c.certificate_code
-    FROM assessments a
-    LEFT JOIN certificates c ON a.id = c.assessment_id
+    SELECT a.* FROM assessments a
     WHERE a.user_id = ?
     ORDER BY a.created_at DESC
   `).all(userId) as any[];
@@ -5691,12 +5582,12 @@ export async function getUserAssessments(userId: string) {
     terminationReason: r.termination_reason || null,
     startedAt: r.started_at,
     completedAt: r.completed_at || r.created_at,
-    certificateCode: r.certificate_code || null,
+    certificateCode: null,
     percentage: r.total_questions > 0 ? Math.round((r.score / r.total_questions) * 100) : 0,
   }));
 }
 
-export async function getUserCertificates(userId: string) {
+export async function getLegacyAssessmentRecords(userId: string) {
   const db = getDb();
   const rows = await db.prepare(`
     SELECT *
@@ -5715,30 +5606,6 @@ export async function getUserCertificates(userId: string) {
     issueDate: r.issue_date,
     verificationStatus: r.verification_status,
   }));
-}
-
-export async function getCertificateByCode(code: string) {
-  const db = getDb();
-  const row = await db.prepare(`
-    SELECT c.*, u.name as user_name
-    FROM certificates c
-    LEFT JOIN users u ON c.user_id = u.id
-    WHERE c.certificate_code = ?
-  `).get(code) as any;
-
-  if (!row) return null;
-
-  return {
-    id: row.id,
-    certificateCode: row.certificate_code,
-    userName: row.user_name || 'Verified Professional',
-    skill: row.skill,
-    score: row.score,
-    totalQuestions: row.total_questions,
-    percentage: row.total_questions > 0 ? Math.round((row.score / row.total_questions) * 100) : 0,
-    issueDate: row.issue_date,
-    verificationStatus: row.verification_status,
-  };
 }
 
 export async function getUserCourses(userId: string) {
@@ -5781,38 +5648,27 @@ export async function updateUserCourseProgress(userId: string, courseId: string,
 
   const resolvedCourseId = course.id;
   const totalLessons = course.total_lessons;
-  const clampedCompleted = Math.max(0, Math.min(totalLessons, lessonsCompleted));
-  const isCompleted = clampedCompleted >= totalLessons;
-  const status = isCompleted ? 'Completed' : clampedCompleted > 0 ? 'In Progress' : 'Not Started';
-  const now = new Date().toISOString();
-  const completionDate = isCompleted ? now : null;
-
-  const existing = await db.prepare('SELECT id FROM course_progress WHERE user_id = ? AND course_id = ?').get(userId, resolvedCourseId) as any;
-
-  if (existing) {
-    await db.prepare(`
-      UPDATE course_progress
-      SET lessons_completed = ?, status = ?, completion_date = COALESCE(?, completion_date),
-          last_accessed_at = ?, updated_at = ?
-      WHERE id = ?
-    `).run(clampedCompleted, status, completionDate, now, now, existing.id);
-  } else {
-    const id = `cp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    await db.prepare(`
-      INSERT INTO course_progress (
-        id, user_id, course_id, lessons_completed, total_lessons,
-        status, completion_date, last_accessed_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, userId, resolvedCourseId, clampedCompleted, totalLessons, status, completionDate, now, now, now);
+  if (!Number.isSafeInteger(lessonsCompleted) || lessonsCompleted < 0 || lessonsCompleted > totalLessons) {
+    throw new Error('Invalid lesson count.');
   }
-
-  return {
-    courseId: resolvedCourseId,
-    lessonsCompleted: clampedCompleted,
-    totalLessons,
-    status,
-    completionDate,
-  };
+  const now = new Date().toISOString();
+  const status = lessonsCompleted === totalLessons ? 'Completed' : lessonsCompleted ? 'In Progress' : 'Not Started';
+  const completedAt = status === 'Completed' ? now : null;
+  // The next count acts as an idempotency key. Only one lesson can be advanced.
+  return db.transaction(async tx => {
+    await tx.prepare('SELECT id FROM users WHERE id=?' + (tx.isPostgres ? ' FOR UPDATE' : '')).get(userId);
+    const old = await tx.prepare('SELECT id, lessons_completed, completion_date FROM course_progress WHERE user_id=? AND course_id=? ORDER BY updated_at DESC LIMIT 1').get(userId,resolvedCourseId);
+    if (lessonsCompleted > (old?.lessons_completed ?? 0) + 1) throw new Error('Advance one lesson at a time.');
+    const completionDate = status === 'Completed' ? old?.completion_date || completedAt : null;
+    if (old) {
+      await tx.prepare('UPDATE course_progress SET lessons_completed=?,status=?,completion_date=?,last_accessed_at=?,updated_at=? WHERE id=? AND user_id=?')
+        .run(lessonsCompleted,status,completionDate,now,now,old.id,userId);
+    } else {
+      await tx.prepare('INSERT INTO course_progress (id,user_id,course_id,lessons_completed,total_lessons,status,completion_date,last_accessed_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .run(crypto.randomUUID(),userId,resolvedCourseId,lessonsCompleted,totalLessons,status,completionDate,now,now,now);
+    }
+    return {courseId:resolvedCourseId,lessonsCompleted,totalLessons,status,completionDate};
+  });
 }
 
 /**
@@ -5832,15 +5688,13 @@ export async function getUserSkills(userId: string) {
   return Promise.all(rows.map(async (r) => {
     let status = r.status;
     let score = r.score;
-    let certificateId = r.certificate_id;
     let verifiedDate = r.verified_date;
 
     if (status !== 'verified') {
       const verified = await db.prepare(`
-        SELECT vs.*, a.score as att_score, c.certificate_code
+        SELECT vs.*, a.score as att_score
         FROM verified_skills vs
         LEFT JOIN assessments a ON vs.assessment_id = a.id
-        LEFT JOIN certificates c ON vs.assessment_id = c.assessment_id
         WHERE vs.user_id = ? AND LOWER(vs.skill_name) = LOWER(?) AND vs.status = 'VERIFIED'
         ORDER BY vs.verified_at DESC LIMIT 1
       `).get(userId, r.skill_name) as any;
@@ -5848,13 +5702,12 @@ export async function getUserSkills(userId: string) {
       if (verified) {
         status = 'verified';
         score = verified.att_score;
-        certificateId = verified.certificate_code;
         verifiedDate = verified.verified_at;
         await db.prepare(`
           UPDATE user_skills
-          SET status = 'verified', score = ?, certificate_id = ?, verified_date = ?, updated_at = ?
+          SET status = 'verified', score = ?, verified_date = ?, updated_at = ?
           WHERE id = ?
-        `).run(score, certificateId, verifiedDate, new Date().toISOString(), r.id);
+        `).run(score, verifiedDate, new Date().toISOString(), r.id);
       }
     }
 
@@ -5872,7 +5725,7 @@ export async function getUserSkills(userId: string) {
       confirmedAt: r.confirmed_at || undefined,
       resumeId: r.resume_id || undefined,
       score: score || undefined,
-      certificateId: certificateId || undefined,
+      certificateId: undefined,
       verifiedDate: verifiedDate || undefined,
       claimedDate: r.claimed_date || undefined,
     };
@@ -5939,7 +5792,7 @@ export async function addUserSkill(
       confirmedAt: existing.confirmed_at || undefined,
       resumeId: existing.resume_id || undefined,
       score: existing.score || undefined,
-      certificateId: existing.certificate_id || undefined,
+      certificateId: undefined,
       verifiedDate: existing.verified_date || undefined,
       claimedDate: existing.claimed_date || undefined,
     };
@@ -5947,10 +5800,9 @@ export async function addUserSkill(
 
   // Check if already verified in verified_skills
   const verified = await db.prepare(`
-    SELECT vs.*, a.score as att_score, c.certificate_code
+    SELECT vs.*, a.score as att_score
     FROM verified_skills vs
     LEFT JOIN assessments a ON vs.assessment_id = a.id
-    LEFT JOIN certificates c ON vs.assessment_id = c.assessment_id
     WHERE vs.user_id = ? AND LOWER(vs.skill_name) = LOWER(?) AND vs.status = 'VERIFIED'
     ORDER BY vs.verified_at DESC LIMIT 1
   `).get(userId, skillName) as any;
@@ -5960,7 +5812,7 @@ export async function addUserSkill(
   const source = verified ? 'verified' : requestedSource;
   const confirmedAt = verified ? verified.verified_at || now : requestedConfirmedAt;
   const score = verified ? verified.att_score : null;
-  const certificateId = verified ? verified.certificate_code : null;
+  const certificateId = null;
   const verifiedDate = verified ? verified.verified_at : null;
   const claimedDate = claimDirectly ? now.split('T')[0] : null;
 
@@ -6062,7 +5914,6 @@ export async function syncUserSkillVerification(
   userId: string,
   skillName: string,
   score: number,
-  certificateCode: string,
   verifiedAt: string
 ) {
   const db = getDb();
@@ -6076,9 +5927,9 @@ export async function syncUserSkillVerification(
     await db.prepare(`
       UPDATE user_skills
       SET status = 'verified', source = 'verified', confirmed_at = COALESCE(confirmed_at, ?),
-          score = ?, certificate_id = ?, verified_date = ?, updated_at = ?
+          score = ?, verified_date = ?, updated_at = ?
       WHERE id = ?
-    `).run(verifiedAt || now, score, certificateCode, verifiedAt, now, existing.id);
+    `).run(verifiedAt || now, score, verifiedAt, now, existing.id);
   } else {
     const catalogItem = (await db.prepare('SELECT category FROM skills_catalog WHERE LOWER(name) = LOWER(?)').get(skillName)) as any;
     const category = catalogItem?.category || 'Technical';
@@ -6089,7 +5940,7 @@ export async function syncUserSkillVerification(
         id, user_id, skill_name, category, status, source, confidence, confirmed_at,
         score, certificate_id, verified_date, claimed_date, created_at, updated_at
       ) VALUES (?, ?, ?, ?, 'verified', 'verified', 1.0, ?, ?, ?, ?, NULL, ?, ?)
-    `).run(id, userId, skillName, category, verifiedAt || now, score, certificateCode, verifiedAt, now, now);
+    `).run(id, userId, skillName, category, verifiedAt || now, score, null, verifiedAt, now, now);
   }
 }
 
@@ -6957,6 +6808,11 @@ export interface CareerPreferences {
   workMode?: 'remote' | 'hybrid' | 'onsite' | 'any';
   experienceBand?: 'student' | 'fresher' | 'early_career' | 'experienced';
   careerInterests?: string[];
+  educationLevel?: string | null;
+  discipline?: string | null;
+  subject?: string | null;
+  professionOrIndustry?: string | null;
+  skillsToDevelop?: string[];
 }
 
 export interface StudentProfileRecord {
@@ -7023,6 +6879,15 @@ function safeParseCareerPreferences(str?: string | null): CareerPreferences {
         : undefined,
       careerInterests: Array.isArray(parsed.careerInterests)
         ? parsed.careerInterests.map((x: any) => String(x).trim()).filter(Boolean)
+        : [],
+      educationLevel: typeof parsed.educationLevel === 'string' && parsed.educationLevel.trim() ? parsed.educationLevel.trim() : null,
+      discipline: typeof parsed.discipline === 'string' && parsed.discipline.trim() ? parsed.discipline.trim() : null,
+      subject: typeof parsed.subject === 'string' && parsed.subject.trim() ? parsed.subject.trim() : null,
+      professionOrIndustry: typeof parsed.professionOrIndustry === 'string' && parsed.professionOrIndustry.trim()
+        ? parsed.professionOrIndustry.trim()
+        : null,
+      skillsToDevelop: Array.isArray(parsed.skillsToDevelop)
+        ? parsed.skillsToDevelop.map((x: any) => String(x).trim()).filter(Boolean)
         : [],
     };
   } catch {
@@ -7298,7 +7163,15 @@ export async function getUserActiveRoadmap(userId: string, targetRole?: string) 
   try {
     return {
       ...row,
-      roadmap_data: JSON.parse(row.roadmap_data),
+      roadmap_data: JSON.parse(row.roadmap_data, (_key, value) => {
+        if (value?.id === 'step-cap-2' && value.title === 'Pass Smart Resume AI Proctored Skill Assessments') {
+          return {...value, description:'Take a proctored skill assessment to record your score.', skillsCovered:['Proctored Assessment']};
+        }
+        if (value?.id === 'm-4' && value.title === 'Capstone Proof & Credential Verification') {
+          return {...value, title:'Capstone Project & Skill Assessment'};
+        }
+        return value;
+      }),
     };
   } catch {
     return null;
@@ -8265,14 +8138,14 @@ export async function upsertUserRoadmapProgressItem(
   };
 }
 
-export async function getUserCareerDataSnapshot(userId: string) {
+export async function getUserCareerDataSnapshot(userId: string, includeArchive = false) {
   const [user, studentProfile, careerGoal, skills, resumes, certificates] = await Promise.all([
     getUserById(userId),
     getStudentProfile(userId),
     getUserCareerGoal(userId),
     getUserSkills(userId),
     getUserResumes(userId),
-    getUserCertificates(userId),
+    includeArchive ? getLegacyAssessmentRecords(userId) : [],
   ]);
 
   const targetRole = (studentProfile?.targetRole || careerGoal?.target_role || '').trim();
@@ -8302,7 +8175,8 @@ export async function getUserCareerDataSnapshot(userId: string) {
     careerGoal,
     skills,
     resumes: safeResumes,
-    certificates,
+    ...(includeArchive ? {legacyAssessmentRecords: certificates} : {}),
+    externalLearning: await (await import('../services/learning/personal')).personalLibrary(getDb(),userId),
   };
 }
 

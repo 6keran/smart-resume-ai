@@ -11,6 +11,7 @@
  */
 
 import pg from 'pg';
+import { learningTableDefinitions } from '../src/server/db/learningSchema.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { assertStagingTargetSafe, verifyDatabaseIdentity, maskDatabaseUrl } from './dbSecurityGate.mjs';
@@ -54,6 +55,7 @@ if (!postgresUrl) {
 }
 
 const REQUIRED_TABLES = [
+  ...learningTableDefinitions().map(table => table.name),
   'admin_users',
   'skills_catalog',
   'assessment_configs',
@@ -83,11 +85,14 @@ const REQUIRED_TABLES = [
   'guided_projects',
   'career_readiness_history',
   'user_career_goals',
+  'user_roadmap_progress',
   'user_learning_roadmaps',
   'user_interview_sessions',
 ];
 
 const CRITICAL_COLUMNS = {
+  ...Object.fromEntries(learningTableDefinitions().map(table => [table.name, table.columns])),
+  user_roadmap_progress: ['id', 'user_id', 'role_slug', 'item_type', 'item_key', 'status', 'completed_at'],
   career_readiness_history: [
     'id',
     'user_id',
@@ -173,14 +178,20 @@ const CRITICAL_COLUMNS = {
     'file_type',
     'uploaded_at',
     'resume_data',
+    'is_active',
     'created_at',
   ],
   job_applications: [
     'id',
     'user_id',
     'job_id',
+    'job_url',
     'job_title',
     'company',
+    'source',
+    'applied_at',
+    'description_snippet',
+    'salary',
     'status',
     'resume_id',
     'applied_confirmed_at',
@@ -213,6 +224,8 @@ const CRITICAL_COLUMNS = {
 };
 
 const CRITICAL_INDEXES = {
+  ...Object.fromEntries(learningTableDefinitions().map(table => [table.name, table.indexes])),
+  user_roadmap_progress: ['idx_user_roadmap_user_role'],
   resume_versions: [
     'idx_resume_ver_user',
     'idx_resume_ver_res',
@@ -279,7 +292,7 @@ async function verifySchema() {
 
     // Query column names per table for structural verification
     const colNameRes = await client.query(`
-      SELECT table_name, column_name
+      SELECT table_name, column_name, is_nullable
       FROM information_schema.columns
       WHERE table_schema = 'public'
     `);
@@ -346,6 +359,15 @@ async function verifySchema() {
       }
     }
 
+    const requiredProviderFields = colNameRes.rows.filter(row =>
+      row.table_name === 'job_applications' &&
+      ['job_id', 'job_url'].includes(row.column_name) && row.is_nullable !== 'YES'
+    );
+    if (requiredProviderFields.length) {
+      columnDefects++;
+      console.log('Manual saved jobs require nullable columns: ' + requiredProviderFields.map(row => row.column_name).join(', '));
+    }
+
     // Verify Critical Indexes
     console.log('\n--------------------------------------------------------------------------------');
     console.log('CRITICAL INDEX VERIFICATION');
@@ -369,6 +391,7 @@ async function verifySchema() {
     } else {
       console.log(`\n⚠️  VERIFICATION INCOMPLETE: ${missingCount} tables, ${columnDefects} column sets, ${indexDefects} index sets need reconciliation.`);
       console.log('Run the idempotent schema initializer: npm run db:init:postgres');
+      process.exitCode = 1;
     }
   } catch (err) {
     console.error('Schema verification error:', err.message);

@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import pg from 'pg';
+import { learningTableDefinitions } from '../src/server/db/learningSchema.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { assertStagingTargetSafe, verifyDatabaseIdentity, maskDatabaseUrl } from './dbSecurityGate.mjs';
@@ -719,6 +720,7 @@ const TABLE_SCHEMAS = [
       CREATE INDEX IF NOT EXISTS idx_uis_user ON user_interview_sessions(user_id);
     `,
   },
+  ...learningTableDefinitions(),
 ];
 
 async function runMigration() {
@@ -760,10 +762,9 @@ async function runMigration() {
 
     console.log('[Step 1b/3] Reconciling table columns and optimization indexes...');
     const columnReconciliations = [
+      fs.readFileSync(new URL('./migrations/20261127_learning_postgres_compat.sql', import.meta.url), 'utf8'),
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS resume_id TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS applied_confirmed_at TEXT',
-      'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS description_snippet TEXT',
-      'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS salary TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS cover_letter TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS tailored_summary TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS checklist_state TEXT',
@@ -804,6 +805,11 @@ async function runMigration() {
     const results = [];
 
     for (const t of TABLE_SCHEMAS) {
+      // Older snapshots predate the additive catalog. Leave those target tables empty on a fresh transfer.
+      if (t.columns && !sqliteDb.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t.name)) {
+        results.push({ table: t.name, sqlite: 0, postgres: '-', status: 'ABSENT IN SOURCE', isOk: true });
+        continue;
+      }
       const sqliteRows = sqliteDb.prepare(`SELECT * FROM "${t.name}"`).all();
       const sqliteCount = sqliteRows.length;
 

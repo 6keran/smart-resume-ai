@@ -637,7 +637,7 @@ export default function LandingPage() {
               </div>
 
               <div className="pt-5 border-t border-[var(--glass-border)] mt-6 flex items-center justify-between">
-                <span className="text-xs text-[var(--text-muted)]">Earn verified credentials</span>
+                <span className="text-xs text-[var(--text-muted)]">Review assessment results</span>
                 <Link
                   href="/skills"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] group-hover:text-[var(--highlight-blue)] transition-colors"

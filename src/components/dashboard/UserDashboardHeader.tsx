@@ -66,7 +66,8 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
       case '/dashboard/assessments':
         return { section: 'Credentials', page: 'Skill Assessments' };
       case '/dashboard/certificates':
-        return { section: 'Credentials', page: 'Certificates' };
+      case '/dashboard/courses/my-learning':
+        return { section: 'Learning', page: 'My Learning' };
       case '/dashboard/courses':
         return { section: 'Learning', page: 'Courses' };
       case '/dashboard/profile':
@@ -89,6 +90,8 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
 
   const mobileNavItems = [
     { label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
+    { label: 'Course discovery', href: '/dashboard/courses', icon: FileSearch },
+    { label: 'My Learning', href: '/dashboard/courses/my-learning', icon: Award },
     { label: 'My Career Data', href: '/dashboard/my-data', icon: Database },
     { label: 'Resume Builder', href: '/builder', icon: FileEdit },
     { label: 'My Resumes', href: '/dashboard/resumes', icon: FileText },

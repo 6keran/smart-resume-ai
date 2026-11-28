@@ -192,7 +192,7 @@ export default function CareerGuidancePage() {
     if (!curatedProfile) return;
     const compositeKey = `${itemType}:${itemKey}`;
     const currentStatus = progressMap[compositeKey] || 'pending';
-    const nextStatus = currentStatus === 'completed' ? 'pending' : 'completed';
+    const nextStatus = currentStatus === 'pending' ? 'in_progress' : currentStatus === 'in_progress' ? 'completed' : 'pending';
 
     setProgressMap((prev) => ({ ...prev, [compositeKey]: nextStatus }));
     setUpdatingProgressKey(compositeKey);
@@ -495,7 +495,8 @@ export default function CareerGuidancePage() {
                         >
                           <button
                             type="button"
-                            onClick={() => handleToggleRoadmapItem('skill', skill)}
+                            aria-label={key + ' · ' + (progressMap[key] || 'pending').replace('_',' ') + ' · change status'}
+                              onClick={() => handleToggleRoadmapItem('skill', skill)}
                             disabled={updatingProgressKey === key}
                             className="flex items-center gap-2.5 text-left text-xs text-[var(--text-primary)] font-medium cursor-pointer flex-1 min-w-0"
                           >
@@ -506,7 +507,7 @@ export default function CareerGuidancePage() {
                                   : 'bg-white border-[var(--border-hover)]'
                               }`}
                             >
-                              {checked && <Check className="w-3 h-3" />}
+                              {checked ? <Check className="w-3 h-3" /> : progressMap[key] === 'in_progress' ? '−' : null}
                             </span>
                             <span className={checked ? 'line-through text-[var(--text-secondary)]' : 'truncate'}>
                               {skill}
@@ -562,7 +563,8 @@ export default function CareerGuidancePage() {
                         >
                           <button
                             type="button"
-                            onClick={() => handleToggleRoadmapItem('skill', tool)}
+                            aria-label={key + ' · ' + (progressMap[key] || 'pending').replace('_',' ') + ' · change status'}
+                              onClick={() => handleToggleRoadmapItem('skill', tool)}
                             disabled={updatingProgressKey === key}
                             className="flex items-center gap-2.5 text-left text-xs text-[var(--text-primary)] font-medium cursor-pointer flex-1 min-w-0"
                           >
@@ -573,7 +575,7 @@ export default function CareerGuidancePage() {
                                   : 'bg-white border-[var(--border-hover)]'
                               }`}
                             >
-                              {checked && <Check className="w-3 h-3" />}
+                              {checked ? <Check className="w-3 h-3" /> : progressMap[key] === 'in_progress' ? '−' : null}
                             </span>
                             <span className={checked ? 'line-through text-[var(--text-secondary)]' : 'truncate'}>
                               {tool}
@@ -635,6 +637,7 @@ export default function CareerGuidancePage() {
                           <div className="flex items-start justify-between gap-2">
                             <button
                               type="button"
+                              aria-label={key + ' · ' + (progressMap[key] || 'pending').replace('_',' ') + ' · change status'}
                               onClick={() => handleToggleRoadmapItem('project', proj.id)}
                               className="flex items-start gap-2 text-left cursor-pointer"
                             >
@@ -645,7 +648,7 @@ export default function CareerGuidancePage() {
                                     : 'bg-white border-[var(--border-hover)]'
                                 }`}
                               >
-                                {checked && <Check className="w-3 h-3" />}
+                                {checked ? <Check className="w-3 h-3" /> : progressMap[key] === 'in_progress' ? '−' : null}
                               </span>
                               <span className="text-xs font-bold text-[var(--text-primary)] leading-snug">
                                 {proj.title}
@@ -681,60 +684,11 @@ export default function CareerGuidancePage() {
                   <div className="flex items-center gap-2">
                     <Award className="w-4 h-4 text-[var(--accent)]" />
                     <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
-                      Recognized Industry Certifications
+                      External credentials
                     </h3>
                   </div>
                   <div className="space-y-2">
-                    {curatedProfile.certifications.map((cert) => {
-                      const key = `certification:${cert.name}`;
-                      const checked = progressMap[key] === 'completed';
-                      return (
-                        <div
-                          key={cert.name}
-                          className="p-3 rounded-lg bg-white border border-[var(--border-color)] space-y-1"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleRoadmapItem('certification', cert.name)}
-                              className="flex items-start gap-2 text-left cursor-pointer"
-                            >
-                              <span
-                                className={`mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                                  checked
-                                    ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
-                                    : 'bg-white border-[var(--border-hover)]'
-                                }`}
-                              >
-                                {checked && <Check className="w-3 h-3" />}
-                              </span>
-                              <div>
-                                <span className="text-xs font-bold text-[var(--text-primary)] block">
-                                  {cert.name}
-                                </span>
-                                <span className="text-[11px] text-[var(--text-secondary)] block">
-                                  Provider: {cert.provider}
-                                </span>
-                              </div>
-                            </button>
-                            {cert.url && (
-                              <a
-                                href={cert.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[11px] font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1 shrink-0"
-                              >
-                                <span>Official</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            )}
-                          </div>
-                          {cert.notes && (
-                            <p className="text-[11px] text-[var(--text-secondary)] pl-6">{cert.notes}</p>
-                          )}
-                        </div>
-                      );
-                    })}
+                    <Link href="/dashboard/courses?kind=credential">Browse provider-issued credentials</Link>
                   </div>
                 </div>
 
@@ -757,7 +711,8 @@ export default function CareerGuidancePage() {
                         >
                           <button
                             type="button"
-                            onClick={() => handleToggleRoadmapItem('resource', itemKey)}
+                            aria-label={key + ' · ' + (progressMap[key] || 'pending').replace('_',' ') + ' · change status'}
+                              onClick={() => handleToggleRoadmapItem('resource', itemKey)}
                             className="flex items-start gap-2 text-left cursor-pointer flex-1 min-w-0"
                           >
                             <span
@@ -767,7 +722,7 @@ export default function CareerGuidancePage() {
                                   : 'bg-white border-[var(--border-hover)]'
                               }`}
                             >
-                              {checked && <Check className="w-3 h-3" />}
+                              {checked ? <Check className="w-3 h-3" /> : progressMap[key] === 'in_progress' ? '−' : null}
                             </span>
                             <div className="min-w-0">
                               <span className="text-xs font-bold text-[var(--text-primary)] block truncate">

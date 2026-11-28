@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { learningTableDefinitions } from '../src/server/db/learningSchema.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import dns from 'node:dns';
@@ -58,7 +59,7 @@ function hashPassword(password) {
   return `${salt}:${hash}`;
 }
 
-// 23 Canonical Tables in exact dependency order
+// Canonical tables in exact dependency order
 const TABLE_DEFINITIONS = [
   {
     name: 'admin_users',
@@ -781,6 +782,8 @@ const TABLE_DEFINITIONS = [
   },
 ];
 
+TABLE_DEFINITIONS.push(...learningTableDefinitions().map(({ name, sql }) => ({ name, sqlPg: sql, sqlSqlite: sql })));
+
 const INDEX_STATEMENTS = [
   'CREATE INDEX IF NOT EXISTS idx_skills_cat_slug ON skills_catalog(slug);',
   'CREATE INDEX IF NOT EXISTS idx_courses_slug ON courses(slug);',
@@ -912,7 +915,7 @@ async function dryRunReport() {
       console.log(`   - File:              data/smart_resume.db`);
       console.log(`   - Status:            Active (${tables.length} tables, ${rows} records)`);
       console.log(`   - Action on Reset:   Permanent deletion of data/smart_resume.db (discarding ${rows} records)`);
-      console.log(`   - Recreation:        Full schema creation (23 tables, 30 indexes) + clean catalog seeding\n`);
+      console.log(`   - Recreation:        Full schema creation (${TABLE_DEFINITIONS.length} tables and indexes) + clean catalog seeding\n`);
     } else {
       console.log(`1. LOCAL SQLITE TARGET:`);
       console.log(`   - File:              data/smart_resume.db (Does not exist currently)`);
@@ -983,12 +986,12 @@ async function dryRunReport() {
         console.log(`   - Database:          ${connectedDb} (VERIFIED MATCH: ${EXPECTED_PG_DB})`);
         console.log(`   - Current User:      ${metaRes.rows[0].current_user}`);
         console.log(`   - Endpoint:          ${sanitize(postgresUrl)}`);
-        console.log(`   - App Tables:        ${appTablesFound.length} / 23 canonical tables found (${pgRows} records)`);
+        console.log(`   - App Tables:        ${appTablesFound.length} / ${TABLE_DEFINITIONS.length} canonical tables found (${pgRows} records)`);
         if (nonAppTablesFound.length > 0) {
           console.log(`   - Non-App Tables:    ${nonAppTablesFound.length} tables detected (WILL BE PRESERVED: ${nonAppTablesFound.join(', ')})`);
         }
-        console.log(`   - Action on Reset:   Narrow DROP TABLE IF EXISTS for 23 canonical app tables only (discarding ${pgRows} records)`);
-        console.log(`   - Recreation:        Full schema creation (23 tables, 30 indexes) + clean catalog seeding\n`);
+        console.log(`   - Action on Reset:   Narrow DROP TABLE IF EXISTS for ${TABLE_DEFINITIONS.length} canonical app tables only (discarding ${pgRows} records)`);
+        console.log(`   - Recreation:        Full schema creation (${TABLE_DEFINITIONS.length} tables and indexes) + clean catalog seeding\n`);
       } catch (err) {
         console.log(`2. NEON PRODUCTION TARGET:`);
         console.log(`   - Endpoint:          ${sanitize(postgresUrl)}`);
@@ -1022,14 +1025,14 @@ async function dryRunReport() {
   console.log(`   [Op ${opIdx++}] Verify ADMIN_EMAIL and ADMIN_PASSWORD are configured in environment`);
   if (targetArg === 'sqlite' || targetArg === 'all') {
     console.log(`   [Op ${opIdx++}] Remove local SQLite 'data/smart_resume.db' and any WAL/SHM files`);
-    console.log(`   [Op ${opIdx++}] Create all 23 canonical tables in SQLite with complete constraints`);
-    console.log(`   [Op ${opIdx++}] Create all 30 performance, composite, and unique indexes in SQLite`);
+    console.log(`   [Op ${opIdx++}] Create all ${TABLE_DEFINITIONS.length} canonical tables in SQLite with complete constraints`);
+    console.log(`   [Op ${opIdx++}] Create all performance, composite, and unique indexes in SQLite`);
     console.log(`   [Op ${opIdx++}] Seed 12 skills, 12 assessment configs, 123 questions, and 6 courses in SQLite`);
     console.log(`   [Op ${opIdx++}] Seed initial admin user in SQLite with scrypt hash (role = 'ADMIN')`);
   }
   if (targetArg === 'neon' || targetArg === 'all') {
     console.log(`   [Op ${opIdx++}] Narrow drop ONLY canonical app tables in Neon (preserving any non-app tables)`);
-    console.log(`   [Op ${opIdx++}] Recreate all 23 canonical tables and 30 indexes in Neon PostgreSQL`);
+    console.log(`   [Op ${opIdx++}] Recreate all ${TABLE_DEFINITIONS.length} canonical tables and indexes in Neon PostgreSQL`);
     console.log(`   [Op ${opIdx++}] Seed 12 skills, 12 configs, 123 questions, and 6 courses in Neon`);
     console.log(`   [Op ${opIdx++}] Seed initial admin user in Neon with scrypt hash (role = 'ADMIN')`);
   }
@@ -1078,12 +1081,12 @@ async function liveExecuteReset() {
       const sqlite = new DatabaseSync(dbFile);
       sqlite.exec('PRAGMA foreign_keys = ON;');
 
-      console.log(`   [SQLite] Creating 23 tables...`);
+      console.log(`   [SQLite] Creating ${TABLE_DEFINITIONS.length} tables...`);
       for (const t of TABLE_DEFINITIONS) {
         sqlite.exec(t.sqlSqlite);
       }
 
-      console.log(`   [SQLite] Creating 30 indexes...`);
+      console.log(`   [SQLite] Creating indexes...`);
       for (const idxSql of INDEX_STATEMENTS) {
         try {
           sqlite.exec(idxSql);
@@ -1205,14 +1208,14 @@ async function liveExecuteReset() {
         await client.query(`DROP TABLE IF EXISTS "${t}" CASCADE;`);
       }
 
-      // Step 2: Create 23 tables
-      console.log(`   [Neon] Recreating 23 canonical tables...`);
+      // Step 2: Create canonical tables
+      console.log(`   [Neon] Recreating ${TABLE_DEFINITIONS.length} canonical tables...`);
       for (const t of TABLE_DEFINITIONS) {
         await client.query(t.sqlPg);
       }
 
-      // Step 3: Create 30 indexes
-      console.log(`   [Neon] Recreating 30 indexes...`);
+      // Step 3: Create indexes
+      console.log(`   [Neon] Recreating indexes...`);
       for (const idxSql of INDEX_STATEMENTS) {
         try {
           await client.query(idxSql);
@@ -1310,7 +1313,7 @@ async function liveExecuteReset() {
     sqlite.close();
 
     console.log(`[SQLite Verification]`);
-    console.log(`   - Tables Present:     ${tables.length} / 23`);
+    console.log(`   - Tables Present:     ${tables.length} / ${TABLE_DEFINITIONS.length}`);
     console.log(`   - User Records:       ${userCount} (Expect 0)`);
     console.log(`   - Resume Records:     ${resumeCount} (Expect 0)`);
     console.log(`   - Application Records:${appCount} (Expect 0)`);
@@ -1319,7 +1322,7 @@ async function liveExecuteReset() {
     console.log(`   - Courses:            ${courseCount} courses`);
     console.log(`   - Admin Accounts:     ${adminCount}`);
 
-    if (tables.length !== 23) throw new Error(`Smoke Test Assertion Failed: Expected 23 tables in SQLite, found ${tables.length}`);
+    if (tables.length !== TABLE_DEFINITIONS.length) throw new Error(`Smoke Test Assertion Failed: Expected ${TABLE_DEFINITIONS.length} tables in SQLite, found ${tables.length}`);
     if (userCount !== 0) throw new Error(`Smoke Test Assertion Failed: Expected 0 users in SQLite, found ${userCount}`);
     if (resumeCount !== 0) throw new Error(`Smoke Test Assertion Failed: Expected 0 resumes in SQLite, found ${resumeCount}`);
     if (appCount !== 0) throw new Error(`Smoke Test Assertion Failed: Expected 0 applications in SQLite, found ${appCount}`);
@@ -1345,7 +1348,7 @@ async function liveExecuteReset() {
     await pool.end();
 
     console.log(`[Neon Verification]`);
-    console.log(`   - Tables Present:     ${tablesRes.rows.length} / 23`);
+    console.log(`   - Tables Present:     ${tablesRes.rows.length} / ${TABLE_DEFINITIONS.length}`);
     console.log(`   - User Records:       ${userCount} (Expect 0)`);
     console.log(`   - Resume Records:     ${resumeCount} (Expect 0)`);
     console.log(`   - Application Records:${appCount} (Expect 0)`);

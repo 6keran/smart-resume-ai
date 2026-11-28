@@ -79,7 +79,7 @@ export default function PrivacyPolicyPage() {
                 <strong className="text-[var(--text-primary)]">Resume and Profile Data:</strong> Contact details, work experience, education history, skills, certifications, and uploaded resume documents (PDF, DOCX, TXT).
               </li>
               <li>
-                <strong className="text-[var(--text-primary)]">Skill Assessment Records:</strong> Assessment scores, completion timestamps, certificate verification hashes, and question responses.
+                <strong className="text-[var(--text-primary)]">Skill Assessment Records:</strong> Assessment scores, completion timestamps, historical internal assessment records, and question responses.
               </li>
               <li>
                 <strong className="text-[var(--text-primary)]">Session and Telemetry Data:</strong> Browser user agent, IP address for authentication logging, and session cookies for access management.
@@ -164,7 +164,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <ul className="list-disc pl-5 space-y-2">
               <li>Request export of all resumes, assessments, and profile metrics in standard JSON or PDF format.</li>
-              <li>Request full account deletion. Upon confirmation, your user records, uploaded files, and certificates are permanently purged from the database.</li>
+              <li>Request full account deletion. Upon confirmation, your user records, uploaded files, learning history, and private credential records are permanently purged from the database.</li>
               <li>Revoke active sessions by logging out across devices.</li>
             </ul>
           </section>

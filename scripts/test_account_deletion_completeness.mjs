@@ -102,7 +102,15 @@ function valueForColumn(tableName, column, rowLabel, userId) {
 }
 
 function insertUserLinkedRow(db, tableName, columns, rowLabel, userId) {
-  return insertRequiredRow(db, tableName, columns, rowLabel, { user_id: userId });
+  const catalogItem = 'account-deletion-fixture-item';
+  const learningOverrides = {
+    learning_item_reports: { item_id: catalogItem, reason: 'link' },
+    user_learning_tracking: { item_id: catalogItem },
+    user_external_credentials: { completed_on: '2026-01-01' },
+  };
+  return insertRequiredRow(db, tableName, columns, rowLabel, {
+    user_id: userId, ...learningOverrides[tableName],
+  });
 }
 
 function insertRequiredRow(db, tableName, columns, rowLabel, overrides = {}) {
@@ -125,6 +133,9 @@ function insertRequiredRow(db, tableName, columns, rowLabel, overrides = {}) {
 }
 
 const requestedTables = [
+  'learning_item_reports',
+  'user_learning_tracking',
+  'user_external_credentials',
   'career_readiness_history',
   'guided_projects',
   'student_profiles',
@@ -148,6 +159,15 @@ try {
   const { createSessionToken, deleteUserAndData, getDb } = dbModule;
   closeDb = dbModule.closeDb;
   const db = getDb();
+
+  await db.exec(`
+    INSERT INTO learning_providers VALUES ('fixture-p','Synthetic provider','learning.example.test','teaching');
+    INSERT INTO learning_sources (id,provider_id,method,entry_url,policy_json,policy_version)
+      VALUES ('fixture-s','fixture-p','fixture','https://learning.example.test/feed','{}',1);
+    INSERT INTO external_learning_items (id,provider_id,source_id,verified_policy_version,canonical_url,title,kind,state,discovered_at,last_success_at)
+      VALUES ('account-deletion-fixture-item','fixture-p','fixture-s',1,'https://learning.example.test/course',
+              'Synthetic fixture','course','pending','2026-01-01','2026-01-01');
+  `);
 
   await db.exec('PRAGMA foreign_keys = OFF;');
 
@@ -259,6 +279,8 @@ try {
   );
   check(authenticatedApiResponse.status === 200, 'old session cookie is valid before deletion');
 
+  // Exercise the same foreign key cascades as the application after legacy fixtures are in place.
+  await db.exec('PRAGMA foreign_keys = ON');
   await deleteUserAndData(targetUserId, {
     id: 'account-deletion-test-admin',
     email: 'account-deletion-admin@example.test',

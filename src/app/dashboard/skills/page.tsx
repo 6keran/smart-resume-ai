@@ -15,7 +15,7 @@ import { getUserSkillsStatus } from '@/lib/db';
 
 export const metadata = {
   title: 'My Verified Skills | Smart Resume AI',
-  description: 'Track your proctored skill badges, assessment scores, and verified certificates.',
+  description: 'Track your assessed skills and scores.',
 };
 
 export default async function UserSkillsPage() {
@@ -105,17 +105,7 @@ export default async function UserSkillsPage() {
                   <span className="text-[11px] text-[var(--text-secondary)]">
                     Score: {s.score || 'Passing'}
                   </span>
-                  {s.certificateCode ? (
-                    <Link
-                      href="/dashboard/certificates"
-                      className="inline-flex items-center gap-1 font-semibold text-emerald-400 hover:underline text-[11px]"
-                    >
-                      <Award className="w-3 h-3" />
-                      <span>Certificate</span>
-                    </Link>
-                  ) : (
                     <span className="text-[11px] text-emerald-400 font-semibold">Active</span>
-                  )}
                 </div>
               </div>
             ))}

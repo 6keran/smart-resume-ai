@@ -9,7 +9,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const snapshot = await getUserCareerDataSnapshot(user.id);
+    const snapshot = await getUserCareerDataSnapshot(user.id,true);
     const payload = {
       exportedAt: new Date().toISOString(),
       ...snapshot,

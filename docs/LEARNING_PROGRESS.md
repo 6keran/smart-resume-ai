@@ -1,8 +1,69 @@
 # Learn and certifications progress
 
-## Session checkpoint · 26 November 2026
+## R1 discovery expansion · 27 November 2026
 
-**Phase 0 is complete. Phase 1 awaits approval.** The product recommends external provider offerings and records user-reported learning progress. Internal certificate systems are legacy dependencies under review. The previously completed ATS retry (8/8), public suite (52/52) and three isolated SQLite suites (103/103) are recorded below. [Dependency inventory](LEARNING_PHASE_0_AUDIT.md#legacy-certificate-dependencies-and-impact) · [Consolidated audit](../SMART_RESUME_AI_COMPLETE_PROJECT_AUDIT.md) · [Phase scope](CODEX_LEARNING_PROMPT.md) · [Agent log](../AGENT_LOG.md)
+**Complete locally.** The directory grew from 39 offerings across five providers to **82 across seven**. R1 indexes 16 Microsoft public beginner curricula and 26 Python Software Foundation tutorials from publisher catalogs. A separate Hugging Face adapter checks the Agents Course’s free completion certificate. In total, **79 offerings are free to learn and two have verified free external certificates**. The seven combined fee and award classes were measured on both databases. [Coverage and audit](LEARNING_DISCOVERY_R1.md) · [Database measurements](../test-results/learning-r1-20261127/coverage.json)
+
+The three new sources share the existing job queue, source approvals and verification tables. The worker handles retries, independent source failures, incremental scans and weekly refresh. The application keeps personal tracking when an item is retired. The packaged source review and the administrator’s current approval control publication. [Operator commands and limits](CERTIFICATIONS.md#r1-live-catalog-refresh)
+
+| R1 verification | Measured result |
+| --- | --- |
+| New catalog suite | **15/15** on SQLite and **15/15** on disposable PostgreSQL 16. [SQLite](../test-results/learning-r1-20261127/sqlite-catalog.log) · [PostgreSQL](../test-results/learning-r1-20261127/pg-catalog.log) |
+| Affected end-to-end learning workflow | **14/14** on each database. A passing assessment still issued zero internal certificates and the historical owner export remained private. [SQLite](../test-results/learning-r1-20261127/sqlite-workflow.log) · [PostgreSQL](../test-results/learning-r1-20261127/pg-workflow.log) |
+| Browser, build and link checks | **2/2** R1 Chromium cases, **91/91** pages in an isolated production build, **43/43** new and **82/82** combined official URLs reachable. [Browser](../test-results/learning-r1-20261127/r1-browser.log) · [Build](../test-results/learning-r1-20261127/r1-build.log) · [Link checks](../test-results/learning-r1-20261127/all-links.log) |
+| Static checks | TypeScript, ESLint and the tracked diff whitespace check exited 0. [TypeScript](../test-results/learning-r1-20261127/tsc.log) · [Lint](../test-results/learning-r1-20261127/lint.log) |
+| Course Discovery filter follow-up | Search now shows two filters by default. **More filters** opens for saved searches that use additional options. **4/4** focused browser cases passed across mobile and desktop. [Browser results](../test-results/course-discovery-filters-20261127/browser.log) |
+
+**Next operator work.** Configure a hosted refresh schedule when deployment is approved. The investigation covers all fourteen requested provider families. Expanding the index further requires source-specific permissions or partner feeds and current evidence of pricing and award terms. Search currently filters eligible records in application memory. [Source decisions and remaining limits](LEARNING_DISCOVERY_R1.md#sources-investigated)
+
+## Historical local release verification · 27 November 2026
+
+The signed-in directory contains **39 reviewed offerings from five providers**. Of these, 36 are learning resources and three have documented external credentials. Hugging Face lists a free completion certificate, the Linux Foundation lists its CKA exam at USD 445, and GitHub Foundations has region-dependent pricing. GitHub remains outside both fee filters. [Provider evidence and exclusions](CERTIFICATIONS.md#indexed-sources)
+
+| Discovery phase | State at this checkpoint |
+| --- | --- |
+| 0–2 · Inspection, design and foundation | Complete. The earlier R0 report covers the internal certificate dependencies and rollback. The foundation supplies the shared schema, source policy, verification evidence and discovery jobs. [R0 impact review](LEGACY_CERTIFICATE_IMPACT.md) · [Design](COURSE_DISCOVERY_DESIGN.md) |
+| 3–4 · Sources and recommendations | Implemented for the five reviewed providers. Recommendations explain matches to a role gap, selected skill, owned saved job or selected résumé analysis. Both a manual job and a linked provider job were exercised on each database. |
+| 5–6 · Directory, tracking and résumé | Implemented. The browser run covered fee filters, provider links, saved and in-progress states, attested completion, reviewer resolution, and preview and confirmation on one chosen résumé. [Browser cases](../e2e/learning.spec.ts) · [Screenshots](../scripts/visual-qa/certifications/INDEX.md) |
+| 7 · Assessment ownership and legacy retirement | Implemented locally. Ownership precedes grading and replay. A pass records an assessed skill and adds zero internal certificates. The public JSON lookup returns 410 and the old public HTML URL returns 404. Historical records remain available through private owner export. [Workflow assertions](../scripts/test_learning_workflow.mjs) |
+| 8 · Release verification | Local checks completed. The hosted migration, deployment and production refresh schedule remain operator steps. [Migration and rollback](CERTIFICATIONS.md#migration-release-and-rollback) |
+
+| Check | Measured result |
+| --- | --- |
+| Learning workflow | SQLite **14/14** and local PostgreSQL 16 **14/14** groups. Tests covered saved jobs, résumé gaps, owner isolation, attestation, idempotent résumé insertion, assessment replay and private history. [SQLite](../test-results/learning-release-e586959a/verification-20261127-0812/sqlite-workflow.log) · [PostgreSQL](../test-results/learning-release-e586959a/verification-20261127-0812/pg-workflow.log) |
+| Discovery and migration | SQLite **23/23** and PostgreSQL **24/24**. The additional PostgreSQL case reapplied the upgrade, preserved a provider-linked job, résumé and checklist progress, and retained a locally edited checklist title. Two initializer runs succeeded. The verifier accepted **44 tables** and their required columns and indexes. [Discovery suite](../scripts/test_learning_discovery.mjs) · [PostgreSQL output](../test-results/learning-release-e586959a/verification-20261127-0812/pg-discovery.log) · [Schema verification](../test-results/learning-release-e586959a/verification-20261127-0812/pg-verify-final.log) |
+| Browser, build and links | The retained local production build generated **91/91** pages. Chromium passed **64/64** across four viewports, comprising 52 public regressions and 12 learning cases. The retained provider check recorded HTTP 200 for **39/39** official URLs. Review compared 418 application, browser, public asset and configuration files with the build copy byte for byte. [Build](../test-results/learning-release-e586959a/release-build.log) · [Browser run](../test-results/learning-release-e586959a/release-browser.log) · [URL status table](../test-results/learning-release-e586959a/link-check.log) |
+| Service and static regressions | Account deletion **83/83**, career-path security **5/5**, database and résumé versioning **24/24**, templates **63/63**, deterministic ATS **7/7** top-level checks and retained proctoring authorization **13/13**. TypeScript and ESLint exited 0. Two optional ATS HTTP comparisons skipped with port 3000 free. The ATS engine hash matched the recorded fingerprint. [Service outputs](../test-results/learning-release-e586959a/verification-20261127-0812) · [Proctoring output](../test-results/learning-release-e586959a/proctor-results.log) |
+
+The saved-job regression originally inserted a synthetic row directly. Exercising the application save function exposed PostgreSQL error `23502` for a manual job without a provider job ID. The compatibility migration makes the external ID and URL optional, preserves historical dates, and reconciles the known original interview checklist by ID. The schema verifier detects this mismatch before release. [Original failure](../test-results/learning-release-e586959a/verification-20261127-0812/pg-workflow-before.log) · [Compatibility SQL](../scripts/migrations/20261127_learning_postgres_compat.sql)
+
+The release evidence covers Chromium and the named local suites. Live Gemini explanations, screen-reader testing, the full repository-wide browser suite, hosted database behavior and production scheduling are outside these results.
+
+## Historical session checkpoint · 26 November 2026
+
+**Course discovery Phases 0–2 are complete.** The offline foundation now imports a reviewed catalog snapshot, retains evidence for its claims and resumes interrupted discovery jobs. Pricing distinguishes learning access, credential charges, region and freshness. The catalog starts empty. The next phase begins with documented rights for a specific provider and access method. [Discovery design](COURSE_DISCOVERY_DESIGN.md) · [Exact migration SQL](../scripts/migrations/20261126_external_learning.sql) · [Agent log](../AGENT_LOG.md)
+
+| Phase 2 verification | Result on 26 November 2026 |
+| --- | --- |
+| Synthetic discovery and migration suite | SQLite **23/23** and local PostgreSQL 16 **23/23**. Both ran the same tests for all 12 tables, named indexes, two migration applications, source review, publication, prices, retry limits, expired leases, owner constraints and course retirement. [Suite](../scripts/test_learning_discovery.mjs) |
+| Application regressions | Account deletion **83/83** across 25 direct and three indirect tables. Career-path security **5/5**. Database and résumé versioning **24/24** with three migration invocations. Templates **63/63**. ATS determinism **7/7** top-level checks, with two optional HTTP comparisons skipped while port 3000 was free. |
+| Static checks and packaging | TypeScript and lint exited 0. A production build of the final source in an isolated directory generated **90/90** pages. The server build traces include the migration SQL. |
+| Coverage and handoff | Zero live providers or offerings indexed. Provider terms, access credentials, live prices and production scheduling remain open. Browser acceptance and deployment verification belong to later phases. The application database and legacy assessments were preserved. |
+
+**Earlier learning and retirement work.** LEARN-1 Phase 0 and CERT-1 R0 are complete. S1 assessment ownership remains an independent decision. The earlier Phase 0 recorded the focused ATS retry (8/8), public browser suite (52/52) and three isolated SQLite suites (103/103). These are historical results. [Certification brief](CODEX_CERTIFICATIONS_PROMPT.md) · [Phase 0 evidence](LEARNING_PHASE_0_AUDIT.md#phase-0-verification-results)
+
+| CERT-1 phase | Status on 26 November 2026 |
+| --- | --- |
+| R0 · Legacy certificate retirement impact | **Complete.** The source review traces grading, both code writers, public and private lookups, profile sync, exports, AI claims and historical records. It records severity, proposed behavior, preservation, before/after tests and rollback for each stage. [R0 report](LEGACY_CERTIFICATE_IMPACT.md) |
+| S1 · Assessment ownership | **Next, awaiting approval.** The finished-attempt return precedes owner validation. S1 begins with a plan. [Ownership finding](LEGACY_CERTIFICATE_IMPACT.md#findings-that-determine-the-order) |
+| P1–P3 · External learning | Pending. Directory planning, data and user-facing work follow S1. [Certification brief](CODEX_CERTIFICATIONS_PROMPT.md) |
+| P4 · Retirement and P5 · Verification | Pending. Presentation, lookup closure and stopping issuance each require separate approval. The archive is a subsequent plan only. [Stage criteria and rollback](LEGACY_CERTIFICATE_IMPACT.md#implementation-order-acceptance-tests-and-rollback) |
+
+R0 began on a clean working tree with port 3000 free and 39.1 GiB available on D:. TypeScript and ESLint exited 0 with zero diagnostics. All 129 report links resolved locally. The review used source only for runtime findings. It did not run application suites, query a database or check a deployed credential.
+
+## Historical LEARN-1 checklist
+
+These rows record the earlier learning brief and its Phase 0 audit. [Original phase scope](CODEX_LEARNING_PROMPT.md) · [Consolidated audit](../SMART_RESUME_AI_COMPLETE_PROJECT_AUDIT.md)
 
 | Phase | Item | Status | File or evidence location |
 | --- | --- | --- | --- |
@@ -75,4 +136,4 @@ No new learning tests apply to this read-only phase. The link checker was not ru
 
 The three final service passes used fresh SQLite files with zero schema objects at first open. Each suite opened one assigned file. Each independent read-only inspection found only its own synthetic users and returned `ok` from SQLite's quick check. The fixture user, résumé and application in the versioning test matched their pre-test digest. The eight existing files matched their entry metadata throughout this run. Two sidecar timestamps already differed from the preceding audit before testing began. [Exact sandbox paths, launcher failures and evidence](LEARNING_PHASE_0_AUDIT.md#phase-0-verification-results)
 
-**DECISION NEEDED before Phase 1.** Review the active legacy credential dependencies, the assessment ownership finding, catalog parity and progress integrity. Authorize any legacy behavior or data change separately. The next learning phase is planning for external recommendations and explicit user-reported completion. [Ranked findings](LEARNING_PHASE_0_AUDIT.md#recommended-priorities)
+The Phase 0 handoff identified legacy credential dependencies, assessment ownership, catalog parity and progress integrity. CERT-1 R0 completed the retirement review. S1 and the new discovery foundation have separate approval decisions. [Phase 0 findings](LEARNING_PHASE_0_AUDIT.md#recommended-priorities) · [R0 review](LEGACY_CERTIFICATE_IMPACT.md) · [Discovery design](COURSE_DISCOVERY_DESIGN.md)

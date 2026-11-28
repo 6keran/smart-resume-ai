@@ -6,7 +6,7 @@ import path from 'node:path';
  *
  * Ensures standalone test scripts execute in an isolated sandbox SQLite database.
  * Protects data/smart_resume.db from being modified by test suites.
- * Automatically copies baseline seed data if present and registers cleanup handlers.
+ * Initializes empty test databases and registers cleanup handlers.
  *
  * @param {string} testSuiteName - Identifier for the test suite
  * @returns {{ isolatedDbPath: string, cleanup: () => void }}
@@ -26,19 +26,9 @@ export function setupTestDb(testSuiteName = 'test_suite') {
 
   fs.mkdirSync(sandboxDir, { recursive: true });
 
-  const baseDb = path.join(dataDir, 'smart_resume.db');
   const safeName = testSuiteName.replace(/[^a-zA-Z0-9_-]/g, '_');
   const tempDbName = `${safeName}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.db`;
   const isolatedDbPath = path.join(sandboxDir, tempDbName);
-
-  // If base data/smart_resume.db exists, copy it so test suites have access to seed tables/data
-  if (fs.existsSync(baseDb)) {
-    try {
-      fs.copyFileSync(baseDb, isolatedDbPath);
-    } catch {
-      // If baseDb is locked for copy, a fresh file will be initialized by getDb()
-    }
-  }
 
   process.env.SQLITE_PATH = isolatedDbPath;
   process.env.STAGING_DB_PATH = isolatedDbPath;

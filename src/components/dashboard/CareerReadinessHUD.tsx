@@ -66,7 +66,7 @@ export default function CareerReadinessHUD({
       shortName: 'Technical Skills',
       score: technicalScore,
       icon: Award,
-      badge: `${metrics.verifiedSkills} verified certificates`,
+      badge: `${metrics.verifiedSkills} assessed skills`,
       description:
         readiness?.quadrants?.technicalCompetency?.summary ||
         'Standardized technical assessments evaluating core role competencies.',

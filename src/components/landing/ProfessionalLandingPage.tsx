@@ -42,7 +42,7 @@ function getFaqs(templateCount: number) {
   {
     question: 'Can students or career switchers use Smart Resume AI?',
     answer:
-      'Absolutely. The platform includes a candidate mode toggle that prioritizes academic projects, coursework, and verified skill credentials when formal corporate employment history is still developing.',
+      'Absolutely. The platform includes a candidate mode toggle that prioritizes academic projects, coursework, and assessed skills when formal corporate employment history is still developing.',
   },
   ];
 }

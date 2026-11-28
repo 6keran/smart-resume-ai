@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useUserProfile } from '@/components/user/UserContext';
 import { ThemeSelector } from '@/components/theme/ThemeSelector';
+import { ALL_DISCIPLINES, ALL_SUBJECTS, EDUCATION_LEVELS } from '@/lib/learning/taxonomy';
 
 interface StudentProjectItem {
   id: string;
@@ -76,6 +77,12 @@ export default function UserProfilePage() {
   const [preferredLocationsStr, setPreferredLocationsStr] = useState('');
   const [courseworkStr, setCourseworkStr] = useState('');
   const [achievementsStr, setAchievementsStr] = useState('');
+  const [educationLevel, setEducationLevel] = useState('undergraduate');
+  const [discipline, setDiscipline] = useState('');
+  const [subject, setSubject] = useState('');
+  const [professionOrIndustry, setProfessionOrIndustry] = useState('');
+  const [skillsToDevelopStr, setSkillsToDevelopStr] = useState('');
+  const [careerInterestsStr, setCareerInterestsStr] = useState('');
   const [projects, setProjects] = useState<StudentProjectItem[]>([]);
   const [isLoadingStudent, setIsLoadingStudent] = useState(true);
   const [isSavingStudent, setIsSavingStudent] = useState(false);
@@ -111,6 +118,14 @@ export default function UserProfilePage() {
             setCourseworkStr((data.profile.coursework || []).join(', '));
             setAchievementsStr((data.profile.achievements || []).join(', '));
             setProjects(data.profile.projects || []);
+            if (data.profile.preferences) {
+              setEducationLevel(data.profile.preferences.educationLevel || 'undergraduate');
+              setDiscipline(data.profile.preferences.discipline || '');
+              setSubject(data.profile.preferences.subject || '');
+              setProfessionOrIndustry(data.profile.preferences.professionOrIndustry || '');
+              setSkillsToDevelopStr((data.profile.preferences.skillsToDevelop || []).join(', '));
+              setCareerInterestsStr((data.profile.preferences.careerInterests || []).join(', '));
+            }
           }
         }
       } catch (err) {
@@ -212,22 +227,27 @@ export default function UserProfilePage() {
     }
   };
 
+  const requiresDegreeDetails =
+    EDUCATION_LEVELS.find((l) => l.id === educationLevel)?.requiresDegreeDetails ?? true;
+
   const handleSaveStudentProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setStudentError(null);
     setStudentSuccess(null);
 
-    if (!institution.trim()) {
-      setStudentError('Please enter your College or University name.');
-      return;
-    }
-    if (!degree.trim()) {
-      setStudentError('Please enter your Degree or Program.');
-      return;
-    }
-    if (!fieldOfStudy.trim()) {
-      setStudentError('Please enter your Field of Study / Major.');
-      return;
+    if (requiresDegreeDetails) {
+      if (!institution.trim()) {
+        setStudentError('Please enter your College or University name.');
+        return;
+      }
+      if (!degree.trim()) {
+        setStudentError('Please enter your Degree or Program.');
+        return;
+      }
+      if (!fieldOfStudy.trim()) {
+        setStudentError('Please enter your Field of Study / Major.');
+        return;
+      }
     }
 
     setIsSavingStudent(true);
@@ -236,7 +256,7 @@ export default function UserProfilePage() {
         institution: institution.trim(),
         degree: degree.trim(),
         fieldOfStudy: fieldOfStudy.trim(),
-        graduationYear: Number(graduationYear),
+        graduationYear: requiresDegreeDetails ? Number(graduationYear) : (graduationYear ? Number(graduationYear) : 0),
         graduationMonth: graduationMonth.trim() || null,
         currentSemester: currentSemester.trim() || null,
         cgpa: cgpa.trim() || null,
@@ -247,6 +267,15 @@ export default function UserProfilePage() {
         coursework: courseworkStr.split(',').map((s) => s.trim()).filter(Boolean),
         achievements: achievementsStr.split(',').map((s) => s.trim()).filter(Boolean),
         projects,
+        noFormalDegree: !requiresDegreeDetails,
+        preferences: {
+          educationLevel,
+          discipline: discipline || null,
+          subject: subject || null,
+          professionOrIndustry: professionOrIndustry.trim() || null,
+          skillsToDevelop: skillsToDevelopStr.split(',').map((s) => s.trim()).filter(Boolean),
+          careerInterests: careerInterestsStr.split(',').map((s) => s.trim()).filter(Boolean),
+        },
       };
 
       const res = await fetch('/api/student/profile', {
@@ -366,54 +395,110 @@ export default function UserProfilePage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left 2 Cols: Form Fields */}
             <div className="lg:col-span-2 space-y-6">
-              {/* Section 1: Academic Standing */}
+              {/* Section 1: Academic Standing & Background */}
               <div className="reference-panel bg-white rounded-2xl border border-[var(--border-color)] p-6 space-y-4 shadow-sm">
                 <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-color)]">
                   <GraduationCap className="w-4 h-4 text-[var(--accent)]" />
                   <h2 className="text-base font-bold text-[var(--text-primary)]">
-                    1. Academic Education & University Standing
+                    1. Education, Discipline &amp; Background
                   </h2>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                   <div className="sm:col-span-2">
                     <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
-                      College / University Name *
+                      Education Level / Background
+                    </label>
+                    <select
+                      value={educationLevel}
+                      onChange={(e) => setEducationLevel(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    >
+                      {EDUCATION_LEVELS.map((lvl) => (
+                        <option key={lvl.id} value={lvl.id}>
+                          {lvl.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
+                      Academic Discipline / Domain
+                    </label>
+                    <select
+                      value={discipline}
+                      onChange={(e) => {
+                        setDiscipline(e.target.value);
+                        setSubject('');
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    >
+                      <option value="">All / Auto-detect from profile</option>
+                      {ALL_DISCIPLINES.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
+                      Branch / Subject Area
+                    </label>
+                    <select
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    >
+                      <option value="">All branches / subjects</option>
+                      {ALL_SUBJECTS.filter((s) => !discipline || s.disciplineId === discipline).map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
+                      College / University / Training Institution {requiresDegreeDetails ? '*' : '(Optional)'}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={requiresDegreeDetails}
                       value={institution}
                       onChange={(e) => setInstitution(e.target.value)}
-                      placeholder="e.g. State Institute of Technology or University of California"
+                      placeholder="e.g. State Institute of Technology or Self-taught"
                       className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>
 
                   <div>
                     <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
-                      Degree / Program *
+                      Degree / Program {requiresDegreeDetails ? '*' : '(Optional)'}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={requiresDegreeDetails}
                       value={degree}
                       onChange={(e) => setDegree(e.target.value)}
-                      placeholder="e.g. B.Tech, B.S., M.S., BCA"
+                      placeholder="e.g. B.Tech, B.Com, MBA, MBBS, Diploma, or None"
                       className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>
 
                   <div>
                     <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
-                      Major / Field of Study *
+                      Branch / Field of Study {requiresDegreeDetails ? '*' : '(Optional)'}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={requiresDegreeDetails}
                       value={fieldOfStudy}
                       onChange={(e) => setFieldOfStudy(e.target.value)}
-                      placeholder="e.g. Computer Science, AI & ML, IT"
+                      placeholder="e.g. Mechanical Engineering, Finance, Healthcare"
                       className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>
@@ -525,6 +610,45 @@ export default function UserProfilePage() {
                       value={preferredLocationsStr}
                       onChange={(e) => setPreferredLocationsStr(e.target.value)}
                       placeholder="e.g. Bangalore, Hyderabad, Pune, Remote"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
+                      Profession or Industry
+                    </label>
+                    <input
+                      type="text"
+                      value={professionOrIndustry}
+                      onChange={(e) => setProfessionOrIndustry(e.target.value)}
+                      placeholder="e.g. Manufacturing, Banking, Healthcare, Software"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
+                      Skills You Want to Develop (comma separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={skillsToDevelopStr}
+                      onChange={(e) => setSkillsToDevelopStr(e.target.value)}
+                      placeholder="e.g. CAD Modeling, Financial Modeling, Project Management"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
+                      Career Interests (comma separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={careerInterestsStr}
+                      onChange={(e) => setCareerInterestsStr(e.target.value)}
+                      placeholder="e.g. Renewable Energy, Clinical Research, Supply Chain, Product Design"
                       className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                     />
                   </div>

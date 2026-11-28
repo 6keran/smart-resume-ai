@@ -427,7 +427,7 @@ function calculateDeterministicReadiness(
       status: assessmentReadiness >= 70 ? 'strong' : assessmentReadiness >= 40 ? 'moderate' : 'needs_work',
       impactExplanation: assessmentReadiness >= 70
         ? 'Verified competency badges validate claimed resume capabilities.'
-        : 'Complete verified assessments to convert claimed skills into high-trust credentials.'
+        : 'Complete a skill assessment to add a scored result to your profile.'
     },
     {
       factor: 'Interview Readiness',

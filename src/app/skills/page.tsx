@@ -216,7 +216,7 @@ export default function SkillVerificationPage() {
               70% Passing Benchmark
             </span>
             <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
-              Score at least 7 of 10 to demonstrate verified competency and receive an official credential.
+              Complete a skill assessment to record your score and review your results.
             </p>
           </div>
           <div className="p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
@@ -225,7 +225,7 @@ export default function SkillVerificationPage() {
               Verified Profile Record
             </span>
             <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
-              Passed assessment scores and certificates automatically display on your public career profile.
+              Review your scores in your private assessment history.
             </p>
           </div>
         </div>
@@ -378,13 +378,13 @@ export default function SkillVerificationPage() {
 
                       {/* Card Actions */}
                       <div className="pt-2 border-t border-[var(--border-color)]">
-                        {isVerified && userSkill.certificateId ? (
+                        {isVerified ? (
                           <Link
-                            href={`/skills/certificate/${userSkill.certificateId}`}
+                            href="/dashboard/assessments"
                             className="reference-panel px-4 py-2 rounded-lg border border-[var(--border-color)] bg-white hover:bg-[var(--bg-primary)] text-[var(--text-primary)] text-[14px] font-semibold w-full inline-flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <FileCheck className="w-4 h-4 text-[#16845B]" />
-                            <span>View Certificate</span>
+                            <span>Assessment history</span>
                           </Link>
                         ) : (
                           <Link
@@ -479,7 +479,7 @@ export default function SkillVerificationPage() {
                 {targetRoadmapRole ? `10-Week Roadmap for ${targetRoadmapRole}` : 'Learning Roadmap'}
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                Weekly milestones mapped to verified YouTube masterclasses and proctored certification checkpoints.
+                Weekly milestones mapped to verified YouTube masterclasses and skill assessments.
               </p>
             </div>
 
@@ -890,7 +890,7 @@ export default function SkillVerificationPage() {
                 Remove {skillToRemove.name} from your skills?
               </h3>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Are you sure you want to remove this skill? Your assessments and earned certificates will remain safely preserved.
+                Are you sure you want to remove this skill? Your assessment history will be preserved.
               </p>
               <div className="flex items-center justify-center gap-3 pt-2">
                 <button

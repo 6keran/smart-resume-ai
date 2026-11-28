@@ -931,7 +931,7 @@ export default function AdminUsersPage() {
                     <li>{userToDelete.resumes_count || 0} uploaded resumes and version histories</li>
                     <li>{userToDelete.analyses_count || 0} ATS analyses and keyword score logs</li>
                     <li>{userToDelete.assessments_count || 0} assessment attempts and question snapshots</li>
-                    <li>{userToDelete.verified_skills_count || 0} verified skills and issued certificates</li>
+                    <li>{userToDelete.verified_skills_count || 0} assessed skills and archived assessment records</li>
                     <li>All tracked job applications, searches, and proctoring telemetry</li>
                   </ul>
                 </div>

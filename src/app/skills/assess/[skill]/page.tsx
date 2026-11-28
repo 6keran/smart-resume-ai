@@ -995,10 +995,7 @@ export default function AssessmentRunnerPage() {
 
       if (res.ok) {
         const attempt: AssessmentAttempt = await res.json();
-        const cert = recordAssessmentResult(attempt);
-        if (cert) {
-          attempt.certificateId = cert.verificationCode;
-        }
+        recordAssessmentResult(attempt);
 
         if (attempt.passed) {
           confetti({
@@ -1263,7 +1260,7 @@ export default function AssessmentRunnerPage() {
                 <li><strong className="text-[#20242B]">Mandatory Fullscreen:</strong> The exam starts only in full-screen mode. Exiting fullscreen will pause the timer and log a violation.</li>
                 <li><strong className="text-[#20242B]">Tab Switching:</strong> Switching browser tabs or minimizing the window pauses the exam and logs a violation.</li>
                 <li><strong className="text-[#20242B]">Live Camera:</strong> The camera feed must remain connected. Disconnecting the camera triggers a violation.</li>
-                <li><strong className="text-[#C43D43]">3 Violations Maximum:</strong> Reaching 3 violations automatically terminates the test as <strong className="text-[#C43D43]">INCOMPLETE</strong> with no credential awarded.</li>
+                <li><strong className="text-[#C43D43]">3 Violations Maximum:</strong> Reaching 3 violations automatically terminates the test as <strong className="text-[#C43D43]">INCOMPLETE</strong>.</li>
               </ul>
             </div>
 
@@ -1701,7 +1698,7 @@ export default function AssessmentRunnerPage() {
                 {attemptResult.status === 'INCOMPLETE' || attemptResult.status === 'terminated'
                   ? (attemptResult.terminationReason || 'The assessment was terminated due to exceeding maximum allowed proctoring violations (3/3).')
                   : attemptResult.passed
-                  ? `Congratulations! You scored ${attemptResult.score}/${questions.length || totalQuestionsCount || 10} on ${attemptResult.skill} and met the threshold for verified credential status.`
+                  ? `Congratulations! You scored ${attemptResult.score}/${questions.length || totalQuestionsCount || 10} on ${attemptResult.skill} and met the assessment’s passing threshold.`
                   : `You scored ${attemptResult.score}/${questions.length || totalQuestionsCount || 10} on ${attemptResult.skill}. The pass requirement is ${passingScore}/${questions.length || totalQuestionsCount || 10}.`}
               </p>
             </div>
@@ -1732,15 +1729,7 @@ export default function AssessmentRunnerPage() {
 
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4 border-t border-[var(--border-color)]">
-              {attemptResult.passed && attemptResult.certificateId && (
-                <Link
-                  href={`/skills/certificate/${attemptResult.certificateId}`}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/30 transition-all hover:scale-105 active:scale-95"
-                >
-                  <FileCheck className="w-4 h-4" />
-                  View Verification Certificate
-                </Link>
-              )}
+
 
               {(attemptResult.status === 'INCOMPLETE' || attemptResult.status === 'terminated' || !attemptResult.passed) && (
                 <button
@@ -1786,7 +1775,7 @@ export default function AssessmentRunnerPage() {
                           Curated YouTube Learning Roadmap for {targetSkillName}
                         </h3>
                         <p className="text-xs text-[var(--text-secondary)]">
-                          Master the key concepts below to retake the assessment and earn your verified credential.
+                          Master the key concepts below to retake the assessment and improve your score.
                         </p>
                       </div>
                     </div>

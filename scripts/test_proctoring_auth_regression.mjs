@@ -1,45 +1,16 @@
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
-import path from 'node:path';
-import fs from 'node:fs';
-
-// Load environment variables
-function loadEnv() {
-  const envFile = path.join(process.cwd(), '.env.local');
-  if (fs.existsSync(envFile)) {
-    const content = fs.readFileSync(envFile, 'utf8');
-    for (const line of content.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const eqIdx = trimmed.indexOf('=');
-      if (eqIdx > 0) {
-        const key = trimmed.slice(0, eqIdx).trim();
-        const val = trimmed.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '');
-        if (!process.env[key]) {
-          process.env[key] = val;
-        }
-      }
-    }
-  }
-}
-loadEnv();
-
-const secret = process.env.ADMIN_SESSION_SECRET || 'smart_resume_ai_super_secret_admin_jwt_key_2026_dev_fallback';
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:3000';
 
-function makeToken(payload) {
-  const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const sig = crypto.createHmac('sha256', secret).update(data).digest('base64url');
-  return `${data}.${sig}`;
+async function loginTestAdmin() {
+  const response=await fetch(BASE_URL+'/api/admin/auth/login',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD}),
+  });
+  assert.equal(response.status,200,'Log in with the configured test administrator');
+  const token=response.headers.get('set-cookie')?.match(/sra_admin_session=([^;]+)/)?.[1];
+  assert.ok(token);
+  return token;
 }
-
-const adminToken = makeToken({
-  sub: 'admin_test_01',
-  email: 'admin@smartresume.ai',
-  role: 'ADMIN',
-  iat: Date.now(),
-  exp: Date.now() + 3600000,
-});
 
 async function registerCandidate(name, email) {
   const res = await fetch(`${BASE_URL}/api/auth/register`, {
@@ -83,7 +54,11 @@ async function run() {
   console.log('PROCTORING AUTHORIZATION & OWNERSHIP REGRESSION TEST SUITE');
   console.log('================================================================\n');
 
-  const testAssessmentId = `asm_reg_${Date.now()}`;
+  const adminToken=await loginTestAdmin();
+  const started=await fetch(BASE_URL+'/api/assessments/start',{method:'POST',headers:{'Content-Type':'application/json',Cookie:'sra_user_session='+candidateAToken},body:JSON.stringify({skill:'TypeScript'})});
+  assert.equal(started.status,200);
+  const testAssessmentId=(await started.json()).attemptId;
+  assert.ok(testAssessmentId);
   let passed = 0;
 
   async function check(name, fn) {

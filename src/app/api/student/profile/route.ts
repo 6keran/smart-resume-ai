@@ -52,24 +52,34 @@ export async function PUT(req: Request) {
       projects,
       coursework,
       achievements,
+      preferences,
+      noFormalDegree,
     } = body;
 
-    // Validation
-    if (!institution || typeof institution !== 'string' || !institution.trim()) {
-      return NextResponse.json({ message: 'College/University name is required.' }, { status: 400 });
-    }
-    if (!degree || typeof degree !== 'string' || !degree.trim()) {
-      return NextResponse.json({ message: 'Degree or program name is required.' }, { status: 400 });
-    }
-    if (!fieldOfStudy || typeof fieldOfStudy !== 'string' || !fieldOfStudy.trim()) {
-      return NextResponse.json({ message: 'Field of study / major is required.' }, { status: 400 });
+    const rawEduLevel = typeof preferences?.educationLevel === 'string' ? preferences.educationLevel.trim() : '';
+    const skipDegreeRequirement =
+      noFormalDegree === true ||
+      ['no_formal_degree', 'high_school', 'diploma_vocational', 'working_professional'].includes(rawEduLevel);
+
+    // Validation (only require formal college fields when user is pursuing/holding a formal degree)
+    if (!skipDegreeRequirement) {
+      if (!institution || typeof institution !== 'string' || !institution.trim()) {
+        return NextResponse.json({ message: 'College/University name is required.' }, { status: 400 });
+      }
+      if (!degree || typeof degree !== 'string' || !degree.trim()) {
+        return NextResponse.json({ message: 'Degree or program name is required.' }, { status: 400 });
+      }
+      if (!fieldOfStudy || typeof fieldOfStudy !== 'string' || !fieldOfStudy.trim()) {
+        return NextResponse.json({ message: 'Field of study / major is required.' }, { status: 400 });
+      }
     }
 
-    const gradYearNum = Number(graduationYear);
     const currentYear = new Date().getFullYear();
-    if (isNaN(gradYearNum) || gradYearNum < 1990 || gradYearNum > currentYear + 10) {
+    const hasGradYear = graduationYear !== undefined && graduationYear !== null && graduationYear !== '' && Number(graduationYear) !== 0;
+    const gradYearNum = hasGradYear ? Number(graduationYear) : 0;
+    if (hasGradYear && (isNaN(gradYearNum) || gradYearNum < 1970 || gradYearNum > currentYear + 10)) {
       return NextResponse.json(
-        { message: `Graduation year must be between 1990 and ${currentYear + 10}.` },
+        { message: `Graduation year must be between 1970 and ${currentYear + 10}.` },
         { status: 400 }
       );
     }
@@ -80,10 +90,25 @@ export async function PUT(req: Request) {
     const validWorkTypes = ['internship', 'full_time', 'both'];
     const safeWorkType = validWorkTypes.includes(targetWorkType) ? targetWorkType : 'both';
 
+    const cleanArray = (val: unknown) =>
+      Array.isArray(val) ? val.map((x) => String(x).trim()).filter(Boolean) : undefined;
+
+    const safePreferences = preferences && typeof preferences === 'object' ? {
+      ...(typeof preferences.educationLevel === 'string' ? { educationLevel: preferences.educationLevel.trim() || null } : {}),
+      ...(typeof preferences.discipline === 'string' ? { discipline: preferences.discipline.trim() || null } : {}),
+      ...(typeof preferences.subject === 'string' ? { subject: preferences.subject.trim() || null } : {}),
+      ...(typeof preferences.professionOrIndustry === 'string' ? { professionOrIndustry: preferences.professionOrIndustry.trim() || null } : {}),
+      ...(cleanArray(preferences.skillsToDevelop) ? { skillsToDevelop: cleanArray(preferences.skillsToDevelop) } : {}),
+      ...(cleanArray(preferences.careerInterests) ? { careerInterests: cleanArray(preferences.careerInterests) } : {}),
+      ...(['student', 'fresher', 'early_career', 'experienced'].includes(preferences.experienceBand)
+        ? { experienceBand: preferences.experienceBand }
+        : {}),
+    } : undefined;
+
     const updatedProfile = await upsertStudentProfile(user.id, {
-      institution: institution.trim(),
-      degree: degree.trim(),
-      fieldOfStudy: fieldOfStudy.trim(),
+      institution: typeof institution === 'string' ? institution.trim() : '',
+      degree: typeof degree === 'string' ? degree.trim() : '',
+      fieldOfStudy: typeof fieldOfStudy === 'string' ? fieldOfStudy.trim() : '',
       graduationYear: gradYearNum,
       graduationMonth: typeof graduationMonth === 'string' ? graduationMonth.trim() : null,
       currentSemester: typeof currentSemester === 'string' ? currentSemester.trim() : null,
@@ -118,6 +143,7 @@ export async function PUT(req: Request) {
       achievements: Array.isArray(achievements)
         ? achievements.map((a: any) => String(a).trim()).filter(Boolean)
         : [],
+      ...(safePreferences ? { preferences: safePreferences } : {}),
     });
 
     const refreshedSummary = await getCareerProfileSummary(user.id);

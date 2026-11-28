@@ -834,7 +834,7 @@ export default function AdminUserDetailPage() {
                     <li>{resumes.length} uploaded resumes and version histories</li>
                     <li>{analyses.length} ATS analyses and keyword score logs</li>
                     <li>{assessments.length} assessment attempts and question snapshots</li>
-                    <li>{verifiedSkills.length} verified skills and issued certificates</li>
+                    <li>{verifiedSkills.length} assessed skills and archived assessment records</li>
                     <li>{searches.length} job search records and application entries</li>
                   </ul>
                 </div>

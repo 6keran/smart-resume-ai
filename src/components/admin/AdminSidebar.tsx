@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   ExternalLink,
   Camera,
+  Compass,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
@@ -46,6 +47,7 @@ export function AdminSidebar({ adminEmail, adminRole }: AdminSidebarProps) {
     { label: 'Assessment Attempts', href: '/admin/assessments?tab=attempts', icon: Award },
     { label: 'Job Analytics', href: '/admin/jobs', icon: Briefcase },
     { label: 'Job Matches', href: '/admin/job-matches', icon: Target },
+    { label: 'Learning catalog', href: '/admin/learning', icon: Compass },
     { label: 'Feedback', href: '/admin/feedback', icon: MessageSquare },
     { label: 'Settings', href: '/admin/settings', icon: Settings },
   ];

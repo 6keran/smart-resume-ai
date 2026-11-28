@@ -554,7 +554,7 @@ export function evaluateCandidateReadiness(
     );
   }
   if (requiredClaimedCount > 0) {
-    nextSteps.push('Verify your claimed skills with an online proctored exam to earn digital credentials.');
+    nextSteps.push('Verify your claimed skills with an online proctored exam to record your assessment results.');
   }
   if (role.dsaWeight === 'High') {
     nextSteps.push(`Focus on Data Structures & Algorithms (Trees, Graphs, DP) as ${role.title} places heavy weight on DSA.`);

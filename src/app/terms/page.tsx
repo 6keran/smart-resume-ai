@@ -5,7 +5,7 @@ import { FileText, CheckCircle2, AlertTriangle, Scale, ShieldCheck, ArrowLeft } 
 export const metadata: Metadata = {
   title: 'Terms & Conditions | Smart Resume AI',
   description:
-    'Review the terms of service, platform usage guidelines, AI evaluation disclaimers, and skill certification rules for Smart Resume AI.',
+    'Review the terms of service, platform usage guidelines, AI evaluation disclaimers, and external credential rules for Smart Resume AI.',
 };
 
 export default function TermsPage() {
@@ -57,7 +57,7 @@ export default function TermsPage() {
             <ShieldCheck className="w-5 h-5 text-[var(--accent)] mb-2" />
             <h2 className="text-sm font-bold text-[var(--text-primary)] mb-1">Assessment Integrity</h2>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Skill certificates are issued based on verified assessment sessions. Fraudulent test attempts will result in revocation.
+              External providers set the conditions for their credentials. You must accurately report any credential you enter.
             </p>
           </div>
         </div>
@@ -98,17 +98,17 @@ export default function TermsPage() {
               3. Skill Verification and Honor Code
             </h2>
             <p>
-              Our skill assessment modules provide verifiable digital certificates with unique hash identifiers:
+              Skill assessments record performance on the platform.
             </p>
             <ul className="list-disc pl-5 space-y-2">
               <li>
                 <strong className="text-[var(--text-primary)]">Independent Completion:</strong> You must complete assessments independently without unauthorized third-party intervention, script injection, or automated test takers.
               </li>
               <li>
-                <strong className="text-[var(--text-primary)]">Right of Revocation:</strong> Smart Resume AI administrators reserve the right to audit, flag, or revoke any certificate found to have been earned through timing exploits, tab switching violations, or dishonest means.
+                <strong className="text-[var(--text-primary)]">Right of Revocation:</strong> Smart Resume AI administrators reserve the right to audit, flag, or revoke assessment results affected by timing exploits, tab switching violations, or dishonest means.
               </li>
               <li>
-                <strong className="text-[var(--text-primary)]">Non-Transferability:</strong> Issued certificates and skill badges are tied uniquely to the verified account and may not be transferred or resold.
+                <strong className="text-[var(--text-primary)]">Non-Transferability:</strong> Assessment results belong to the person who took the assessment.
               </li>
             </ul>
           </section>

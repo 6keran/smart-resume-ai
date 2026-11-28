@@ -260,6 +260,8 @@ export interface UnifiedStudentContext {
   updatedAt: string;
 }
 
+import { notifyUserPlanChanged } from './learning/cacheRegistry';
+
 // In-memory short-lived cache (10 seconds) per user to avoid redundant parallel queries
 const contextCache = new Map<string, { data: UnifiedStudentContext; expiresAt: number }>();
 
@@ -269,6 +271,7 @@ export function clearStudentContextCache(userId?: string): void {
   } else {
     contextCache.clear();
   }
+  notifyUserPlanChanged(userId);
 }
 
 /**
@@ -369,7 +372,7 @@ export async function buildUnifiedStudentContext(userId: string): Promise<Unifie
   const careerGoalContext: UnifiedCareerGoalContext = {
     goalSet,
     targetRole,
-    targetIndustry: careerGoal?.target_industry || null,
+    targetIndustry: careerGoal?.target_industry || studentProfile?.preferences?.professionOrIndustry || null,
     experienceLevel,
     preferredLocations: studentProfile?.preferredLocations || (careerGoal?.preferred_location ? [careerGoal.preferred_location] : []),
     targetSalary: careerGoal?.target_salary || null,
@@ -377,11 +380,15 @@ export async function buildUnifiedStudentContext(userId: string): Promise<Unifie
   };
 
   const careerInterestsContext: UnifiedCareerInterestsContext = {
-    targetIndustry: careerGoal?.target_industry || null,
+    targetIndustry: careerGoal?.target_industry || studentProfile?.preferences?.professionOrIndustry || null,
     preferredLocations: studentProfile?.preferredLocations || (careerGoal?.preferred_location ? [careerGoal.preferred_location] : []),
     targetSalary: careerGoal?.target_salary || null,
     targetWorkType: studentProfile?.targetWorkType || null,
-    primaryInterests: studentProfile?.coursework || [],
+    primaryInterests: [
+      ...(studentProfile?.preferences?.careerInterests || []),
+      ...(studentProfile?.preferences?.skillsToDevelop || []),
+      ...(studentProfile?.coursework || []),
+    ].filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx),
   };
 
   // 3. Normalize Academic Context
@@ -676,7 +683,7 @@ export async function buildUnifiedStudentContext(userId: string): Promise<Unifie
     const unverifiedSkill = skillsContext.needingAssessment[0];
     nextRecommendedActions.push({
       title: `Verify ${unverifiedSkill} Assessment`,
-      description: `Take the 10-question proctored evaluation to earn a cryptographic certificate in ${unverifiedSkill}.`,
+      description: `Take the 10-question proctored evaluation to record an assessment result for ${unverifiedSkill}.`,
       href: `/skills/assess/${encodeURIComponent(unverifiedSkill)}`,
       priority: 'high',
       actionText: 'Start Assessment',

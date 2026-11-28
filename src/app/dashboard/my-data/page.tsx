@@ -49,7 +49,7 @@ interface MyDataSnapshot {
   } | null;
   skills: CareerSkillItem[];
   resumes: Array<{ id: string; filename: string; uploadedAt: string; isActive: boolean }>;
-  certificates: Array<{ id: string; skill: string; certificate_code: string; issued_at: string }>;
+  externalLearning?: { credentials: Array<{id:string;withdrawn_at:string|null}>; tracking:Array<{id:string;title:string;provider:string;status:string|null}> };
 }
 
 export default function MyCareerDataPage() {
@@ -638,19 +638,20 @@ export default function MyCareerDataPage() {
               <div className="flex items-center justify-between p-3 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)]">
                 <span className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
                   <Award className="w-4 h-4 text-[var(--accent)]" />
-                  Verified Certificates ({snapshot?.certificates?.length || 0})
+                  Self-reported credentials ({snapshot?.externalLearning?.credentials.filter(c=>!c.withdrawn_at).length || 0})
                 </span>
-                <Link href="/dashboard/certificates" className="text-xs font-semibold text-[var(--accent)] hover:underline">
+                <Link href="/dashboard/courses/my-learning" className="text-xs font-semibold text-[var(--accent)] hover:underline">
                   View
                 </Link>
               </div>
+              {snapshot?.externalLearning?.tracking.map(t=><p key={t.id}>{t.title} · {t.provider} · {t.status==='completed'?'Completed (self-reported)':t.status==='in_progress'?'In progress':'Saved'}</p>)}
             </div>
           </section>
 
           <section className="bg-[#FFFFFF] border border-[var(--border-color)] rounded-xl p-6 space-y-4">
             <h2 className="text-base font-bold text-[var(--text-primary)]">Reset Career Path Data</h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Clears your saved target role, onboarding state, roadmap progress, and unverified skills. Your login account, resumes, and assessment certificates are preserved.
+              Clears your saved target role, onboarding state, roadmap progress, and unverified skills. Your account, résumés, assessment history, tracked courses and external credentials are preserved.
             </p>
             {!showClearConfirm ? (
               <button

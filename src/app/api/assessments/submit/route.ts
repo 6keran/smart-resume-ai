@@ -22,6 +22,7 @@ export async function POST(req: Request) {
     }
 
     const user = await getUserFromRequest(req);
+    if (!user) return NextResponse.json({message:"Unauthorized"},{status:401});
     const visitorId = await getOrCreateVisitorId(req);
 
     const graded = await submitAssessmentAttempt({
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
     }) as any;
 
     if (graded && graded.error) {
-      const status = typeof graded.error === 'string' && graded.error.startsWith('unauthorized') ? 403 : 400;
+      const status = graded.error === 'attempt_not_found' ? 404 : 400;
       return NextResponse.json(graded, { status });
     }
 

@@ -1,3 +1,4 @@
+import { isLearningQuestion, learningReply } from '@/server/services/learning/chat';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { GoogleGenAI } from '@google/genai';
@@ -175,6 +176,11 @@ export async function POST(req: Request) {
       );
     }
     activeUserId = user.id;
+
+    if (isLearningQuestion(payload.message)) {
+      const reply = await learningReply(user.id,payload.message).catch(()=>'The reviewed learning catalog is temporarily unavailable. Please try Course discovery again later.');
+      return NextResponse.json({reply,provider:'Learning catalog',isLive:false},{headers:{'Cache-Control':'private, no-store'}});
+    }
 
     // Fetch unified student context and generate career intelligence once
     const unifiedStudentContext = await buildUnifiedStudentContext(user.id).catch(() => null);
