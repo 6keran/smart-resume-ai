@@ -15,7 +15,6 @@ import {
   AlertCircle,
   KeyRound,
 } from 'lucide-react';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 function AdminLoginForm() {
   const router = useRouter();
@@ -52,10 +51,17 @@ function AdminLoginForm() {
     setIsLoading(true);
 
     try {
+      const tabId =
+        window.__sraTabSession?.getTabId?.() ||
+        window.sessionStorage.getItem('sra_tab_id') ||
+        undefined;
       const res = await fetch('/api/admin/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail, password }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(tabId ? { 'X-Tab-Id': tabId } : {}),
+        },
+        body: JSON.stringify({ email: cleanEmail, password, tabId }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -249,7 +255,6 @@ function AdminLoginForm() {
 export default function AdminLoginPage() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[var(--bg-primary)] text-[var(--text-primary)] relative overflow-hidden">
-      {/* Top Bar: Back to User Portal (Left) & Theme Toggle (Right) */}
       <div className="absolute top-4 left-4 sm:top-6 sm:left-6 z-30">
         <Link
           href="/"
@@ -258,15 +263,6 @@ export default function AdminLoginPage() {
           <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
           <span>Back to User Portal</span>
         </Link>
-      </div>
-
-      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-2">
-        <div className="sm:hidden">
-          <ThemeToggle variant="icon" />
-        </div>
-        <div className="hidden sm:block">
-          <ThemeToggle variant="segmented" />
-        </div>
       </div>
 
       {/* Subtle Background Pattern */}

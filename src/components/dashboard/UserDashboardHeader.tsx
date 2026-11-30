@@ -5,31 +5,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Menu,
-  X,
-  LayoutDashboard,
-  FileEdit,
-  FileText,
-  Briefcase,
-  Award,
-  Send,
-  User,
-  Settings,
-  LogOut,
-  Plus,
-  Search,
-  Bell,
-  ChevronDown,
-  ChevronRight,
-  BarChart3,
-  Wand2,
-  FileSearch,
-  Sparkles,
-  Database,
+  Menu, X, FileText, User, LogOut, Plus, Search, Bell, ChevronDown, ChevronRight, Sparkles,
 } from 'lucide-react';
+import { dashboardMenuGroups } from './dashboardMenu';
 import { cn } from '@/lib/utils';
+import { dashboardToolTitles, standaloneToolPath } from '@/lib/dashboardRoutes';
 import { useUserProfile } from '@/components/user/UserContext';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
+
+const mobileNavItems = dashboardMenuGroups.flatMap(group => group.items);
 
 interface UserDashboardHeaderProps {
   user: {
@@ -48,6 +31,8 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
   const { logout } = useUserProfile();
 
   const getBreadcrumb = () => {
+    const toolTitle = dashboardToolTitles[standaloneToolPath(pathname)];
+    if (toolTitle) return { section: 'Workspace', page: toolTitle };
     switch (pathname) {
       case '/dashboard':
         return { section: 'Workspace', page: 'Career Overview' };
@@ -84,25 +69,12 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      router.push(`/jobs?q=${encodeURIComponent(searchQuery.trim())}`);
+      router.push(`/dashboard/tools/jobs?q=${encodeURIComponent(searchQuery.trim())}`);
     }
   };
 
-  const mobileNavItems = [
-    { label: 'Overview', href: '/dashboard', icon: LayoutDashboard },
-    { label: 'Course discovery', href: '/dashboard/courses', icon: FileSearch },
-    { label: 'My Learning', href: '/dashboard/courses/my-learning', icon: Award },
-    { label: 'My Career Data', href: '/dashboard/my-data', icon: Database },
-    { label: 'Resume Builder', href: '/builder', icon: FileEdit },
-    { label: 'My Resumes', href: '/dashboard/resumes', icon: FileText },
-    { label: 'Job Search', href: '/jobs', icon: Briefcase },
-    { label: 'Skill Assessment', href: '/skills', icon: Award },
-    { label: 'Application Tracker', href: '/dashboard/applications', icon: Send },
-    { label: 'Profile & Settings', href: '/dashboard/profile', icon: User },
-    { label: 'ATS Score', href: '/ats-score', icon: BarChart3 },
-    { label: 'AI Phrasing Improver', href: '/improver', icon: Wand2 },
-    { label: 'Resume Analyzer', href: '/analyzer', icon: FileSearch },
-  ];
+
+  if (pathname.startsWith('/dashboard/tools/skills/assess/')) return null;
 
   return (
     <>
@@ -153,18 +125,13 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {/* Quick Action: New Resume with Ink Pill */}
           <Link
-            href="/builder"
+            href="/dashboard/tools/builder"
             aria-label="Create Resume"
             className="btn-primary text-xs py-1.5 px-4 shadow-sm"
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Create Resume</span>
           </Link>
-
-          {/* Theme Toggle */}
-          <div className="shrink-0">
-            <ThemeToggle variant="icon" />
-          </div>
 
           {/* Notification Alert Link */}
           <Link
@@ -325,11 +292,6 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
               </div>
 
               <div className="pt-3 border-t border-[var(--glass-border)] space-y-2">
-                <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-medium text-[var(--text-secondary)]">Appearance</span>
-                  <ThemeToggle />
-                </div>
-
                 <div className="p-2.5 rounded-xl bg-[var(--glass-bg)] border border-[var(--glass-border)] flex items-center gap-2.5">
                   <div className="w-7 h-7 rounded-lg bg-[var(--accent)] text-white font-bold text-xs flex items-center justify-center shrink-0">
                     {user.name.charAt(0).toUpperCase()}

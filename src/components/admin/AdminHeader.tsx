@@ -22,7 +22,6 @@ import {
   Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 interface AdminHeaderProps {
   adminEmail: string;
@@ -73,12 +72,21 @@ export function AdminHeader({ adminEmail, adminRole }: AdminHeaderProps) {
   const handleSignOut = async () => {
     setIsLoggingOut(true);
     try {
-      await fetch('/api/admin/auth/logout', { method: 'POST' });
+      const tabId =
+        window.__sraTabSession?.getTabId?.() ||
+        window.sessionStorage.getItem('sra_tab_id');
+      await fetch('/api/admin/auth/logout', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: tabId ? { 'X-Tab-Id': tabId } : undefined,
+      });
     } catch {
       // Continue
     }
-    router.push('/admin/login');
-    router.refresh();
+    try {
+      window.__sraTabSession?.rotateTabId?.();
+    } catch {}
+    window.location.replace('/admin/login');
   };
 
   return (
@@ -115,14 +123,6 @@ export function AdminHeader({ adminEmail, adminRole }: AdminHeaderProps) {
 
         {/* Right: Real Admin Identity */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-          {/* Responsive ThemeToggle: icon on mobile/tablet, segmented on desktop */}
-          <div className="lg:hidden shrink-0">
-            <ThemeToggle variant="icon" />
-          </div>
-          <div className="hidden lg:block shrink-0">
-            <ThemeToggle variant="segmented" />
-          </div>
-
           <Link
             href="/"
             target="_blank"
@@ -177,15 +177,12 @@ export function AdminHeader({ adminEmail, adminRole }: AdminHeaderProps) {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <ThemeToggle />
-                  <button
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="p-1 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+                <button
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-1 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
 
               <nav className="mt-4 space-y-1 text-left">

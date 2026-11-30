@@ -39,7 +39,7 @@ export default async function UserAssessmentsPage() {
           </p>
         </div>
         <Link
-          href="/skills"
+          href="/dashboard/tools/skills"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-all shadow-sm active:scale-95 shrink-0 cursor-pointer"
         >
           <FileCheck2 className="w-4 h-4" />
@@ -59,7 +59,7 @@ export default async function UserAssessmentsPage() {
             Complete a proctored technical test in React, Python, TypeScript, Node.js, SQL or System Design to prove your competencies.
           </p>
           <Link
-            href="/skills"
+            href="/dashboard/tools/skills"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all shadow-md shadow-[var(--accent)]/20"
           >
             <span>Browse Skill Tests</span>
@@ -156,7 +156,7 @@ export default async function UserAssessmentsPage() {
                   </div>
 
                     <Link
-                      href={`/skills/assess/${encodeURIComponent(a.skill)}`}
+                      href={`/dashboard/tools/skills/assess/${encodeURIComponent(a.skill)}`}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-all cursor-pointer"
                     >
                       <span>Retake</span>

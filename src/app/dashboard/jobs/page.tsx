@@ -83,7 +83,7 @@ export default function UserJobMatchesPage() {
           </p>
         </div>
         <Link
-          href="/jobs"
+          href="/dashboard/tools/jobs"
           className="btn-primary btn-sm inline-flex items-center gap-2 text-xs font-semibold shadow-sm shrink-0 cursor-pointer"
         >
           <Search className="w-4 h-4" />
@@ -109,14 +109,14 @@ export default function UserJobMatchesPage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
-              href="/jobs"
+              href="/dashboard/tools/jobs"
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all shadow-md shadow-[var(--accent)]/20"
             >
               <Search className="w-4 h-4" />
               <span>Search Available Jobs</span>
             </Link>
             <Link
-              href="/job-match"
+              href="/dashboard/tools/job-match"
               className="reference-panel inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] transition-all"
             >
               <Sparkles className="w-4 h-4 text-[var(--accent)]" />

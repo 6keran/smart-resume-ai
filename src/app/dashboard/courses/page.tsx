@@ -239,7 +239,7 @@ export default async function CoursesPage({searchParams}:{searchParams:Promise<R
                   ? 'Choose a target skill, saved job, or analyzed résumé, or update your career goal.'
                   : 'Try another filter. Only offerings with current source evidence appear here.'}
               </p>
-              {personal && <Link href="/guidance" className={link}>Career goal</Link>}
+              {personal && <Link href="/dashboard/tools/guidance" className={link}>Career goal</Link>}
             </div>
           )}
           <div className="grid gap-4 md:grid-cols-2">

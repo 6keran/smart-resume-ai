@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { dashboardToolHref } from '@/lib/dashboardRoutes';
 import {
   FileText,
   Briefcase,
@@ -18,6 +19,7 @@ import {
   FileEdit,
   ChevronRight,
   FolderGit2,
+  MessagesSquare,
   Bot,
   Sparkles,
   ExternalLink,
@@ -173,7 +175,7 @@ export function DashboardContent({ user, data, actionPlan, unifiedContext }: Das
             {/* Quick Actions */}
             <div className="flex items-center gap-3 shrink-0 flex-wrap">
               <Link
-                href="/builder"
+                href="/dashboard/tools/builder"
                 className="btn-primary-action inline-flex items-center gap-2 py-2 px-4 text-xs font-semibold shadow-xs"
               >
                 <Plus className="w-4 h-4" />
@@ -204,7 +206,7 @@ export function DashboardContent({ user, data, actionPlan, unifiedContext }: Das
             </div>
             <div className="flex flex-wrap items-center gap-2.5 max-w-full shrink-0">
               <Link
-                href="/onboarding"
+                href="/dashboard/tools/onboarding"
                 className="px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold transition-colors"
               >
                 Start Guided Setup
@@ -218,6 +220,25 @@ export function DashboardContent({ user, data, actionPlan, unifiedContext }: Das
             </div>
           </div>
         )}
+
+        <section
+          aria-labelledby="dashboard-interview-preparation"
+          className="reference-panel flex flex-col items-start gap-4 border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+        >
+          <div className="space-y-1.5">
+            <h2 id="dashboard-interview-preparation" className="flex items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
+              <MessagesSquare aria-hidden="true" className="h-5 w-5 text-[var(--accent)]" />
+              Interview Preparation
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Practice technical and behavioral questions for your target role and get feedback on each answer.
+            </p>
+          </div>
+          <Link href="/dashboard/tools/interview-prep" className="btn-primary-action inline-flex shrink-0 items-center gap-2 px-4 py-2 text-sm font-semibold">
+            Practice interview questions
+            <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          </Link>
+        </section>
 
         {/* ─── 2. CAREER READINESS HUD MATRIX (ECHO-INSPIRED KINETIC HUD) ── */}
         <CareerReadinessHUD
@@ -249,7 +270,7 @@ export function DashboardContent({ user, data, actionPlan, unifiedContext }: Das
                   <span>Important Skill Gaps</span>
                 </h3>
                 <Link
-                  href="/skills"
+                  href="/dashboard/tools/skills"
                   className="text-xs text-[var(--accent)] font-semibold hover:underline"
                 >
                   View All Skills
@@ -269,7 +290,7 @@ export function DashboardContent({ user, data, actionPlan, unifiedContext }: Das
                       >
                         <span className="font-semibold text-xs sm:text-sm text-[var(--text-primary)]">{skill}</span>
                         <Link
-                          href={`/skills/assess/${encodeURIComponent(skill.toLowerCase().replace(/\s+/g, '-'))}`}
+                          href={`/dashboard/tools/skills/assess/${encodeURIComponent(skill.toLowerCase().replace(/\s+/g, '-'))}`}
                           className="px-2.5 py-1 rounded-md bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--accent)] text-xs font-semibold hover:border-[var(--accent)] transition-colors shadow-xs"
                         >
                           Assess Skill
@@ -318,7 +339,7 @@ export function DashboardContent({ user, data, actionPlan, unifiedContext }: Das
 
                   <div className="pt-2">
                     <Link
-                      href={primaryAction.href || '/builder'}
+                      href={dashboardToolHref(primaryAction.href || '/builder')}
                       className="btn-primary-action inline-flex items-center gap-2 py-2 px-4 text-xs font-semibold shadow-xs"
                     >
                       <span>{primaryAction.concreteNextAction || 'Take Action Now'}</span>
@@ -332,7 +353,7 @@ export function DashboardContent({ user, data, actionPlan, unifiedContext }: Das
                     Tailor your resume or run an ATS audit to unlock actionable guidance for {targetRole}.
                   </p>
                   <Link
-                    href="/analyzer"
+                    href="/dashboard/tools/analyzer"
                     className="btn-primary-action inline-flex items-center gap-2 py-2 px-4 text-xs font-semibold shadow-xs"
                   >
                     <span>Run ATS Scan</span>

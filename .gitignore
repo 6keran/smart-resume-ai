@@ -95,3 +95,6 @@ scripts/extract_mockdata_err.mjs
 /scripts/downloaded_layout.js
 /scripts/extracted_mockData.js
 /scripts/login_*.png
+
+# User-supplied resume design references stay local
+/docs/templates/reference/

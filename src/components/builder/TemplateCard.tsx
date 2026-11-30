@@ -3,7 +3,19 @@
 import React from 'react';
 import { ResumeTemplateInfo, ResumeTemplateId, ResumeData } from '@/types/resume';
 import { ResumeRenderer } from './templates/ResumeRenderer';
+import { MINI_SAMPLE_RESUME_DATA } from '@/lib/templates';
 import { Check, Eye, ShieldCheck, AlertCircle } from 'lucide-react';
+
+const exampleCandidate: ResumeData = {
+  ...MINI_SAMPLE_RESUME_DATA,
+  personalInfo: {
+    fullName: 'Example Candidate',
+    headline: 'Software Engineer',
+    email: 'candidate@example.invalid',
+    phone: '',
+    location: 'Seattle, WA',
+  },
+};
 
 export function TemplateCard({
   template,
@@ -11,12 +23,14 @@ export function TemplateCard({
   onSelect,
   onPreview,
   previewData,
+  exampleData = false,
 }: {
   template: ResumeTemplateInfo;
   isSelected: boolean;
   onSelect: (id: ResumeTemplateId) => void;
   onPreview: (id: ResumeTemplateId) => void;
   previewData: ResumeData;
+  exampleData?: boolean;
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [scale, setScale] = React.useState<number>(0.32);
@@ -64,10 +78,10 @@ export function TemplateCard({
           {template.isVisualLayout ? (
             <span
               className="inline-flex items-center gap-1 text-[9px] font-semibold text-[#A96812] bg-[#A96812]/10 border border-[#A96812]/20 px-2 py-0.5 rounded-md shrink-0"
-              title="Visual layout for creative tech & portfolios. Single-column recommended for ATS-strict portals."
+              title={template.atsNote ?? "Visual layout for creative tech & portfolios. Single-column recommended for ATS-strict portals."}
             >
               <AlertCircle className="w-3 h-3 text-[#A96812] shrink-0" />
-              Visual Layout
+              {template.atsLabel ?? 'Visual Layout'}
             </span>
           ) : template.isAtsFriendly ? (
             <span
@@ -89,6 +103,7 @@ export function TemplateCard({
         <p className="text-[10.5px] text-[var(--text-secondary)] line-clamp-2 mt-1 leading-relaxed">
           {template.description}
         </p>
+        {template.columns && <p className="text-xs text-[var(--text-secondary)]">{template.columns} columns{exampleData && ' · Example data'}</p>}
       </div>
 
       {/* Miniature Live A4 Representation (Actual Render, Proportional Fit) */}
@@ -103,12 +118,13 @@ export function TemplateCard({
           {/* Scaled Live Renderer */}
           <div
             className="absolute top-0 left-0 w-[794px] h-[1123px] origin-top-left pointer-events-none select-none bg-white flex flex-col"
+            inert={template.id === 'chronology-rail' || undefined}
             style={{
               transform: `scale(${scale})`,
               transformOrigin: 'top left',
             }}
           >
-            <ResumeRenderer data={previewData} templateId={template.id} isMiniPreview={false} />
+            <ResumeRenderer data={exampleData ? exampleCandidate : previewData} templateId={template.id} isMiniPreview={false} />
           </div>
 
           {/* Hover Overlay */}

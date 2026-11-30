@@ -219,7 +219,7 @@ export default function DashboardResumesGrid({ initialResumes }: DashboardResume
         </div>
         <div className="flex items-center gap-2">
           <Link
-            href="/builder"
+            href="/dashboard/tools/builder"
             className="btn-primary-action inline-flex items-center gap-2 py-2.5 px-4 text-[14px]"
           >
             <Plus className="w-4 h-4" />
@@ -255,7 +255,7 @@ export default function DashboardResumesGrid({ initialResumes }: DashboardResume
             Create a resume in our professional editor or upload your existing PDF/DOCX resume to get started.
           </p>
           <Link
-            href="/builder"
+            href="/dashboard/tools/builder"
             className="btn-primary-action inline-flex items-center gap-2 py-2.5 px-5 text-[15px]"
           >
             <Plus className="w-4 h-4" />
@@ -334,14 +334,14 @@ export default function DashboardResumesGrid({ initialResumes }: DashboardResume
 
                   <div className="grid grid-cols-3 gap-2">
                     <Link
-                      href={`/builder?resumeId=${r.id}`}
+                      href={`/dashboard/tools/builder?resumeId=${r.id}`}
                       className="btn-primary-action py-2 text-[13px] text-center flex items-center justify-center gap-1"
                     >
                       <FileEdit className="w-3.5 h-3.5" />
                       <span>Edit</span>
                     </Link>
                     <Link
-                      href="/analyzer"
+                      href="/dashboard/tools/analyzer"
                       className="btn-secondary-action py-2 text-[13px] text-center flex items-center justify-center gap-1"
                       title="Run new scan on this resume"
                     >

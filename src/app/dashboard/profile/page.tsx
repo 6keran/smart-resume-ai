@@ -872,14 +872,14 @@ export default function UserProfilePage() {
 
                 <div className="pt-3 border-t border-[var(--border-color)] space-y-2">
                   <Link
-                    href="/guidance"
+                    href="/dashboard/tools/guidance"
                     className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--accent)]/10 text-[var(--text-primary)] hover:text-[var(--accent)] transition-all font-semibold text-sm"
                   >
                     <span>View Career Studio</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                   <Link
-                    href="/jobs"
+                    href="/dashboard/tools/jobs"
                     className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--accent)]/10 text-[var(--text-primary)] hover:text-[var(--accent)] transition-all font-semibold text-sm"
                   >
                     <span>Browse Fresher & Internship Jobs</span>

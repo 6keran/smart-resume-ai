@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import { standaloneToolPath } from '@/lib/dashboardRoutes';
 
 /** One observer per route; document previews and examination controls stay untouched. */
 export function ReferenceExperience({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+  const pathname = standaloneToolPath(usePathname());
   const root = useRef<HTMLDivElement>(null);
   const kind = pathname === '/' ? 'home'
     : pathname?.startsWith('/skills/certificate/') ? 'document'

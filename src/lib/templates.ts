@@ -209,10 +209,29 @@ export const RESUME_TEMPLATES: ResumeTemplateInfo[] = [
     isPopular: false,
     tags: ['Experienced', 'Sales & Growth', 'Quota Attainment'],
   },
+  {
+    id: 'chronology-rail',
+    name: 'Chronology Rail',
+    category: 'Experienced',
+    description: 'Work and projects lead the page, with education, skills and credentials alongside.',
+    styleDescription: 'Left-aligned identity, navy section headings and a 70/30 split.',
+    intendedUse: 'Experienced candidates with a substantial employment history',
+    isAtsFriendly: false,
+    isVisualLayout: true,
+    atsLabel: 'Designer layout',
+    atsNote: 'Some applicant tracking systems read across both columns and mix sections.',
+    recommendedFor: ['Experienced'],
+    columns: 2,
+    supportsPhoto: false,
+    typicalPages: [1, 2],
+    tags: ['Experienced', 'Two columns'],
+  },
 ];
 
 export function normalizeTemplateId(id: string): ResumeTemplateId {
   switch (id) {
+    case 'chronology-rail':
+      return id;
     // 1. Classic Professional
     case 'classic-professional':
     case 'ats-classic':

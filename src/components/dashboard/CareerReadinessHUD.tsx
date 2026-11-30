@@ -77,7 +77,7 @@ export default function CareerReadinessHUD({
         'Complete role-specific skill assessments to verify competencies.',
       ],
       ctaText: 'Take Skill Assessments',
-      ctaHref: '/skills',
+      ctaHref: '/dashboard/tools/skills',
     },
     {
       key: 'project' as const,
@@ -96,7 +96,7 @@ export default function CareerReadinessHUD({
         'Add quantified project impact metrics and architecture milestones.',
       ],
       ctaText: 'Explore Guided Projects',
-      ctaHref: '/projects',
+      ctaHref: '/dashboard/tools/projects',
     },
     {
       key: 'resume' as const,
@@ -115,7 +115,7 @@ export default function CareerReadinessHUD({
         'Audit resume phrasing against target role keywords.',
       ],
       ctaText: 'Run ATS Scan',
-      ctaHref: '/analyzer',
+      ctaHref: '/dashboard/tools/analyzer',
     },
     {
       key: 'interview' as const,
@@ -134,7 +134,7 @@ export default function CareerReadinessHUD({
         'Practice STAR answers for common architectural and behavioral scenarios.',
       ],
       ctaText: 'Practice Mock Interview',
-      ctaHref: '/interview-prep',
+      ctaHref: '/dashboard/tools/interview-prep',
     },
   ];
 

@@ -377,16 +377,34 @@ async function runSuite() {
       VALUES (?, ?, ?, 'ADMIN', ?, ?, 1)
     `).run(adminId, adminEmail, 'salt:dummyhash', nowIso, nowIso);
 
-    const adminToken = createSessionToken({
-      id: adminId,
-      email: adminEmail,
-      role: 'ADMIN',
-    });
-    await recordAdminLogin(adminId, adminToken);
+    const adminTabId = `admtab_${testRunId}`.slice(0, 24);
+    const adminToken = createSessionToken(
+      {
+        id: adminId,
+        email: adminEmail,
+        role: 'ADMIN',
+      },
+      { tabId: adminTabId }
+    );
+    await recordAdminLogin(adminId, adminToken, adminTabId);
+
+    // Obtain a genuine tab-bound user session via HTTP login for Group 5/6 HTTP boundary checks
+    const userTabId = `usrtab_${testRunId}`.slice(0, 24);
+    const userTabToken = createSessionToken(
+      {
+        id: userAData.user.id,
+        email: userAEmail,
+        role: 'USER',
+      },
+      { tabId: userTabId }
+    );
 
     await test('User session cookie on /api/admin/users returns HTTP 401 Unauthorized', async () => {
       const res = await fetch(`${baseUrl}/api/admin/users`, {
-        headers: { Cookie: `sra_user_session=${userAData.sessionToken}` },
+        headers: {
+          Cookie: `sra_user_tab_${userTabId}=${userTabToken}`,
+          'X-Tab-Id': userTabId,
+        },
         redirect: 'manual',
       });
       assert.equal(res.status, 401);
@@ -394,7 +412,10 @@ async function runSuite() {
 
     await test('User session cookie on /admin/dashboard redirects to /admin/login (HTTP 307)', async () => {
       const res = await fetch(`${baseUrl}/admin/dashboard`, {
-        headers: { Cookie: `sra_user_session=${userAData.sessionToken}` },
+        headers: {
+          Cookie: `sra_user_tab_${userTabId}=${userTabToken}`,
+          'X-Tab-Id': userTabId,
+        },
         redirect: 'manual',
       });
       assert.equal(res.status, 307);
@@ -404,7 +425,10 @@ async function runSuite() {
 
     await test('Admin session cookie on /admin/dashboard returns HTTP 200', async () => {
       const res = await fetch(`${baseUrl}/admin/dashboard`, {
-        headers: { Cookie: `sra_admin_session=${adminToken}` },
+        headers: {
+          Cookie: `sra_admin_tab_${adminTabId}=${adminToken}`,
+          'X-Tab-Id': adminTabId,
+        },
         redirect: 'manual',
       });
       assert.equal(res.status, 200);
@@ -412,7 +436,10 @@ async function runSuite() {
 
     await test('Admin session cookie on /api/admin/users returns HTTP 200 with user list', async () => {
       const res = await fetch(`${baseUrl}/api/admin/users`, {
-        headers: { Cookie: `sra_admin_session=${adminToken}` },
+        headers: {
+          Cookie: `sra_admin_tab_${adminTabId}=${adminToken}`,
+          'X-Tab-Id': adminTabId,
+        },
         redirect: 'manual',
       });
       if (res.status === 500) {
@@ -429,10 +456,16 @@ async function runSuite() {
     // -------------------------------------------------------------
     console.log('\n--- GROUP 6: HTTP COOKIE SECURITY & RATE LIMITING ---');
 
-    await test('Auth login sets HttpOnly, SameSite=lax, Path=/ cookies', async () => {
+    const httpLoginTabId = `httptab_${testRunId}`.slice(0, 24);
+    let httpLoginCookieVal = '';
+
+    await test('Auth login sets HttpOnly, SameSite=lax, Path=/ tab-bound session cookie (no persistent max-age)', async () => {
       const res = await fetch(`${baseUrl}/api/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Tab-Id': httpLoginTabId,
+        },
         body: JSON.stringify({ email: userAEmail, password: userAPassword }),
       });
       if (res.status === 500) {
@@ -440,23 +473,31 @@ async function runSuite() {
         throw new Error(`Server returned HTTP 500 (Infrastructure/Database failure: ${errJson.details || errJson.message || 'Internal Server Error'})`);
       }
       assert.equal(res.status, 200);
+      const cookiePrefix = `sra_user_tab_${httpLoginTabId}=`;
       const setCookies = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie') || ''];
-      const sessionCookie = setCookies.find((c) => c.includes('sra_user_session='));
-      assert.ok(sessionCookie, 'Response must set sra_user_session');
+      const sessionCookie = setCookies.find((c) => c.includes(cookiePrefix));
+      assert.ok(sessionCookie, `Response must set ${cookiePrefix}`);
       assert.ok(sessionCookie.toLowerCase().includes('httponly'), 'Must have HttpOnly flag');
       assert.ok(sessionCookie.toLowerCase().includes('samesite=lax'), 'Must have SameSite=lax');
       assert.ok(sessionCookie.toLowerCase().includes('path=/'), 'Must have Path=/');
-      assert.ok(sessionCookie.toLowerCase().includes('max-age=604800'), 'Must have 7-day max-age');
+      assert.equal(sessionCookie.toLowerCase().includes('max-age=604800'), false, 'Tab session cookie must NOT have 7-day max-age');
+      const tokenMatch = sessionCookie.match(new RegExp(`sra_user_tab_${httpLoginTabId}=([^;]+)`));
+      httpLoginCookieVal = tokenMatch ? tokenMatch[1] : '';
+      assert.ok(httpLoginCookieVal.length > 10, 'Must extract issued tab session token');
     });
 
-    await test('Auth logout sets Max-Age=0 to clear cookies', async () => {
+    await test('Auth logout sets Max-Age=0 to clear tab cookie', async () => {
+      const cookiePrefix = `sra_user_tab_${httpLoginTabId}=`;
       const res = await fetch(`${baseUrl}/api/auth/logout`, {
         method: 'POST',
-        headers: { Cookie: `sra_user_session=${userAData.sessionToken}` },
+        headers: {
+          Cookie: `${cookiePrefix}${httpLoginCookieVal}`,
+          'X-Tab-Id': httpLoginTabId,
+        },
       });
       assert.equal(res.status, 200);
       const setCookies = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie') || ''];
-      const sessionCookie = setCookies.find((c) => c.includes('sra_user_session='));
+      const sessionCookie = setCookies.find((c) => c.includes(cookiePrefix));
       assert.ok(sessionCookie?.toLowerCase().includes('max-age=0'));
     });
 

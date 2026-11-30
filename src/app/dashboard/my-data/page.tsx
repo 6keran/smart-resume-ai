@@ -281,7 +281,7 @@ export default function MyCareerDataPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
-              href="/onboarding"
+              href="/dashboard/tools/onboarding"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border-color)] bg-[#FFFFFF] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]"
             >
               <RefreshCw className="w-3.5 h-3.5" />

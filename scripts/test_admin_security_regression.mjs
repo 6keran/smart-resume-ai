@@ -162,9 +162,22 @@ async function runSuite() {
       password: 'CandidatePass123!',
     });
 
+    const candidateTabId = `candtab_${testRunId}`.slice(0, 24);
+    const candidateTabToken = createSessionToken(
+      {
+        id: candidateData.user.id,
+        email: candidateEmail,
+        role: 'USER',
+      },
+      { tabId: candidateTabId }
+    );
+
     await test('Standard user cookie on /admin/dashboard redirects to /admin/login', async () => {
       const res = await fetch(`${baseUrl}/admin/dashboard`, {
-        headers: { Cookie: `sra_user_session=${candidateData.sessionToken}` },
+        headers: {
+          Cookie: `sra_user_tab_${candidateTabId}=${candidateTabToken}`,
+          'X-Tab-Id': candidateTabId,
+        },
         redirect: 'manual',
       });
       assert.equal(res.status, 307);
@@ -174,15 +187,21 @@ async function runSuite() {
 
     await test('Standard user cookie on /api/admin/users returns HTTP 401', async () => {
       const res = await fetch(`${baseUrl}/api/admin/users`, {
-        headers: { Cookie: `sra_user_session=${candidateData.sessionToken}` },
+        headers: {
+          Cookie: `sra_user_tab_${candidateTabId}=${candidateTabToken}`,
+          'X-Tab-Id': candidateTabId,
+        },
         redirect: 'manual',
       });
       assert.equal(res.status, 401);
     });
 
-    await test('Standard user token passed in sra_admin_session cookie is rejected with 401 on /api/admin/auth/me', async () => {
+    await test('Standard user token passed in sra_admin_tab cookie is rejected with 401 on /api/admin/auth/me', async () => {
       const res = await fetch(`${baseUrl}/api/admin/auth/me`, {
-        headers: { Cookie: `sra_admin_session=${candidateData.sessionToken}` },
+        headers: {
+          Cookie: `sra_admin_tab_${candidateTabId}=${candidateTabToken}`,
+          'X-Tab-Id': candidateTabId,
+        },
         redirect: 'manual',
       });
       assert.equal(res.status, 401);

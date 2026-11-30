@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import {
   upsertLiveProctoringSession,
   getLiveProctoringSessionDetail,
-  verifyAdminTokenAsync,
 } from '@/server/db';
 import { getUserFromRequest } from '@/server/auth/userSession';
+import { getAdminFromRequestAsync } from '@/server/auth/adminSession';
 import { getOrCreateVisitorId } from '@/lib/visitor';
 
 export async function POST(req: Request) {
@@ -31,9 +30,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'assessmentId is required' }, { status: 400 });
     }
 
-    const cookieStore = await cookies();
-    const adminToken = cookieStore.get('sra_admin_session')?.value;
-    const admin = await verifyAdminTokenAsync(adminToken);
+    const admin = await getAdminFromRequestAsync(req);
     const user = await getUserFromRequest(req);
 
     const isAdmin = Boolean(admin && admin.role === 'ADMIN');
@@ -84,9 +81,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ message: 'assessmentId is required' }, { status: 400 });
     }
 
-    const cookieStore = await cookies();
-    const adminToken = cookieStore.get('sra_admin_session')?.value;
-    const admin = await verifyAdminTokenAsync(adminToken);
+    const admin = await getAdminFromRequestAsync(req);
     const user = await getUserFromRequest(req);
 
     const isAdmin = Boolean(admin && admin.role === 'ADMIN');

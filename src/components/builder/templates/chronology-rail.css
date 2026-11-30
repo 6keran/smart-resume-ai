@@ -1,0 +1,42 @@
+.chronology-rail {
+  box-sizing: border-box;
+  padding: 14mm;
+  background: white;
+  color: #20242b;
+  font: 400 10.5pt/1.4 var(--font-inter, Inter), Arial, sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chronology-rail h1 { font-size: 22pt; font-weight: 700; line-height: 1.15; }
+.chronology-rail .resume-role { font-size: 12pt; margin-top: 1mm; }
+.chronology-rail address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4mm;
+  margin-top: 2mm;
+  font-style: normal;
+}
+.chronology-rail a { color: inherit; text-decoration: underline; text-underline-offset: 0.12em; }
+.chronology-rail header + *, .chronology-rail > section + *,
+.chronology-rail > .chronology-rail-columns + *, .chronology-rail section + section { margin-top: 5mm; }
+.chronology-rail h2 {
+  font-size: 12pt;
+  font-weight: 700;
+  color: #233d59;
+  margin-bottom: 1.5mm;
+}
+.chronology-rail-columns { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 6mm; }
+.chronology-rail-columns > :only-child { grid-column: 1 / -1; }
+.chronology-rail .resume-entry + .resume-entry { margin-top: 2.5mm; }
+.chronology-rail .resume-entry-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 2mm; break-after: avoid; }
+.chronology-rail h3 { font-size: inherit; font-weight: 650; }
+.chronology-rail .resume-entry-heading > span { margin-inline-start: auto; text-align: end; }
+.chronology-rail p, .chronology-rail li { white-space: pre-line; }
+.chronology-rail ul { list-style: disc outside; padding-inline-start: 4mm; }
+.chronology-rail li + li { margin-top: 0.6mm; }
+
+@media print {
+  #resume-a4-document:has(> .chronology-rail) { display: block !important; }
+  .chronology-rail { box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .chronology-rail p { orphans: 2; widows: 2; }
+}

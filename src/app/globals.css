@@ -1877,17 +1877,6 @@ h6 {
   font-family: var(--font-serif), "Newsreader", "Playfair Display", Georgia, Cambria, "Times New Roman", Times, serif;
 }
 
-.hero-landscape-bg {
-  background-image: linear-gradient(180deg,
-      rgba(18, 63, 67, 0.44) 0%,
-      rgba(23, 61, 64, 0.62) 45%,
-      rgba(15, 34, 38, 0.92) 100%),
-    url('/hero-landscape.jpg');
-  background-size: cover;
-  background-position: center 30%;
-  background-repeat: no-repeat;
-}
-
 /* ─── Micro-interaction & Transition Keyframes ───────────────────── */
 @keyframes fadeIn {
   from {

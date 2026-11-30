@@ -125,14 +125,22 @@ function RegisterForm() {
     setIsLoading(true);
 
     try {
+      const tabId =
+        window.__sraTabSession?.getTabId?.() ||
+        window.sessionStorage.getItem('sra_tab_id') ||
+        undefined;
       const res = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(tabId ? { 'X-Tab-Id': tabId } : {}),
+        },
         body: JSON.stringify({
           fullName: cleanName,
           email: cleanEmail,
           password,
           confirmPassword,
+          tabId,
         }),
       });
 

@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import {
   saveLiveStreamFrame,
   getLiveStreamFrame,
   getLiveProctoringSessionDetail,
-  verifyAdminTokenAsync,
 } from '@/server/db';
 import { getUserFromRequest } from '@/server/auth/userSession';
+import { getAdminFromRequestAsync } from '@/server/auth/adminSession';
 
 export async function POST(req: Request) {
   try {
@@ -20,9 +19,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'assessmentId and frame are required' }, { status: 400 });
     }
 
-    const cookieStore = await cookies();
-    const adminToken = cookieStore.get('sra_admin_session')?.value;
-    const admin = await verifyAdminTokenAsync(adminToken);
+    const admin = await getAdminFromRequestAsync(req);
     const user = await getUserFromRequest(req);
 
     const isAdmin = Boolean(admin && admin.role === 'ADMIN');
@@ -52,9 +49,7 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('sra_admin_session')?.value;
-    const admin = await verifyAdminTokenAsync(token);
+    const admin = await getAdminFromRequestAsync(req);
 
     if (!admin || admin.role !== 'ADMIN') {
       return NextResponse.json({ message: 'Unauthorized. Administrator credentials required.' }, { status: 401 });

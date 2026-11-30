@@ -174,6 +174,7 @@ export type ResumeTemplateId =
   | 'ui-ux-designer'
   | 'internship-applicant'
   | 'sales-marketing'
+  | 'chronology-rail'
   // Existing / Legacy references for backward compatibility
   | 'modern-professional'
   | 'creative-professional'
@@ -196,7 +197,13 @@ export interface ResumeTemplateInfo {
   description: string;
   styleDescription: string;
   isAtsFriendly: boolean;
-  atsScoreRating: number; // e.g., 99
+  atsScoreRating?: number;
+  columns?: 1 | 2;
+  atsLabel?: 'Designer layout' | 'ATS-safe';
+  atsNote?: string;
+  recommendedFor?: string[];
+  supportsPhoto?: boolean;
+  typicalPages?: [number, number];
   isPopular?: boolean;
   tags?: string[];
   intendedUse?: string;

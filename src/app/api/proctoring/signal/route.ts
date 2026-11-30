@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { saveWebRtcSignal, getWebRtcSignal, getLiveProctoringSessionDetail, verifyAdminTokenAsync } from '@/server/db';
+import { saveWebRtcSignal, getWebRtcSignal, getLiveProctoringSessionDetail } from '@/server/db';
 import { getUserFromRequest } from '@/server/auth/userSession';
+import { getAdminFromRequestAsync } from '@/server/auth/adminSession';
 
 export async function POST(req: Request) {
   try {
@@ -20,9 +20,7 @@ export async function POST(req: Request) {
     }
 
     if (sender === 'admin') {
-      const cookieStore = await cookies();
-      const token = cookieStore.get('sra_admin_session')?.value;
-      const admin = await verifyAdminTokenAsync(token);
+      const admin = await getAdminFromRequestAsync(req);
       if (!admin || admin.role !== 'ADMIN') {
         return NextResponse.json({ message: 'Unauthorized administrator credentials required' }, { status: 401 });
       }
@@ -57,9 +55,7 @@ export async function GET(req: Request) {
     }
 
     if (forRole === 'admin') {
-      const cookieStore = await cookies();
-      const token = cookieStore.get('sra_admin_session')?.value;
-      const admin = await verifyAdminTokenAsync(token);
+      const admin = await getAdminFromRequestAsync(req);
       if (!admin || admin.role !== 'ADMIN') {
         return NextResponse.json({ message: 'Unauthorized administrator credentials required' }, { status: 401 });
       }

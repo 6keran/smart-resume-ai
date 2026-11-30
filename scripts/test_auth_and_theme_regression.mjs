@@ -289,9 +289,9 @@ async function runRegressionSuite() {
     // -------------------------------------------------------------
     console.log('\n--- TESTING THEME SWITCHING FLOW ---');
 
-    // Navigate to /login and wait for theme controls to render and hydrate
-    console.log('Navigating to http://localhost:3000/login...');
-    const navState = await safeNavigate(client, 'http://localhost:3000/login', 'input#email', 25000);
+    // Exercise the theme controls on registration.
+    console.log('Navigating to http://localhost:3000/register...');
+    const navState = await safeNavigate(client, 'http://localhost:3000/register', '#theme-toggle-light', 25000);
     await sleep(500);
     console.log(`Landed on: ${navState.href} (Origin: ${navState.origin})`);
 
@@ -303,7 +303,7 @@ async function runRegressionSuite() {
       bgPrimary: getComputedStyle(document.body).getPropertyValue('--bg-primary').trim(),
       colorScheme: document.documentElement.style.colorScheme
     })`);
-    console.log('Initial theme state on /login:', initialTheme);
+    console.log('Initial theme state on /register:', initialTheme);
 
     // Step 2: Switch to Light mode
     try {
@@ -383,7 +383,7 @@ async function runRegressionSuite() {
 
       console.log('Reloading page to test theme persistence...');
       await client.send('Page.reload');
-      await safeNavigate(client, 'http://localhost:3000/login', '#theme-toggle-light', 10000);
+      await safeNavigate(client, 'http://localhost:3000/register', '#theme-toggle-light', 10000);
 
       const storageReload = await safeGetLocalStorage(client, 'smart_resume_theme');
       const afterReload = await client.eval(`({
@@ -406,22 +406,22 @@ async function runRegressionSuite() {
       console.error('FAIL: Step 4 & 5 threw error:', err.message);
     }
 
-    // Step 3: Navigate across routes (e.g., to /register)
+    // Step 3: Check that the selected theme carries over to sign-in.
     try {
-      console.log('Navigating to /register to test theme persistence across routes...');
-      await safeNavigate(client, 'http://localhost:3000/register', 'input#email', 10000);
+      console.log('Navigating to /login to test theme persistence across routes...');
+      await safeNavigate(client, 'http://localhost:3000/login', 'input#email', 10000);
 
-      const storageReg = await safeGetLocalStorage(client, 'smart_resume_theme');
-      const onRegisterTheme = await client.eval(`({
+      const storageLogin = await safeGetLocalStorage(client, 'smart_resume_theme');
+      const onLoginTheme = await client.eval(`({
         dataTheme: document.documentElement.getAttribute('data-theme'),
         isLight: document.documentElement.classList.contains('light')
       })`);
-      onRegisterTheme.localStored = storageReg.value ?? null;
-      console.log('Theme on /register after navigation:', onRegisterTheme);
+      onLoginTheme.localStored = storageLogin.value ?? null;
+      console.log('Theme on /login after navigation:', onLoginTheme);
 
-      if (onRegisterTheme.dataTheme === 'light' && onRegisterTheme.isLight) {
+      if (onLoginTheme.dataTheme === 'light' && onLoginTheme.isLight) {
         results.theme.step3_navigateAcrossRoutes = true;
-        console.log('PASS: Step 3: Theme persisted across navigation to /register.');
+        console.log('PASS: Step 3: Theme persisted across navigation to /login.');
       } else {
         console.log('FAIL: Step 3: Theme lost across route navigation.');
       }

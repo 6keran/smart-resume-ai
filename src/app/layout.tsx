@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Geist_Mono, Inter, Newsreader } from 'next/font/google';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import Script from 'next/script';
 import { MotionConfig } from 'framer-motion';
 import './globals.css';
@@ -11,6 +13,10 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { UserProvider } from '@/components/user/UserContext';
 import { AssistantEntry } from '@/components/chat/AssistantEntry';
+import { TabSessionGate } from '@/components/auth/TabSessionGate';
+import { extractTabIdFromHeaders } from '@/lib/sessionAuth';
+import { getAuthenticatedUser } from '@/server/auth/userSession';
+import { getAuthenticatedAdmin } from '@/server/auth/adminSession';
 
 const inter = Inter({
   variable: '--font-inter',
@@ -60,14 +66,58 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+function isPublicLayoutPath(pathname: string): boolean {
+  return (
+    pathname === '/' ||
+    pathname === '/login' ||
+    pathname === '/register' ||
+    pathname === '/admin/login' ||
+    pathname === '/privacy' ||
+    pathname === '/terms' ||
+    pathname === '/faq' ||
+    pathname === '/analyzer' ||
+    pathname === '/resume-analyzer' ||
+    pathname === '/ats-score' ||
+    pathname.startsWith('/skills/certificate/')
+  );
+}
+
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const reqHeaders = await headers();
+  const pathname = reqHeaders.get('x-sra-pathname') || '/';
+  const tabId = extractTabIdFromHeaders(reqHeaders);
+  const isProtected = !isPublicLayoutPath(pathname);
+  const isAdminProtected = pathname.startsWith('/admin') && pathname !== '/admin/login';
+
+  let needsTabGate = false;
+  if (isProtected) {
+    if (!tabId) {
+      needsTabGate = true;
+    } else if (isAdminProtected) {
+      const admin = await getAuthenticatedAdmin();
+      if (!admin) {
+        redirect(`/admin/login?from=${encodeURIComponent(pathname)}`);
+      }
+    } else {
+      const user = await getAuthenticatedUser();
+      if (!user) {
+        redirect(`/login?from=${encodeURIComponent(pathname)}`);
+      }
+    }
+  }
+
   return (
     <html lang="en" className={`${inter.variable} ${geistMono.variable} ${newsreader.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="min-h-screen flex bg-[var(--color-bg)] text-[var(--color-text)] antialiased font-sans" suppressHydrationWarning>
+        <Script
+          id="smart-resume-tab-session-init"
+          src="/tab-session-init.js"
+          strategy="beforeInteractive"
+        />
         <Script
           id="smart-resume-theme-init"
           src="/theme-init.js"
@@ -75,20 +125,24 @@ export default function RootLayout({
         />
         <ThemeProvider>
           <MotionConfig reducedMotion="user">
-            <UserProvider>
-              <ResumeProvider>
-                <CareerProvider>
-                  <div className="product-shell flex w-full min-h-screen relative z-[1]">
-                    <Sidebar />
-                    <div className="flex-1 flex flex-col min-w-0">
-                      <Header />
-                      <main className="flex-1 w-full min-w-0">{children}</main>
+            {needsTabGate ? (
+              <TabSessionGate mode={isAdminProtected ? 'admin' : 'user'} />
+            ) : (
+              <UserProvider>
+                <ResumeProvider>
+                  <CareerProvider>
+                    <div className="product-shell flex w-full min-h-screen relative z-[1]">
+                      <Sidebar />
+                      <div className="flex-1 flex flex-col min-w-0">
+                        <Header />
+                        <main className="flex-1 w-full min-w-0">{children}</main>
+                      </div>
                     </div>
-                  </div>
-                  <AssistantEntry />
-                </CareerProvider>
-              </ResumeProvider>
-            </UserProvider>
+                    <AssistantEntry />
+                  </CareerProvider>
+                </ResumeProvider>
+              </UserProvider>
+            )}
           </MotionConfig>
         </ThemeProvider>
       </body>

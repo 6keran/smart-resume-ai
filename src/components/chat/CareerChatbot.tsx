@@ -3,7 +3,8 @@
 import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/dashboard/WorkspaceLink';
+import { standaloneToolPath } from '@/lib/dashboardRoutes';
 import {
   Send,
   RotateCcw,
@@ -1189,14 +1190,15 @@ export function CareerChatbot({ onReady }: { onReady?: () => void } = {}) {
     try {
       const activeWorkflow = (() => {
         if (!pathname) return 'general';
-        if (pathname.startsWith('/builder')) return 'resume_builder';
-        if (pathname.startsWith('/ats-score') || pathname.startsWith('/analyzer')) return 'ats_score_checker';
-        if (pathname.startsWith('/improver')) return 'resume_improver';
-        if (pathname.startsWith('/projects')) return 'project_mentor';
-        if (pathname.startsWith('/jobs')) return 'job_discovery';
-        if (pathname.startsWith('/interview-prep')) return 'interview_prep';
-        if (pathname.startsWith('/skills')) return 'skill_assessments';
-        if (pathname.startsWith('/dashboard')) return 'career_command_center';
+        const toolPath = standaloneToolPath(pathname);
+        if (toolPath.startsWith('/builder')) return 'resume_builder';
+        if (toolPath.startsWith('/ats-score') || toolPath.startsWith('/analyzer')) return 'ats_score_checker';
+        if (toolPath.startsWith('/improver')) return 'resume_improver';
+        if (toolPath.startsWith('/projects')) return 'project_mentor';
+        if (toolPath.startsWith('/jobs')) return 'job_discovery';
+        if (toolPath.startsWith('/interview-prep')) return 'interview_prep';
+        if (toolPath.startsWith('/skills')) return 'skill_assessments';
+        if (toolPath.startsWith('/dashboard')) return 'career_command_center';
         return 'general';
       })();
 

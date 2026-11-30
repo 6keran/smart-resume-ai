@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
-import Link from 'next/link';
-import { useSearchParams, useRouter } from 'next/navigation';
+import Link from '@/components/dashboard/WorkspaceLink';
+import { usePathname, useSearchParams, useRouter } from 'next/navigation';
+import { workspaceHref } from '@/lib/dashboardRoutes';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Briefcase,
@@ -66,6 +67,7 @@ function formatSnapshotDate(value?: string): string | null {
 
 function JobSearchContent() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { resumeData, analysisResult, updateTargetJob } = useResume();
 
@@ -535,7 +537,7 @@ function JobSearchContent() {
       company: job.company,
       description: job.description || job.snippet,
     });
-    router.push('/builder?from=jobs');
+    router.push(workspaceHref(pathname, '/builder?from=jobs'));
   };
 
   const handleApplyClick = async (job: Job) => {

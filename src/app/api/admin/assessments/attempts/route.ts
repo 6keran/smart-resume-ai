@@ -1,15 +1,12 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import {
-  verifyAdminTokenAsync,
   getAdminAssessmentAttempts,
   getAssessmentAttemptDetail,
 } from '@/lib/db';
+import { getAuthenticatedAdmin } from '@/server/auth/adminSession';
 
 async function checkAdminAuth() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('sra_admin_session')?.value;
-  return Boolean(await verifyAdminTokenAsync(token));
+  return Boolean(await getAuthenticatedAdmin());
 }
 
 export async function GET(req: Request) {

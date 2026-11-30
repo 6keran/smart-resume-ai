@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import {
-  verifyAdminTokenAsync,
   getAdminUsers,
   getAdminUserDetail,
   getAdminVisitors,
@@ -15,13 +13,11 @@ import {
   getVisitorActivity,
   deleteUserAndData,
 } from '@/lib/db';
+import { getAuthenticatedAdmin } from '@/server/auth/adminSession';
 
 export async function GET(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('sra_admin_session')?.value;
-
-    if (!(await verifyAdminTokenAsync(token))) {
+    if (!(await getAuthenticatedAdmin())) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -69,9 +65,7 @@ export async function GET(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('sra_admin_session')?.value;
-    const admin = await verifyAdminTokenAsync(token);
+    const admin = await getAuthenticatedAdmin();
 
     if (!admin || admin.role !== 'ADMIN') {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });

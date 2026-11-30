@@ -51,14 +51,6 @@ export async function PUT(req: Request) {
       },
     });
 
-    response.cookies.set('sra_user_name', encodeURIComponent(updated.name), {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60,
-    });
-
     return response;
   } catch (err: any) {
     console.error('Error updating user profile:', err);

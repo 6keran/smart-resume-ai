@@ -1,5 +1,7 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getAdminByEmail, verifyPassword, recordAdminLogin, createSessionToken } from '@/lib/db';
+import { extractTabIdFromHeaders, getAdminTabCookieName, isValidTabId } from '@/lib/sessionAuth';
 
 export async function POST(req: Request) {
   try {
@@ -32,13 +34,20 @@ export async function POST(req: Request) {
       );
     }
 
-    const token = createSessionToken({
-      id: admin.id,
-      email: admin.email,
-      role: admin.role,
-    });
+    const headerTabId = extractTabIdFromHeaders(req.headers);
+    const bodyTabId = isValidTabId(body?.tabId) ? body.tabId.trim() : null;
+    const tabId = headerTabId || bodyTabId || `t_${crypto.randomBytes(12).toString('hex')}`;
 
-    await recordAdminLogin(admin.id, token);
+    const token = createSessionToken(
+      {
+        id: admin.id,
+        email: admin.email,
+        role: admin.role,
+      },
+      { tabId }
+    );
+
+    await recordAdminLogin(admin.id, token, tabId);
 
     const response = NextResponse.json({
       success: true,
@@ -47,14 +56,15 @@ export async function POST(req: Request) {
         email: admin.email,
         role: admin.role,
       },
+      tabId,
     });
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 
-    response.cookies.set('sra_admin_session', token, {
+    response.cookies.set(getAdminTabCookieName(tabId), token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 7 * 24 * 60 * 60, // 7 days
     });
 
     return response;

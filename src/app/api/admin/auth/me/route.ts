@@ -1,30 +1,41 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyAdminTokenAsync } from '@/lib/db';
+import { getAdminFromRequestAsync } from '@/server/auth/adminSession';
 
-export async function GET() {
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('sra_admin_session')?.value;
-
-    if (!token) {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-    }
-
-    const payload = await verifyAdminTokenAsync(token);
+    const payload = await getAdminFromRequestAsync(req);
     if (!payload || payload.role !== 'ADMIN') {
-      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json(
+        { message: 'Unauthorized' },
+        {
+          status: 401,
+          headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, private' },
+        }
+      );
     }
 
-    return NextResponse.json({
-      admin: {
-        id: payload.sub,
-        email: payload.email,
-        role: payload.role,
+    return NextResponse.json(
+      {
+        admin: {
+          id: payload.sub,
+          email: payload.email,
+          role: payload.role,
+        },
       },
-    });
+      {
+        headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, private' },
+      }
+    );
   } catch (err) {
     console.error('Admin me error:', err);
-    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json(
+      { message: 'Unauthorized' },
+      {
+        status: 401,
+        headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, private' },
+      }
+    );
   }
 }

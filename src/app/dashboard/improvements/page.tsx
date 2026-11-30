@@ -37,7 +37,7 @@ export default async function UserImprovementsPage() {
           </p>
         </div>
         <Link
-          href="/improver"
+          href="/dashboard/tools/improver"
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all shadow-sm"
         >
           <Wand2 className="w-4 h-4" />

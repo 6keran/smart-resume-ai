@@ -1,18 +1,78 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { verifySessionToken } from '@/lib/sessionAuth';
+import {
+  ADMIN_TAB_COOKIE_PREFIX,
+  USER_TAB_COOKIE_PREFIX,
+  extractTabIdFromHeaders,
+  getAdminTabCookieName,
+  getUserTabCookieName,
+  verifySessionToken,
+} from '@/lib/sessionAuth';
 import { checkAnonymousAtsRateLimit, checkAuthRateLimit } from '@/lib/rateLimit';
+
+const NO_STORE_HEADERS: Record<string, string> = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, private',
+  Pragma: 'no-cache',
+  Expires: '0',
+};
+
+function applyNoStoreHeaders(response: NextResponse): NextResponse {
+  for (const [key, value] of Object.entries(NO_STORE_HEADERS)) {
+    response.headers.set(key, value);
+  }
+  return response;
+}
+
+async function verifyUserTabSession(request: NextRequest, tabId: string | null) {
+  if (!tabId) return null;
+  const cookieName = getUserTabCookieName(tabId);
+  const token = request.cookies.get(cookieName)?.value;
+  if (!token) return null;
+  const payload = await verifySessionToken(token);
+  if (!payload || payload.tabId !== tabId) return null;
+  if (payload.role !== 'USER' && payload.role !== 'ADMIN') return null;
+  return payload;
+}
+
+async function verifyAdminTabSession(request: NextRequest, tabId: string | null) {
+  if (!tabId) return null;
+  const cookieName = getAdminTabCookieName(tabId);
+  const token = request.cookies.get(cookieName)?.value;
+  if (!token) return null;
+  const payload = await verifySessionToken(token);
+  if (!payload || payload.tabId !== tabId) return null;
+  if (payload.role !== 'ADMIN') return null;
+  return payload;
+}
+
+async function hasAnyValidTabCookie(
+  request: NextRequest,
+  prefix: string,
+  allowedRoles: readonly string[]
+): Promise<boolean> {
+  const allCookies = request.cookies.getAll();
+  for (const c of allCookies) {
+    if (!c.name.startsWith(prefix) || !c.value) continue;
+    const expectedTabId = c.name.slice(prefix.length);
+    const payload = await verifySessionToken(c.value);
+    if (payload && payload.tabId === expectedTabId && allowedRoles.includes(payload.role)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function forwardWithPathname(request: NextRequest, pathname: string): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-sra-pathname', pathname);
+  return NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
+}
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const adminCookie = request.cookies.get('sra_admin_session')?.value;
-  const userCookie = request.cookies.get('sra_user_session')?.value;
-
-  // Cryptographically verify token signatures and expiration before trusting any session claims
-  const adminPayload = await verifySessionToken(adminCookie);
-  const userPayload = await verifySessionToken(userCookie);
-
-  const hasValidAdminSession = Boolean(adminPayload && adminPayload.role === 'ADMIN');
-  const hasValidUserSession = Boolean(userPayload && (userPayload.role === 'USER' || userPayload.role === 'ADMIN'));
 
   // 1. Static and Internal Next.js files
   if (
@@ -29,7 +89,9 @@ export async function proxy(request: NextRequest) {
     try {
       const originUrl = new URL(origin);
       const host = request.headers.get('host') || request.nextUrl.host;
-      const isAllowedDev = process.env.NODE_ENV !== 'production' && (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1');
+      const isAllowedDev =
+        process.env.NODE_ENV !== 'production' &&
+        (originUrl.hostname === 'localhost' || originUrl.hostname === '127.0.0.1');
       if (originUrl.host !== host && !isAllowedDev) {
         return NextResponse.json(
           { error: 'Forbidden. Cross-origin request rejected.' },
@@ -44,17 +106,28 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // 2. Public Pages (Landing, Legal & Compliance, FAQ, Public ATS Analyzer, Dedicated ATS Score, and Public Certificate Verification)
+  const tabId = extractTabIdFromHeaders(request.headers);
+  const verifiedUser = await verifyUserTabSession(request, tabId);
+  const verifiedAdmin = await verifyAdminTabSession(request, tabId);
+  const hasValidUserForTab = Boolean(verifiedUser);
+  const hasValidAdminForTab = Boolean(verifiedAdmin);
+
+  // 2. Public Pages (Landing, Legal & Compliance, FAQ, Public ATS Analyzer, Dedicated ATS Score, and Retired Certificate Route)
   const isPublicPage =
     pathname === '/' ||
     pathname === '/privacy' ||
     pathname === '/terms' ||
     pathname === '/faq' ||
     pathname === '/analyzer' ||
+    pathname === '/resume-analyzer' ||
     pathname === '/ats-score' ||
     pathname.startsWith('/skills/certificate/');
   if (isPublicPage) {
-    return NextResponse.next();
+    const res = forwardWithPathname(request, pathname);
+    if (pathname === '/') {
+      applyNoStoreHeaders(res);
+    }
+    return res;
   }
 
   // 3. Public Auth Routes & APIs with brute-force / spam rate limiting
@@ -65,15 +138,17 @@ export async function proxy(request: NextRequest) {
     '/api/auth/register',
     '/api/auth/logout',
     '/api/auth/me',
+    '/api/auth/session-check',
     '/api/admin/auth/login',
     '/api/admin/auth/logout',
+    '/api/admin/auth/me',
     '/api/certificates',
   ]);
-  const normalizedPath = pathname.endsWith('/') && pathname.length > 1 ? pathname.slice(0, -1) : pathname;
+  const normalizedPath =
+    pathname.endsWith('/') && pathname.length > 1 ? pathname.slice(0, -1) : pathname;
   const isPublicAuthApi = PUBLIC_AUTH_APIS.has(normalizedPath);
 
   if (isPublicAuthApi) {
-    // Rate limit sensitive POST auth operations (login, admin login, registration)
     if (request.method === 'POST') {
       if (normalizedPath === '/api/auth/login') {
         const rateLimit = checkAuthRateLimit(request, 'login');
@@ -137,17 +212,15 @@ export async function proxy(request: NextRequest) {
         }
       }
     }
-    return NextResponse.next();
+    return applyNoStoreHeaders(forwardWithPathname(request, pathname));
   }
 
-  // 4. Anonymous ATS Scan API with Rate Limiting (Allows landing-page ATS scanner to function without exposing unprotected bypasses)
+  // 4. Anonymous ATS Scan API with Rate Limiting
   if (normalizedPath === '/api/resume/analyze') {
-    // Authenticated users have full access without anonymous rate limiting
-    if (hasValidUserSession || hasValidAdminSession) {
-      return NextResponse.next();
+    if (hasValidUserForTab || hasValidAdminForTab) {
+      return applyNoStoreHeaders(forwardWithPathname(request, pathname));
     }
 
-    // Anonymous visitors: Enforce sliding-window rate limit (5 scans / 10 mins per IP/visitor)
     const rateLimit = checkAnonymousAtsRateLimit(request);
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -168,7 +241,7 @@ export async function proxy(request: NextRequest) {
       );
     }
 
-    const response = NextResponse.next();
+    const response = forwardWithPathname(request, pathname);
     response.headers.set('X-RateLimit-Limit', String(rateLimit.limit));
     response.headers.set('X-RateLimit-Remaining', String(rateLimit.remaining));
     response.headers.set('X-RateLimit-Reset', String(rateLimit.resetInSeconds));
@@ -186,79 +259,95 @@ export async function proxy(request: NextRequest) {
 
   // 5. Admin Authentication Flow
   if (isAdminAuthPage) {
-    if (hasValidAdminSession && !request.nextUrl.searchParams.has('from')) {
-      return NextResponse.redirect(new URL('/admin/dashboard', request.url));
+    if (hasValidAdminForTab && !request.nextUrl.searchParams.has('from')) {
+      return applyNoStoreHeaders(NextResponse.redirect(new URL('/admin/dashboard', request.url)));
     }
-    return NextResponse.next();
+    return applyNoStoreHeaders(forwardWithPathname(request, pathname));
   }
 
   if (pathname === '/admin') {
-    if (hasValidAdminSession) {
-      return NextResponse.redirect(new URL('/admin/dashboard', request.url));
+    if (hasValidAdminForTab) {
+      return applyNoStoreHeaders(NextResponse.redirect(new URL('/admin/dashboard', request.url)));
     }
-    return NextResponse.redirect(new URL('/admin/login', request.url));
+    return applyNoStoreHeaders(NextResponse.redirect(new URL('/admin/login', request.url)));
   }
 
   if (pathname.startsWith('/admin')) {
-    if (!hasValidAdminSession) {
-      const loginUrl = new URL('/admin/login', request.url);
-      loginUrl.searchParams.set('from', pathname);
-      const res = NextResponse.redirect(loginUrl);
-      if (adminCookie) res.cookies.delete('sra_admin_session');
-      return res;
+    if (tabId) {
+      if (!hasValidAdminForTab) {
+        const loginUrl = new URL('/admin/login', request.url);
+        loginUrl.searchParams.set('from', pathname + request.nextUrl.search);
+        const res = NextResponse.redirect(loginUrl);
+        res.cookies.delete(getAdminTabCookieName(tabId));
+        return applyNoStoreHeaders(res);
+      }
+      return applyNoStoreHeaders(forwardWithPathname(request, pathname));
     }
-    return NextResponse.next();
+
+    // Top-level document GET (no X-Tab-Id header): redirect immediately if no valid admin tab cookie exists in jar.
+    // Otherwise let RootLayout render the zero-data TabSessionGate to verify tab ownership.
+    const anyAdminCookie = await hasAnyValidTabCookie(request, ADMIN_TAB_COOKIE_PREFIX, ['ADMIN']);
+    if (!anyAdminCookie) {
+      const loginUrl = new URL('/admin/login', request.url);
+      loginUrl.searchParams.set('from', pathname + request.nextUrl.search);
+      return applyNoStoreHeaders(NextResponse.redirect(loginUrl));
+    }
+    return applyNoStoreHeaders(forwardWithPathname(request, pathname));
   }
 
   if (pathname.startsWith('/api/admin')) {
-    if (!hasValidAdminSession) {
-      return NextResponse.json({ error: 'Unauthorized. Admin access required.' }, { status: 401 });
+    if (!hasValidAdminForTab) {
+      return applyNoStoreHeaders(
+        NextResponse.json({ error: 'Unauthorized. Admin access required.' }, { status: 401 })
+      );
     }
-    return NextResponse.next();
+    return applyNoStoreHeaders(forwardWithPathname(request, pathname));
   }
 
   // 6. User Auth Pages
   if (isUserAuthPage) {
-    if (hasValidUserSession && !request.nextUrl.searchParams.has('from')) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
+    if (hasValidUserForTab && !request.nextUrl.searchParams.has('from')) {
+      return applyNoStoreHeaders(NextResponse.redirect(new URL('/dashboard', request.url)));
     }
-    return NextResponse.next();
+    return applyNoStoreHeaders(forwardWithPathname(request, pathname));
   }
 
-  // 7. Protected API routes (all other /api/* remain strictly protected)
+  // 7. Protected API routes
   if (pathname.startsWith('/api/')) {
-    if (!hasValidUserSession && !hasValidAdminSession) {
-      return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401 });
+    if (!hasValidUserForTab && !hasValidAdminForTab) {
+      return applyNoStoreHeaders(
+        NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401 })
+      );
     }
-    return NextResponse.next();
+    return applyNoStoreHeaders(forwardWithPathname(request, pathname));
   }
 
-  // 8. ALL OTHER APPLICATION ROUTES (including '/builder', '/dashboard', '/improver', '/skills', '/jobs', '/job-match', etc.)
-  if (!hasValidUserSession) {
-    const loginUrl = new URL('/login', request.url);
-    if (pathname !== '/') {
+  // 8. All other protected application routes
+  if (tabId) {
+    if (!hasValidUserForTab) {
+      const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('from', pathname + request.nextUrl.search);
+      const res = NextResponse.redirect(loginUrl);
+      res.cookies.delete(getUserTabCookieName(tabId));
+      return applyNoStoreHeaders(res);
     }
-    const res = NextResponse.redirect(loginUrl);
-    if (userCookie) {
-      res.cookies.delete('sra_user_session');
-    }
-    return res;
+    return applyNoStoreHeaders(forwardWithPathname(request, pathname));
   }
 
-  return NextResponse.next();
+  // Top-level document GET without X-Tab-Id: redirect immediately if browser has no valid user tab cookie;
+  // otherwise forward to RootLayout which renders only the zero-data TabSessionGate until this tab proves ownership.
+  const anyUserCookie = await hasAnyValidTabCookie(request, USER_TAB_COOKIE_PREFIX, ['USER', 'ADMIN']);
+  if (!anyUserCookie) {
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('from', pathname + request.nextUrl.search);
+    return applyNoStoreHeaders(NextResponse.redirect(loginUrl));
+  }
+
+  return applyNoStoreHeaders(forwardWithPathname(request, pathname));
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - static image/asset files
-     */
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|ttf|eot)$).*)',
   ],
 };
-

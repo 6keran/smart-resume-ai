@@ -19,7 +19,6 @@ export { ExperiencedProfessionalTemplate } from './ExperiencedProfessionalTempla
 
 // Legacy references for backward compatibility
 export { ModernProfessionalTemplate } from './ModernProfessionalTemplate';
-export { CreativeProfessionalTemplate } from './CreativeProfessionalTemplate';
 export { ThomasHamptoneTemplate } from './ThomasHamptoneTemplate';
 export { NickKoeTemplate } from './NickKoeTemplate';
 export { RichardSanchezTemplate } from './RichardSanchezTemplate';

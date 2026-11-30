@@ -78,6 +78,7 @@ async function runAllTests() {
     verifySessionToken: verifySessionTokenNode,
     verifyAdminToken: verifyAdminTokenNode,
     createSessionToken,
+    recordAdminLogin,
   } = await import('../src/server/db/index.ts');
 
   const db = getDb();
@@ -459,11 +460,15 @@ async function runAllTests() {
     assert.equal(res.status, 401, `Expected HTTP 401 but got ${res.status}`);
   });
 
-  // Token fixtures
+  // Token fixtures (tab-bound)
+  const userTabId = 'p0p1user11112222';
+  const adminTabId = 'p0p1admn33334444';
+
   const validUserToken = makeToken({
     sub: 'usr_test_auth_001',
     email: 'user_auth@example.com',
     role: 'USER',
+    tabId: userTabId,
     iat: Date.now(),
     exp: Date.now() + 3600000,
   });
@@ -472,13 +477,19 @@ async function runAllTests() {
     sub: 'adm_test_auth_001',
     email: 'admin_auth@example.com',
     role: 'ADMIN',
+    jti: `jti_p0p1_${Date.now()}`,
+    tabId: adminTabId,
     iat: Date.now(),
     exp: Date.now() + 3600000,
   });
+  await recordAdminLogin('adm_test_auth_001', validAdminToken, adminTabId);
 
   await test('Regular user presenting token to /api/admin/auth/me is rejected with HTTP 401 (never returns user as admin)', async () => {
     const res = await fetch(`${baseUrl}/api/admin/auth/me`, {
-      headers: { Cookie: `sra_admin_session=${validUserToken}` },
+      headers: {
+        Cookie: `sra_admin_tab_${userTabId}=${validUserToken}`,
+        'X-Tab-Id': userTabId,
+      },
       redirect: 'manual',
     });
     assert.equal(res.status, 401, `Expected HTTP 401 when regular user accesses admin/me: got ${res.status}`);
@@ -486,7 +497,10 @@ async function runAllTests() {
 
   await test('Valid admin session presenting token to /api/admin/auth/me returns HTTP 200 with admin profile', async () => {
     const res = await fetch(`${baseUrl}/api/admin/auth/me`, {
-      headers: { Cookie: `sra_admin_session=${validAdminToken}` },
+      headers: {
+        Cookie: `sra_admin_tab_${adminTabId}=${validAdminToken}`,
+        'X-Tab-Id': adminTabId,
+      },
       redirect: 'manual',
     });
     assert.equal(res.status, 200, `Expected HTTP 200 for valid admin session: got ${res.status}`);
@@ -498,7 +512,10 @@ async function runAllTests() {
 
   await test('Authenticated User cannot access /admin/dashboard (Redirected to /admin/login)', async () => {
     const res = await fetch(`${baseUrl}/admin/dashboard`, {
-      headers: { Cookie: `sra_user_session=${validUserToken}` },
+      headers: {
+        Cookie: `sra_user_tab_${userTabId}=${validUserToken}`,
+        'X-Tab-Id': userTabId,
+      },
       redirect: 'manual',
     });
     assert.equal(res.status, 307, `Regular user must be redirected away from admin dashboard: got ${res.status}`);
@@ -508,7 +525,10 @@ async function runAllTests() {
 
   await test('Authenticated User cannot access /api/admin/stats (HTTP 401)', async () => {
     const res = await fetch(`${baseUrl}/api/admin/stats`, {
-      headers: { Cookie: `sra_user_session=${validUserToken}` },
+      headers: {
+        Cookie: `sra_user_tab_${userTabId}=${validUserToken}`,
+        'X-Tab-Id': userTabId,
+      },
       redirect: 'manual',
     });
     assert.equal(res.status, 401);
@@ -516,7 +536,10 @@ async function runAllTests() {
 
   await test('Valid Admin token successfully accesses /admin/dashboard (HTTP 200)', async () => {
     const res = await fetch(`${baseUrl}/admin/dashboard`, {
-      headers: { Cookie: `sra_admin_session=${validAdminToken}` },
+      headers: {
+        Cookie: `sra_admin_tab_${adminTabId}=${validAdminToken}`,
+        'X-Tab-Id': adminTabId,
+      },
       redirect: 'manual',
     });
     assert.equal(res.status, 200, `Admin token must get 200 on /admin/dashboard: got ${res.status}`);

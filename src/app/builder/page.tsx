@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useCallback, Suspense } from 'react';
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import Link from '@/components/dashboard/WorkspaceLink';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FileEdit,
@@ -63,6 +63,8 @@ import { isClientDraftResumeId, ResumeData } from '@/types/resume';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { A4ResumeDocument } from '@/components/builder/A4ResumeDocument';
 import { TemplateCard } from '@/components/builder/TemplateCard';
+import { hasChronologyContent } from '@/components/builder/templates/chronologySections';
+import '@/components/builder/templates/chronology-rail.css';
 import { AtsFriendlyPreview } from '@/components/builder/AtsFriendlyPreview';
 
 function ResumeBuilderContent() {
@@ -112,6 +114,7 @@ function ResumeBuilderContent() {
   } = useResume();
 
   const router = useRouter();
+  const builderPath = usePathname();
   const searchParams = useSearchParams();
   const urlResumeId = searchParams?.get('resumeId') || null;
   const syncedUrlResumeIdRef = useRef<string | null>(null);
@@ -477,11 +480,11 @@ function ResumeBuilderContent() {
     if (contextActiveResumeId !== urlResumeId) {
       switchActiveResume(urlResumeId).then((switched) => {
         if (!switched) {
-          router.replace('/builder', { scroll: false });
+          router.replace(builderPath, { scroll: false });
         }
       });
     }
-  }, [isRehydrating, urlResumeId, contextActiveResumeId, switchActiveResume, router]);
+  }, [isRehydrating, urlResumeId, contextActiveResumeId, switchActiveResume, router, builderPath]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -631,7 +634,7 @@ function ResumeBuilderContent() {
     if (result.success) {
       setVersions([]);
       if (urlResumeId) {
-        router.replace('/builder', { scroll: false });
+        router.replace(builderPath, { scroll: false });
       }
       triggerToast(hadSavedResume ? 'Resume removed successfully.' : 'Draft cleared.');
     } else {
@@ -649,7 +652,7 @@ function ResumeBuilderContent() {
       setVersions([]);
       setCurrentStep(1);
       if (urlResumeId) {
-        router.replace('/builder', { scroll: false });
+        router.replace(builderPath, { scroll: false });
       }
       triggerToast('Created a new blank resume draft.');
     } else {
@@ -676,7 +679,7 @@ function ResumeBuilderContent() {
       setUploadFile(null);
       setCurrentStep(1);
       if (urlResumeId) {
-        router.replace('/builder', { scroll: false });
+        router.replace(builderPath, { scroll: false });
       }
       triggerToast(`Uploaded and parsed "${targetFile.name}" successfully!`);
     } else {
@@ -1466,7 +1469,7 @@ function ResumeBuilderContent() {
                             if (switched) {
                               setVersions([]);
                               if (urlResumeId) {
-                                router.replace('/builder', { scroll: false });
+                                router.replace(builderPath, { scroll: false });
                               }
                               triggerToast(`Switched to "${(r as any).title || r.filename || 'Untitled Resume'}".`);
                             } else {
@@ -4651,6 +4654,7 @@ function ResumeBuilderContent() {
                     const hasEnteredInfo = Boolean(
                       resumeData.personalInfo?.fullName?.trim() || resumeData.summary?.trim()
                     );
+                    const railExample = tmpl.id === 'chronology-rail' && !hasChronologyContent(resumeData);
                     return (
                       <TemplateCard
                         key={tmpl.id}
@@ -4661,7 +4665,8 @@ function ResumeBuilderContent() {
                           setTemplateId(id);
                           triggerToast(`Switched to "${tmpl.name}" template.`);
                         }}
-                        previewData={hasEnteredInfo ? resumeData : MINI_SAMPLE_RESUME_DATA}
+                        exampleData={railExample}
+                        previewData={tmpl.id === 'chronology-rail' || hasEnteredInfo ? resumeData : MINI_SAMPLE_RESUME_DATA}
                       />
                     );
                   })}

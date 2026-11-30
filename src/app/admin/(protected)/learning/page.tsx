@@ -1,7 +1,7 @@
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { getDb, logAuditEvent, verifyAdminTokenAsync } from '@/server/db';
+import { getDb, logAuditEvent } from '@/server/db';
+import { getAuthenticatedAdmin } from '@/server/auth/adminSession';
 import { publishObservation } from '@/server/services/learning/catalog';
 import { approveSource, boundedText, parsePolicy } from '@/server/services/learning/sourcePolicy';
 import { notifyCatalogChanged } from '@/server/services/learning/cacheRegistry';
@@ -10,8 +10,8 @@ import type { CourseObservation } from '@/server/services/learning/providers';
 import { Button } from '@/components/ui/Button';
 
 async function reviewer() {
-  const session=await verifyAdminTokenAsync((await cookies()).get('sra_admin_session')?.value);
-  if(!session) redirect('/admin/login');
+  const session = await getAuthenticatedAdmin();
+  if (!session) redirect('/admin/login');
   return session.sub;
 }
 async function review(form:FormData) {

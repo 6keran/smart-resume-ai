@@ -41,7 +41,7 @@ export default async function UserSkillsPage() {
           </p>
         </div>
         <Link
-          href="/skills"
+          href="/dashboard/tools/skills"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-all shadow-sm active:scale-95 shrink-0 cursor-pointer"
         >
           <Sparkles className="w-4 h-4" />
@@ -62,7 +62,7 @@ export default async function UserSkillsPage() {
               You haven&apos;t earned any verified skill badges yet.
             </p>
             <Link
-              href="/skills"
+              href="/dashboard/tools/skills"
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90"
             >
               <span>Take Your First Skill Test</span>
@@ -147,7 +147,7 @@ export default async function UserSkillsPage() {
                   Pass Mark: 70%
                 </span>
                 <Link
-                  href={`/skills/assess/${encodeURIComponent(s.skillName)}`}
+                  href={`/dashboard/tools/skills/assess/${encodeURIComponent(s.skillName)}`}
                   className="px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1 cursor-pointer"
                 >
                   <span>Start Test</span>

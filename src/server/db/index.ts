@@ -742,6 +742,24 @@ export function getDb(): DatabaseClient {
       }
     }
 
+    // 32. Per-Tab Authenticated Sessions Table
+    dbInstance.exec(`
+    CREATE TABLE IF NOT EXISTS auth_sessions (
+      id TEXT PRIMARY KEY,
+      actor_type TEXT NOT NULL,
+      actor_id TEXT NOT NULL,
+      tab_id TEXT NOT NULL,
+      token_hash TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      created_at TEXT NOT NULL,
+      last_active_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_auth_sessions_actor ON auth_sessions(actor_type, actor_id);
+    CREATE INDEX IF NOT EXISTS idx_auth_sessions_tab ON auth_sessions(actor_type, tab_id);
+    CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token_hash);
+    `);
+
     dbInstance.exec('SAVEPOINT init_external_learning');
     try {
       if (dbInstance.prepare('PRAGMA foreign_keys').get()?.foreign_keys !== 1) {
@@ -791,7 +809,59 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   }
 }
 
-export function createSessionToken(userOrAdmin: { id?: string; sub?: string; email: string; role: string }): string {
+let authSessionsSchemaEnsured = false;
+
+async function ensureAuthSessionsTable(db: ReturnType<typeof getDb>): Promise<void> {
+  if (authSessionsSchemaEnsured) return;
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS auth_sessions (
+        id TEXT PRIMARY KEY,
+        actor_type TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        tab_id TEXT NOT NULL,
+        token_hash TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL,
+        last_active_at TEXT NOT NULL
+      )
+    `).run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_auth_sessions_actor ON auth_sessions(actor_type, actor_id)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_auth_sessions_tab ON auth_sessions(actor_type, tab_id)').run();
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token_hash)').run();
+    authSessionsSchemaEnsured = true;
+  } catch {
+    // Table/indexes may already exist concurrently
+  }
+}
+
+function hashSessionToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function parseExpiresInMs(expiresIn?: string | number): number {
+  if (typeof expiresIn === 'number' && Number.isFinite(expiresIn) && expiresIn > 0) {
+    return expiresIn;
+  }
+  if (typeof expiresIn === 'string') {
+    const m = /^(\d+)\s*([smhd])$/i.exec(expiresIn.trim());
+    if (m) {
+      const n = Number(m[1]);
+      const unit = m[2].toLowerCase();
+      if (unit === 's') return n * 1000;
+      if (unit === 'm') return n * 60 * 1000;
+      if (unit === 'h') return n * 60 * 60 * 1000;
+      if (unit === 'd') return n * 24 * 60 * 60 * 1000;
+    }
+  }
+  return 7 * 24 * 60 * 60 * 1000;
+}
+
+export function createSessionToken(
+  userOrAdmin: { id?: string; sub?: string; email: string; role: string },
+  options?: string | { tabId?: string; jti?: string; expiresInMs?: number }
+): string {
   const secret = getAdminSessionSecret();
   if (!secret) {
     throw new Error(
@@ -804,13 +874,22 @@ export function createSessionToken(userOrAdmin: { id?: string; sub?: string; ema
     throw new Error('Session token creation failed: user id or sub is required.');
   }
 
-  const payload = {
+  const opts = typeof options === 'string' ? { expiresInMs: parseExpiresInMs(options) } : (options || {});
+  const jti = opts.jti || crypto.randomUUID();
+  const ttlMs = opts.expiresInMs ?? (opts.tabId ? 12 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000);
+  const iat = Date.now();
+
+  const payload: Record<string, any> = {
     sub,
     email: userOrAdmin.email,
     role: userOrAdmin.role,
-    iat: Date.now(),
-    exp: Date.now() + 7 * 24 * 60 * 60 * 1000, // 7 days
+    jti,
+    iat,
+    exp: iat + ttlMs,
   };
+  if (opts.tabId) {
+    payload.tabId = opts.tabId;
+  }
   const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signature = crypto
     .createHmac('sha256', secret)
@@ -825,6 +904,8 @@ export function verifySessionToken(token: string | undefined | null): {
   role: string;
   iat: number;
   exp: number;
+  jti?: string;
+  tabId?: string;
 } | null {
   if (!token || typeof token !== 'string') return null;
 
@@ -907,25 +988,39 @@ export function verifySessionToken(token: string | undefined | null): {
       role: payload.role,
       iat: payload.iat,
       exp: payload.exp,
+      ...(typeof payload.jti === 'string' && payload.jti.trim() ? { jti: payload.jti.trim() } : {}),
+      ...(typeof payload.tabId === 'string' && payload.tabId.trim() ? { tabId: payload.tabId.trim() } : {}),
     };
   } catch {
     return null;
   }
 }
 
-export function verifyAdminToken(token: string | undefined | null): {
+export function verifyAdminToken(
+  token: string | undefined | null,
+  expectedTabId?: string
+): {
   sub: string;
   email: string;
   role: string;
   iat: number;
   exp: number;
+  jti?: string;
+  tabId?: string;
 } | null {
   if (!token) return null;
   const verified = verifySessionToken(token);
   if (!verified || verified.role !== 'ADMIN') return null;
+  if (expectedTabId && verified.tabId !== expectedTabId) return null;
+
+  let db: ReturnType<typeof getDb> | null = null;
+  try {
+    db = getDb();
+  } catch {
+    return expectedTabId || verified.tabId ? null : verified;
+  }
 
   try {
-    const db = getDb();
     if (!db.isPostgres) {
       const adminRecord = db
         .prepare('SELECT id, is_active, session_token FROM admin_users WHERE id = ? OR LOWER(email) = ?')
@@ -933,12 +1028,81 @@ export function verifyAdminToken(token: string | undefined | null): {
         | { id: string; is_active: number; session_token?: string | null }
         | undefined;
 
-      if (!adminRecord) {
+      if (!adminRecord || Number(adminRecord.is_active) === 0) {
         return null;
       }
-      if (Number(adminRecord.is_active) === 0) {
-        return null;
+
+      if (verified.tabId && verified.jti) {
+        const sessionRow = db
+          .prepare('SELECT token_hash, expires_at, revoked_at FROM auth_sessions WHERE id = ? AND actor_type = ? AND actor_id = ? AND tab_id = ?')
+          .get(verified.jti, 'ADMIN', adminRecord.id, verified.tabId) as
+          | { token_hash: string; expires_at: string; revoked_at: string | null }
+          | undefined;
+        if (!sessionRow || sessionRow.revoked_at) return null;
+        if (Date.parse(sessionRow.expires_at) <= Date.now()) return null;
+        if (sessionRow.token_hash !== hashSessionToken(token)) return null;
+      } else {
+        if (adminRecord.session_token === 'REVOKED' || (adminRecord.session_token && adminRecord.session_token.startsWith('revoked_'))) {
+          return null;
+        }
+        if (adminRecord.session_token && adminRecord.session_token !== token) {
+          return null;
+        }
       }
+    }
+  } catch {
+    return expectedTabId || verified.tabId ? null : verified;
+  }
+
+  return verified;
+}
+
+export async function verifyAdminTokenAsync(
+  token: string | undefined | null,
+  expectedTabId?: string
+): Promise<{
+  sub: string;
+  email: string;
+  role: string;
+  iat: number;
+  exp: number;
+  jti?: string;
+  tabId?: string;
+} | null> {
+  if (!token) return null;
+  const verified = verifySessionToken(token);
+  if (!verified || verified.role !== 'ADMIN') return null;
+  if (expectedTabId && verified.tabId !== expectedTabId) return null;
+
+  let db: ReturnType<typeof getDb> | null = null;
+  try {
+    db = getDb();
+  } catch {
+    return expectedTabId || verified.tabId ? null : verified;
+  }
+
+  try {
+    await ensureAuthSessionsTable(db);
+    const adminRecord = (await db
+      .prepare('SELECT id, is_active, session_token FROM admin_users WHERE id = ? OR LOWER(email) = ?')
+      .get(verified.sub, verified.email.toLowerCase())) as
+      | { id: string; is_active: number; session_token?: string | null }
+      | undefined;
+
+    if (!adminRecord || Number(adminRecord.is_active) === 0) {
+      return null;
+    }
+
+    if (verified.tabId && verified.jti) {
+      const sessionRow = (await db
+        .prepare('SELECT token_hash, expires_at, revoked_at FROM auth_sessions WHERE id = ? AND actor_type = ? AND actor_id = ? AND tab_id = ?')
+        .get(verified.jti, 'ADMIN', adminRecord.id, verified.tabId)) as
+        | { token_hash: string; expires_at: string; revoked_at: string | null }
+        | undefined;
+      if (!sessionRow || sessionRow.revoked_at) return null;
+      if (Date.parse(sessionRow.expires_at) <= Date.now()) return null;
+      if (sessionRow.token_hash !== hashSessionToken(token)) return null;
+    } else {
       if (adminRecord.session_token === 'REVOKED' || (adminRecord.session_token && adminRecord.session_token.startsWith('revoked_'))) {
         return null;
       }
@@ -947,45 +1111,7 @@ export function verifyAdminToken(token: string | undefined | null): {
       }
     }
   } catch {
-    // Fall back to cryptographic verification if DB query unavailable
-  }
-
-  return verified;
-}
-
-export async function verifyAdminTokenAsync(token: string | undefined | null): Promise<{
-  sub: string;
-  email: string;
-  role: string;
-  iat: number;
-  exp: number;
-} | null> {
-  if (!token) return null;
-  const verified = verifySessionToken(token);
-  if (!verified || verified.role !== 'ADMIN') return null;
-
-  try {
-    const db = getDb();
-    const adminRecord = (await db
-      .prepare('SELECT id, is_active, session_token FROM admin_users WHERE id = ? OR LOWER(email) = ?')
-      .get(verified.sub, verified.email.toLowerCase())) as
-      | { id: string; is_active: number; session_token?: string | null }
-      | undefined;
-
-    if (!adminRecord) {
-      return null;
-    }
-    if (Number(adminRecord.is_active) === 0) {
-      return null;
-    }
-    if (adminRecord.session_token === 'REVOKED' || (adminRecord.session_token && adminRecord.session_token.startsWith('revoked_'))) {
-      return null;
-    }
-    if (adminRecord.session_token && adminRecord.session_token !== token) {
-      return null;
-    }
-  } catch {
-    // Fall back to cryptographic verification if DB query unavailable
+    return expectedTabId || verified.tabId ? null : verified;
   }
 
   return verified;
@@ -1220,11 +1346,45 @@ export async function getUserNameById(userId: string | null | undefined): Promis
   }
 }
 
+async function persistTabAuthSession(
+  db: ReturnType<typeof getDb>,
+  params: { actorType: 'USER' | 'ADMIN'; actorId: string; tabId: string; token: string }
+): Promise<void> {
+  await ensureAuthSessionsTable(db);
+  const verified = verifySessionToken(params.token);
+  if (!verified || !verified.jti) return;
+  const now = new Date().toISOString();
+  const expiresAt = new Date(verified.exp).toISOString();
+  // Opportunistically clean expired sessions & revoke any prior session bound to the exact same tabId
+  try {
+    await db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').run(now);
+  } catch {}
+  await db
+    .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND tab_id = ? AND revoked_at IS NULL')
+    .run(now, params.actorType, params.tabId);
+  await db
+    .prepare(`
+      INSERT INTO auth_sessions (id, actor_type, actor_id, tab_id, token_hash, expires_at, revoked_at, created_at, last_active_at)
+      VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)
+    `)
+    .run(
+      verified.jti,
+      params.actorType,
+      params.actorId,
+      params.tabId,
+      hashSessionToken(params.token),
+      expiresAt,
+      now,
+      now
+    );
+}
+
 export async function registerUser(data: {
   name: string;
   email: string;
   password: string;
   visitorId?: string | null;
+  tabId?: string | null;
 }): Promise<{
   user: UserProfile;
   sessionToken: string;
@@ -1275,14 +1435,25 @@ export async function registerUser(data: {
     userId = existing.id;
     createdAt = existing.created_at || now;
     const passwordHash = hashPassword(data.password);
-    const sessionToken = createSessionToken({ id: userId, email: trimmedEmail, role: 'USER' });
+    const tabId = data.tabId?.trim() || undefined;
+    const sessionToken = createSessionToken({ id: userId, email: trimmedEmail, role: 'USER' }, tabId ? { tabId } : undefined);
 
-    await db.prepare(`
-      UPDATE users
-      SET name = ?, password_hash = ?, role = 'USER', is_active = 1,
-          session_token = ?, updated_at = ?, last_login_at = ?, last_active_at = ?
-      WHERE id = ?
-    `).run(trimmedName, passwordHash, sessionToken, now, now, now, userId);
+    if (tabId) {
+      await db.prepare(`
+        UPDATE users
+        SET name = ?, password_hash = ?, role = 'USER', is_active = 1,
+            updated_at = ?, last_login_at = ?, last_active_at = ?
+        WHERE id = ?
+      `).run(trimmedName, passwordHash, now, now, now, userId);
+      await persistTabAuthSession(db, { actorType: 'USER', actorId: userId, tabId, token: sessionToken });
+    } else {
+      await db.prepare(`
+        UPDATE users
+        SET name = ?, password_hash = ?, role = 'USER', is_active = 1,
+            session_token = ?, updated_at = ?, last_login_at = ?, last_active_at = ?
+        WHERE id = ?
+      `).run(trimmedName, passwordHash, sessionToken, now, now, now, userId);
+    }
 
     await logAuditEvent({
       eventType: 'USER_REGISTERED',
@@ -1310,14 +1481,29 @@ export async function registerUser(data: {
 
   userId = `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const passwordHash = hashPassword(data.password);
-  const sessionToken = createSessionToken({ id: userId, email: trimmedEmail, role: 'USER' });
+  const tabId = data.tabId?.trim() || undefined;
+  const sessionToken = createSessionToken({ id: userId, email: trimmedEmail, role: 'USER' }, tabId ? { tabId } : undefined);
 
   await db.prepare(`
     INSERT INTO users (
       id, name, email, password_hash, role, is_active, session_token,
       created_at, updated_at, last_login_at, last_active_at
     ) VALUES (?, ?, ?, ?, 'USER', 1, ?, ?, ?, ?, ?)
-  `).run(userId, trimmedName, trimmedEmail, passwordHash, sessionToken, now, now, now, now);
+  `).run(
+    userId,
+    trimmedName,
+    trimmedEmail,
+    passwordHash,
+    tabId ? `tab_scoped_${crypto.randomUUID()}` : sessionToken,
+    now,
+    now,
+    now,
+    now
+  );
+
+  if (tabId) {
+    await persistTabAuthSession(db, { actorType: 'USER', actorId: userId, tabId, token: sessionToken });
+  }
 
   // Link previous visitor activity if any
   await linkVisitorActivityToUser(db, userId, data.visitorId);
@@ -1383,6 +1569,7 @@ export async function loginUser(data: {
   email: string;
   password: string;
   visitorId?: string;
+  tabId?: string | null;
 }): Promise<{
   user: UserProfile;
   sessionToken: string;
@@ -1419,17 +1606,30 @@ export async function loginUser(data: {
   }
 
   const now = new Date().toISOString();
-  const sessionToken = createSessionToken({
-    id: user.id,
-    email: user.email,
-    role: user.role || 'USER',
-  });
+  const tabId = data.tabId?.trim() || undefined;
+  const sessionToken = createSessionToken(
+    {
+      id: user.id,
+      email: user.email,
+      role: user.role || 'USER',
+    },
+    tabId ? { tabId } : undefined
+  );
 
-  await db.prepare(`
-    UPDATE users
-    SET session_token = ?, last_login_at = ?, last_active_at = ?, updated_at = ?
-    WHERE id = ?
-  `).run(sessionToken, now, now, now, user.id);
+  if (tabId) {
+    await db.prepare(`
+      UPDATE users
+      SET last_login_at = ?, last_active_at = ?, updated_at = ?
+      WHERE id = ?
+    `).run(now, now, now, user.id);
+    await persistTabAuthSession(db, { actorType: 'USER', actorId: user.id, tabId, token: sessionToken });
+  } else {
+    await db.prepare(`
+      UPDATE users
+      SET session_token = ?, last_login_at = ?, last_active_at = ?, updated_at = ?
+      WHERE id = ?
+    `).run(sessionToken, now, now, now, user.id);
+  }
 
   await linkVisitorActivityToUser(db, user.id, data.visitorId);
 
@@ -1457,10 +1657,11 @@ export async function loginUser(data: {
   };
 }
 
-export async function getUserBySession(token: string): Promise<UserProfile | null> {
+export async function getUserBySession(token: string, expectedTabId?: string): Promise<UserProfile | null> {
   if (!token) return null;
   const verified = verifySessionToken(token);
   if (!verified || !verified.sub) return null;
+  if (expectedTabId && verified.tabId !== expectedTabId) return null;
 
   const db = getDb();
   try {
@@ -1471,13 +1672,30 @@ export async function getUserBySession(token: string): Promise<UserProfile | nul
     `).get(verified.sub) as any;
 
     if (!row || row.is_active === 0) return null;
-    // Verify that session_token matches current active session (invalidates logged out sessions)
-    if (!row.session_token || row.session_token.startsWith('revoked_')) return null;
-    if (row.session_token !== token) return null;
+
+    if (verified.tabId && verified.jti) {
+      await ensureAuthSessionsTable(db);
+      const sessionRow = (await db
+        .prepare('SELECT token_hash, expires_at, revoked_at FROM auth_sessions WHERE id = ? AND actor_type = ? AND actor_id = ? AND tab_id = ?')
+        .get(verified.jti, 'USER', row.id, verified.tabId)) as
+        | { token_hash: string; expires_at: string; revoked_at: string | null }
+        | undefined;
+      if (!sessionRow || sessionRow.revoked_at) return null;
+      if (Date.parse(sessionRow.expires_at) <= Date.now()) return null;
+      if (sessionRow.token_hash !== hashSessionToken(token)) return null;
+    } else {
+      if (expectedTabId) return null;
+      // Verify that session_token matches current active session (invalidates logged out sessions)
+      if (!row.session_token || row.session_token.startsWith('revoked_')) return null;
+      if (row.session_token !== token) return null;
+    }
 
     const now = new Date().toISOString();
     try {
       await db.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').run(now, row.id);
+      if (verified.jti && verified.tabId) {
+        await db.prepare('UPDATE auth_sessions SET last_active_at = ? WHERE id = ?').run(now, verified.jti);
+      }
     } catch { }
 
     return {
@@ -1497,12 +1715,25 @@ export async function getUserBySession(token: string): Promise<UserProfile | nul
   }
 }
 
-export async function logoutUser(token: string): Promise<void> {
-  if (!token) return;
+export async function logoutUser(token: string, tabId?: string): Promise<void> {
+  if (!token && !tabId) return;
   const db = getDb();
   const now = new Date().toISOString();
   try {
-    const verified = verifySessionToken(token);
+    await ensureAuthSessionsTable(db);
+    const verified = token ? verifySessionToken(token) : null;
+    if (verified?.jti && verified?.tabId) {
+      await db
+        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND actor_type = ? AND tab_id = ?')
+        .run(now, verified.jti, 'USER', verified.tabId);
+      return;
+    }
+    if (tabId) {
+      await db
+        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND tab_id = ? AND revoked_at IS NULL')
+        .run(now, 'USER', tabId);
+      return;
+    }
     const randSuffix = Math.random().toString(36).substring(2, 10);
     const revokedToken = `revoked_${verified?.sub || randSuffix}_${Date.now()}`;
     if (verified && verified.sub) {
@@ -1511,7 +1742,10 @@ export async function logoutUser(token: string): Promise<void> {
         SET session_token = ?, updated_at = ?
         WHERE id = ?
       `).run(revokedToken, now, verified.sub);
-    } else {
+      await db
+        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND actor_id = ? AND revoked_at IS NULL')
+        .run(now, 'USER', verified.sub);
+    } else if (token) {
       await db.prepare(`
         UPDATE users
         SET session_token = ?, updated_at = ?
@@ -1523,11 +1757,12 @@ export async function logoutUser(token: string): Promise<void> {
   }
 }
 
-export async function getUserBySessionToken(sessionToken: string): Promise<UserProfile | null> {
+export async function getUserBySessionToken(sessionToken: string, expectedTabId?: string): Promise<UserProfile | null> {
   if (!sessionToken) return null;
   if (sessionToken.includes('.')) {
-    return await getUserBySession(sessionToken);
+    return await getUserBySession(sessionToken, expectedTabId);
   }
+  if (expectedTabId) return null;
   const db = getDb();
   try {
     const row = await db.prepare('SELECT id, name, email, role, is_active, created_at, updated_at, last_login_at, last_active_at FROM users WHERE session_token = ?').get(sessionToken) as any;
@@ -2249,21 +2484,43 @@ export async function getAdminByEmail(email: string) {
     | undefined;
 }
 
-export async function recordAdminLogin(id: string, sessionToken?: string) {
+export async function recordAdminLogin(id: string, sessionToken?: string, tabId?: string) {
   const db = getDb();
   const now = new Date().toISOString();
-  if (sessionToken) {
+  if (sessionToken && tabId) {
+    await db.prepare('UPDATE admin_users SET last_login_at = ?, updated_at = ? WHERE id = ?').run(now, now, id);
+    await persistTabAuthSession(db, { actorType: 'ADMIN', actorId: id, tabId, token: sessionToken });
+  } else if (sessionToken) {
     await db.prepare('UPDATE admin_users SET last_login_at = ?, session_token = ?, updated_at = ? WHERE id = ?').run(now, sessionToken, now, id);
   } else {
     await db.prepare('UPDATE admin_users SET last_login_at = ?, updated_at = ? WHERE id = ?').run(now, now, id);
   }
 }
 
-export async function revokeAdminSession(adminIdOrEmail: string): Promise<void> {
+export async function revokeAdminSession(adminIdOrEmail: string, token?: string, tabId?: string): Promise<void> {
   const db = getDb();
   const now = new Date().toISOString();
+  await ensureAuthSessionsTable(db);
+  if (token) {
+    const verified = verifySessionToken(token);
+    if (verified?.jti && verified?.tabId) {
+      await db
+        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND actor_type = ? AND tab_id = ?')
+        .run(now, verified.jti, 'ADMIN', verified.tabId);
+      return;
+    }
+  }
+  if (tabId) {
+    await db
+      .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND tab_id = ? AND revoked_at IS NULL')
+      .run(now, 'ADMIN', tabId);
+    return;
+  }
   await db.prepare("UPDATE admin_users SET session_token = 'REVOKED', updated_at = ? WHERE id = ? OR LOWER(email) = ?")
     .run(now, adminIdOrEmail, adminIdOrEmail.toLowerCase());
+  await db
+    .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND actor_id = ? AND revoked_at IS NULL')
+    .run(now, 'ADMIN', adminIdOrEmail);
 }
 
 export async function getAdminUsers(limit = 100) {
@@ -6163,6 +6420,11 @@ export async function deleteUserAndData(
     if (userEmail && userEmail !== adminActorEmail) {
       await tx.prepare('DELETE FROM admin_users WHERE LOWER(email) = ? AND id != ?').run(userEmail, adminActor.id);
     }
+
+    // Delete per-tab auth sessions
+    try {
+      await tx.prepare('DELETE FROM auth_sessions WHERE actor_id = ?').run(targetUserId);
+    } catch { }
 
     // Delete from primary users table
     await tx.prepare('DELETE FROM users WHERE id = ?').run(targetUserId);

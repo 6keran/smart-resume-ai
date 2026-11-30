@@ -1,12 +1,57 @@
 export const ALLOWED_SESSION_ROLES = ['USER', 'ADMIN'] as const;
 export type SessionRole = (typeof ALLOWED_SESSION_ROLES)[number];
 
+export const TAB_ID_HEADER = 'x-tab-id';
+export const USER_TAB_COOKIE_PREFIX = 'sra_user_tab_';
+export const ADMIN_TAB_COOKIE_PREFIX = 'sra_admin_tab_';
+export const TAB_ID_PATTERN = /^[a-zA-Z0-9_-]{12,64}$/;
+
 export interface SessionPayload {
   sub: string;
   email: string;
   role: SessionRole;
   iat: number;
   exp: number;
+  jti?: string;
+  tabId?: string;
+}
+
+export function isValidTabId(tabId: string | undefined | null): tabId is string {
+  return typeof tabId === 'string' && TAB_ID_PATTERN.test(tabId.trim());
+}
+
+export function getUserTabCookieName(tabId: string): string {
+  return `${USER_TAB_COOKIE_PREFIX}${tabId.trim()}`;
+}
+
+export function getAdminTabCookieName(tabId: string): string {
+  return `${ADMIN_TAB_COOKIE_PREFIX}${tabId.trim()}`;
+}
+
+export function extractTabIdFromHeaders(headers: { get(name: string): string | null }): string | null {
+  const raw = headers.get(TAB_ID_HEADER);
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return isValidTabId(trimmed) ? trimmed : null;
+}
+
+export function extractCookieValueFromHeader(cookieHeader: string, cookieName: string): string | null {
+  if (!cookieHeader || !cookieName) return null;
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const name = part.slice(0, eqIdx).trim();
+    if (name === cookieName) {
+      const rawVal = part.slice(eqIdx + 1).trim();
+      try {
+        return decodeURIComponent(rawVal);
+      } catch {
+        return rawVal;
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -193,6 +238,8 @@ export async function verifySessionToken(token: string | undefined | null): Prom
       role: payload.role as SessionRole,
       iat: payload.iat,
       exp: payload.exp,
+      ...(typeof payload.jti === 'string' && payload.jti.trim() ? { jti: payload.jti.trim() } : {}),
+      ...(typeof payload.tabId === 'string' && isValidTabId(payload.tabId) ? { tabId: payload.tabId.trim() } : {}),
     };
   } catch {
     return null;

@@ -23,10 +23,10 @@ import { SalesMarketingTemplate } from './SalesMarketingTemplate';
 
 import dynamic from 'next/dynamic';
 
+const ChronologyRailTemplate = dynamic(() => import('./ChronologyRailTemplate'));
+
 // Legacy / Reference components loaded dynamically on demand for backward compatibility
 const ModernProfessionalTemplate = dynamic(() => import('./ModernProfessionalTemplate').then((m) => m.ModernProfessionalTemplate));
-const CreativeProfessionalTemplate = dynamic(() => import('./CreativeProfessionalTemplate').then((m) => m.CreativeProfessionalTemplate));
-const ContemporaryTemplate = dynamic(() => import('./ContemporaryTemplate').then((m) => m.ContemporaryTemplate));
 const ThomasHamptoneTemplate = dynamic(() => import('./ThomasHamptoneTemplate').then((m) => m.ThomasHamptoneTemplate));
 const NickKoeTemplate = dynamic(() => import('./NickKoeTemplate').then((m) => m.NickKoeTemplate));
 const RichardSanchezTemplate = dynamic(() => import('./RichardSanchezTemplate').then((m) => m.RichardSanchezTemplate));
@@ -64,6 +64,8 @@ export function ResumeRenderer({
   }, [data]);
 
   switch (activeTemplate) {
+    case 'chronology-rail':
+      return <ChronologyRailTemplate data={cleanData} />;
     // 12 Distinct Production Templates
     case 'classic-professional':
     case 'ats-classic':

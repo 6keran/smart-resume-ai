@@ -1,22 +1,18 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import {
-  verifyAdminTokenAsync,
   deleteUserAndData,
   getAdminUserDetail,
   updateAdminUserRecord,
   hashPassword,
 } from '@/server/db';
+import { getAuthenticatedAdmin } from '@/server/auth/adminSession';
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('sra_admin_session')?.value;
-
-    const admin = await verifyAdminTokenAsync(token);
+    const admin = await getAuthenticatedAdmin();
     if (!admin || admin.role !== 'ADMIN') {
       return NextResponse.json(
         { message: 'Unauthorized. Administrator credentials required.' },
@@ -61,10 +57,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('sra_admin_session')?.value;
-
-    const admin = await verifyAdminTokenAsync(token);
+    const admin = await getAuthenticatedAdmin();
     if (!admin || admin.role !== 'ADMIN') {
       return NextResponse.json(
         { message: 'Unauthorized. Administrator credentials required.' },
@@ -157,10 +150,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('sra_admin_session')?.value;
-
-    const admin = await verifyAdminTokenAsync(token);
+    const admin = await getAuthenticatedAdmin();
     if (!admin || admin.role !== 'ADMIN') {
       return NextResponse.json(
         { message: 'Unauthorized. Administrator credentials required.' },

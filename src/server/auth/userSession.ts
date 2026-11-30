@@ -1,19 +1,27 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { getUserBySessionToken, type UserProfile } from '@/server/db';
+import {
+  extractCookieValueFromHeader,
+  extractTabIdFromHeaders,
+  getUserTabCookieName,
+} from '@/lib/sessionAuth';
 
 /**
- * Extracts the user profile from the request cookies (sra_user_session).
- * Returns null if user has not yet set up their profile or is unauthenticated.
+ * Extracts the user profile from the request using the tab-scoped session cookie
+ * matching the request's X-Tab-Id header.
+ * Returns null if X-Tab-Id is missing/invalid or the tab has no valid active session.
  */
 export async function getUserFromRequest(req: Request): Promise<UserProfile | null> {
   try {
-    const cookieHeader = req.headers.get('cookie') || '';
-    const match = cookieHeader.match(/sra_user_session=([^;]+)/);
-    if (!match || !match[1]) return null;
+    const tabId = extractTabIdFromHeaders(req.headers);
+    if (!tabId) return null;
 
-    const token = decodeURIComponent(match[1].trim());
-    return await getUserBySessionToken(token);
+    const cookieHeader = req.headers.get('cookie') || '';
+    const token = extractCookieValueFromHeader(cookieHeader, getUserTabCookieName(tabId));
+    if (!token) return null;
+
+    return await getUserBySessionToken(token, tabId);
   } catch (err) {
     console.error('Error extracting user from request:', err);
     return null;
@@ -21,14 +29,20 @@ export async function getUserFromRequest(req: Request): Promise<UserProfile | nu
 }
 
 /**
- * Server Component / Server Action helper to fetch currently authenticated user.
+ * Server Component / Server Action helper to fetch currently authenticated user
+ * for the active verified tab (via forwarded x-tab-id header).
  */
 export async function getAuthenticatedUser(): Promise<UserProfile | null> {
   try {
+    const reqHeaders = await headers();
+    const tabId = extractTabIdFromHeaders(reqHeaders);
+    if (!tabId) return null;
+
     const cookieStore = await cookies();
-    const token = cookieStore.get('sra_user_session')?.value;
+    const token = cookieStore.get(getUserTabCookieName(tabId))?.value;
     if (!token) return null;
-    return getUserBySessionToken(token);
+
+    return await getUserBySessionToken(token, tabId);
   } catch (err) {
     console.error('Error fetching authenticated user from cookies:', err);
     return null;

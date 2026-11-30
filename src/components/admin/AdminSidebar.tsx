@@ -24,7 +24,6 @@ import {
   Compass,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 interface AdminSidebarProps {
   adminEmail: string;
@@ -55,12 +54,21 @@ export function AdminSidebar({ adminEmail, adminRole }: AdminSidebarProps) {
   const handleSignOut = async () => {
     setIsLoggingOut(true);
     try {
-      await fetch('/api/admin/auth/logout', { method: 'POST' });
+      const tabId =
+        window.__sraTabSession?.getTabId?.() ||
+        window.sessionStorage.getItem('sra_tab_id');
+      await fetch('/api/admin/auth/logout', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: tabId ? { 'X-Tab-Id': tabId } : undefined,
+      });
     } catch {
       // Continue redirect
     }
-    router.push('/admin/login');
-    router.refresh();
+    try {
+      window.__sraTabSession?.rotateTabId?.();
+    } catch {}
+    window.location.replace('/admin/login');
   };
 
   return (
@@ -140,13 +148,6 @@ export function AdminSidebar({ adminEmail, adminRole }: AdminSidebarProps) {
 
       {/* Footer / Account & Sign Out */}
       <div className="p-3 border-t border-[var(--border-color)] space-y-2">
-        <div className={cn('flex items-center', collapsed ? 'justify-center' : 'justify-between px-1 py-0.5')}>
-          {!collapsed && (
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">Theme</span>
-          )}
-          <ThemeToggle variant={collapsed ? 'icon' : 'default'} />
-        </div>
-
         <Link
           href="/"
           target="_blank"
@@ -175,7 +176,7 @@ export function AdminSidebar({ adminEmail, adminRole }: AdminSidebarProps) {
           onClick={handleSignOut}
           disabled={isLoggingOut}
           className={cn(
-            'w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors',
+            'w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-danger hover:bg-danger-tint transition-colors',
             collapsed && 'justify-center'
           )}
           title={collapsed ? 'Sign Out' : undefined}

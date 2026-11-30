@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { dashboardToolHref } from '@/lib/dashboardRoutes';
 import type { CareerLearningPlan, RecommendedCourse } from '@/server/services/learning/careerEngine';
 import { base, link, panel } from './LearningLayout';
 import { ProviderLogo } from './ProviderLogo';
@@ -274,7 +275,7 @@ export function CareerRecommendationsView({ plan }: { plan: CareerLearningPlan }
             <ul className="space-y-2 text-sm">
               {nextSteps.map((step) => (
                 <li key={step.title} className="rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] p-3">
-                  <Link className={link} href={step.href}>{step.title}</Link>
+                  <Link className={link} href={dashboardToolHref(step.href)}>{step.title}</Link>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5">{step.description}</p>
                 </li>
               ))}

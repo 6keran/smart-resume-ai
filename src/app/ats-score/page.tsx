@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import Link from 'next/link';
+import Link from '@/components/dashboard/WorkspaceLink';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FileSearch,

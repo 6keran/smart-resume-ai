@@ -21,7 +21,6 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { useUserProfile } from '@/components/user/UserContext';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 import { motion } from 'framer-motion';
 
@@ -124,10 +123,17 @@ function LoginForm() {
     setIsLoading(true);
 
     try {
+      const tabId =
+        window.__sraTabSession?.getTabId?.() ||
+        window.sessionStorage.getItem('sra_tab_id') ||
+        undefined;
       const res = await fetch('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: cleanEmail, password }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(tabId ? { 'X-Tab-Id': tabId } : {}),
+        },
+        body: JSON.stringify({ email: cleanEmail, password, tabId }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -490,11 +496,6 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center px-4 sm:px-6 lg:px-8 py-10 bg-[var(--bg-primary)] text-[var(--text-primary)] relative overflow-hidden">
-      {/* Top Bar with Theme Toggle */}
-      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-2">
-        <ThemeToggle variant="segmented" />
-      </div>
-
       <Suspense
         fallback={
           <div className="flex items-center justify-center py-24">

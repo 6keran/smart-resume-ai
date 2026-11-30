@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   Briefcase,
@@ -30,6 +30,7 @@ interface ParsedSkillCandidate {
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -64,7 +65,7 @@ export default function OnboardingPage() {
       try {
         const res = await fetch('/api/onboarding');
         if (res.status === 401) {
-          router.replace('/login?from=/onboarding');
+          router.replace('/login?from=' + encodeURIComponent(pathname));
           return;
         }
         if (res.ok) {
@@ -101,7 +102,7 @@ export default function OnboardingPage() {
       }
     }
     loadInitial();
-  }, [router]);
+  }, [router, pathname]);
 
   const toggleJobType = (value: string) => {
     setJobTypes((prev) =>

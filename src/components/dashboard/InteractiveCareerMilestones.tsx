@@ -178,15 +178,15 @@ export default function InteractiveCareerMilestones({
             No milestones found for this category.
           </p>
           <div className="flex justify-center gap-2 pt-1 text-xs">
-            <Link href="/builder" className="text-[var(--accent)] font-semibold hover:underline">
+            <Link href="/dashboard/tools/builder" className="text-[var(--accent)] font-semibold hover:underline">
               Create Resume
             </Link>
             <span className="text-[var(--text-muted)]">•</span>
-            <Link href="/skills" className="text-[var(--accent)] font-semibold hover:underline">
+            <Link href="/dashboard/tools/skills" className="text-[var(--accent)] font-semibold hover:underline">
               Take Assessment
             </Link>
             <span className="text-[var(--text-muted)]">•</span>
-            <Link href="/jobs" className="text-[var(--accent)] font-semibold hover:underline">
+            <Link href="/dashboard/tools/jobs" className="text-[var(--accent)] font-semibold hover:underline">
               Search Roles
             </Link>
           </div>

@@ -57,7 +57,7 @@ export default function DashboardResumeDeck({
             <span>Resume Status</span>
           </h3>
           <Link
-            href="/builder"
+            href="/dashboard/tools/builder"
             className="text-xs text-[var(--accent)] font-semibold hover:underline"
           >
             Create Resume
@@ -77,7 +77,7 @@ export default function DashboardResumeDeck({
             </p>
           </div>
           <Link
-            href="/builder"
+            href="/dashboard/tools/builder"
             className="btn-primary text-xs py-2 px-4 rounded-lg inline-flex items-center gap-1.5 shadow-xs"
           >
             <Plus className="w-4 h-4" />
@@ -238,14 +238,14 @@ export default function DashboardResumeDeck({
       {/* ── Action Toolbar ── */}
       <div className="flex flex-wrap items-center gap-2.5 pt-1">
         <Link
-          href={`/builder?resumeId=${activeResume.id}`}
+          href={`/dashboard/tools/builder?resumeId=${activeResume.id}`}
           className="btn-primary text-xs py-2 px-3.5 rounded-lg inline-flex items-center gap-1.5 shadow-xs"
         >
           <FileEdit className="w-3.5 h-3.5" />
           <span>Edit in Builder</span>
         </Link>
         <Link
-          href="/analyzer"
+          href="/dashboard/tools/analyzer"
           className="btn-secondary text-xs py-2 px-3.5 rounded-lg inline-flex items-center gap-1.5 hover:border-[var(--accent)]"
         >
           <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />

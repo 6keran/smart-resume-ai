@@ -1,7 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { SessionGuardListener, clearClientSessionArtifacts } from '@/components/auth/SessionGuardListener';
 
 export interface UserProfileData {
   id: string;
@@ -25,11 +26,24 @@ interface UserContextValue {
 
 const UserContext = createContext<UserContextValue | undefined>(undefined);
 
+function getActiveTabId(): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    if (window.__sraTabSession?.getTabId) {
+      return window.__sraTabSession.getTabId();
+    }
+    return window.sessionStorage.getItem('sra_tab_id');
+  } catch {
+    return null;
+  }
+}
+
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<UserProfileData | null>(null);
   const [loading, setLoading] = useState(true);
+  const homeRefreshedRef = useRef(false);
 
   const isAdminRoute = pathname?.startsWith('/admin');
 
@@ -40,11 +54,19 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const tabId = getActiveTabId();
+      const res = await fetch('/api/auth/me', {
+        cache: 'no-store',
+        headers: tabId ? { 'X-Tab-Id': tabId } : undefined,
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.authenticated && data.user) {
           setUser(data.user);
+          if (pathname === '/' && !homeRefreshedRef.current) {
+            homeRefreshedRef.current = true;
+            router.refresh();
+          }
         } else {
           setUser(null);
         }
@@ -57,7 +79,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [isAdminRoute]);
+  }, [isAdminRoute, pathname, router]);
 
   useEffect(() => {
     fetchProfile();
@@ -65,14 +87,18 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST', cache: 'no-store' });
+      const tabId = getActiveTabId();
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: tabId ? { 'X-Tab-Id': tabId } : undefined,
+      });
     } catch (err) {
       console.error('Error logging out:', err);
     } finally {
       setUser(null);
-      // Hard navigation on logout ensures all React state, cache, and session cookies are cleanly reset
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = '/login';
+      clearClientSessionArtifacts();
+      window.location.replace('/login');
     }
   };
 
@@ -124,6 +150,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         saveProfile,
       }}
     >
+      <SessionGuardListener mode="user" enabled={!isAdminRoute && Boolean(user)} />
       {children}
     </UserContext.Provider>
   );

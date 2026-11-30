@@ -1,19 +1,16 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { getUserFromRequest } from '@/lib/userSession';
+import { getAdminFromRequestAsync } from '@/server/auth/adminSession';
 import {
   saveResumeVersion,
   getResumeVersions,
   getResumeVersion,
   restoreResumeVersion,
-  verifyAdminTokenAsync,
 } from '@/lib/db';
 
 export async function GET(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const adminToken = cookieStore.get('sra_admin_session')?.value;
-    const admin = await verifyAdminTokenAsync(adminToken);
+    const admin = await getAdminFromRequestAsync(req);
     const isAdmin = Boolean(admin && admin.role === 'ADMIN');
     const user = await getUserFromRequest(req);
 
@@ -55,9 +52,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const adminToken = cookieStore.get('sra_admin_session')?.value;
-    const admin = await verifyAdminTokenAsync(adminToken);
+    const admin = await getAdminFromRequestAsync(req);
     const isAdmin = Boolean(admin && admin.role === 'ADMIN');
     const user = await getUserFromRequest(req);
 
@@ -129,9 +124,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const cookieStore = await cookies();
-    const adminToken = cookieStore.get('sra_admin_session')?.value;
-    const admin = await verifyAdminTokenAsync(adminToken);
+    const admin = await getAdminFromRequestAsync(req);
     const isAdmin = Boolean(admin && admin.role === 'ADMIN');
     const user = await getUserFromRequest(req);
 

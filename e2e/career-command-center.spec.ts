@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
+import { signInIsolatedTestUser } from './auth-helpers';
 
 test.use({ storageState: process.env.E2E_STORAGE_STATE_PATH });
 test.setTimeout(90_000);
@@ -131,22 +132,37 @@ test('Authentic empty states render genuine fallback messaging without fabricate
   await expect(page.getByRole('link', { name: /search roles/i }).first()).toBeVisible();
 });
 
-test('Action execution deep links navigate to core workspaces', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop-1440x900', 'Run deep link transitions on desktop viewport.');
-
-  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+test('Dashboard navigation keeps tool switches inside the member workspace', async ({ page }) => {
+  await signInIsolatedTestUser(page);
+  const header = page.locator('header.dashboard-topbar');
 
   // 1. Open Resume Editor deep link
   const resumeLink = page.getByRole('main').getByRole('link', { name: /open resume editor/i }).first();
   await expect(resumeLink).toBeVisible();
   await resumeLink.click();
-  await expect(page).toHaveURL(/\/builder/);
-  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL(/\/dashboard\/tools\/builder$/);
+  await expect(header).toBeVisible();
+  await page.goBack();
 
   // 2. Guided Projects deep link (activate the Project Evidence quadrant first)
   await page.getByRole('button', { name: /project evidence/i }).click();
   const projectsLink = page.getByRole('main').getByRole('link', { name: /explore guided projects/i }).first();
   await expect(projectsLink).toBeVisible();
   await projectsLink.click();
-  await expect(page).toHaveURL(/\/projects/);
+  await expect(page).toHaveURL(/\/dashboard\/tools\/projects$/);
+  await expect(header).toBeVisible();
+
+  const mobileMenu = header.getByRole('button', { name: 'Open navigation menu' });
+  if (await mobileMenu.isVisible()) {
+    await mobileMenu.click();
+    await page.locator('.app-navigation-drawer').getByRole('link', { name: 'Interview Preparation' }).click();
+  } else {
+    await page.locator('aside.app-sidebar').getByRole('link', { name: 'Interview Preparation' }).click();
+  }
+  await expect(page).toHaveURL(/\/dashboard\/tools\/interview-prep$/);
+  await page.getByRole('link', { name: 'Skill Assessments', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard\/tools\/skills#skills-directory$/);
+  await page.reload();
+  await expect(header).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard\/tools\/skills#skills-directory$/);
 });

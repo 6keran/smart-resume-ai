@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { registerUser } from '@/lib/db';
 import { getOrCreateVisitorId } from '@/lib/visitor';
+import { extractTabIdFromHeaders, getUserTabCookieName, isValidTabId } from '@/lib/sessionAuth';
 
 export async function POST(req: Request) {
   try {
@@ -44,6 +46,10 @@ export async function POST(req: Request) {
       );
     }
 
+    const headerTabId = extractTabIdFromHeaders(req.headers);
+    const bodyTabId = isValidTabId(body?.tabId) ? body.tabId.trim() : null;
+    const tabId = headerTabId || bodyTabId || `t_${crypto.randomBytes(12).toString('hex')}`;
+
     const visitorId = await getOrCreateVisitorId(req);
 
     // 2. Register user in DB
@@ -52,29 +58,24 @@ export async function POST(req: Request) {
       email: email.trim(),
       password,
       visitorId,
+      tabId,
     });
 
-    // 3. Set secure HTTP-only cookie
+    // 3. Set secure HTTP-only tab-scoped session cookie
     const response = NextResponse.json({
       success: true,
       message: 'Account created successfully.',
       user,
+      tabId,
     });
 
-    response.cookies.set('sra_user_session', sessionToken, {
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+    response.cookies.set(getUserTabCookieName(tabId), sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 7 * 24 * 60 * 60, // 7 days
-    });
-
-    response.cookies.set('sra_user_name', encodeURIComponent(user.name), {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60,
     });
 
     return response;

@@ -63,6 +63,7 @@ function createMockRequest(urlStr, options = {}) {
     cookies: {
       get: (name) => cookiesMap.get(name),
       has: (name) => cookiesMap.has(name),
+      getAll: () => Array.from(cookiesMap.values()),
     },
     headers: {
       get: (header) => headersMap.get(header.toLowerCase()) || null,
@@ -269,15 +270,20 @@ async function runSuite() {
   });
 
   await it('Rate Limit Bypass Defense: Authenticated users are not throttled by anonymous ATS limits', async () => {
-    const userToken = createSessionToken({
-      id: 'usr_valid_auth_scan',
-      email: 'scanner@student.edu',
-      role: 'USER',
-    });
+    const tabId = '1111222233334444';
+    const userToken = createSessionToken(
+      {
+        id: 'usr_valid_auth_scan',
+        email: 'scanner@student.edu',
+        role: 'USER',
+      },
+      { tabId }
+    );
 
     const req = createMockRequest('http://localhost:3000/api/resume/analyze', {
       method: 'POST',
-      cookies: { sra_user_session: userToken },
+      headers: { 'x-tab-id': tabId },
+      cookies: { [`sra_user_tab_${tabId}`]: userToken },
     });
     const res = await proxy(req);
     assert.ok(res.status !== 429, 'Authenticated users bypass anonymous rate limiter');
@@ -305,14 +311,19 @@ async function runSuite() {
   });
 
   await it('Route Guard: Standard USER session on /admin/dashboard is denied and redirects to /admin/login', async () => {
-    const userToken = createSessionToken({
-      id: 'usr_standard_attempt',
-      email: 'student@domain.edu',
-      role: 'USER',
-    });
+    const tabId = 'aaaa1111bbbb2222';
+    const userToken = createSessionToken(
+      {
+        id: 'usr_standard_attempt',
+        email: 'student@domain.edu',
+        role: 'USER',
+      },
+      { tabId }
+    );
 
     const req = createMockRequest('http://localhost:3000/admin/dashboard', {
-      cookies: { sra_user_session: userToken },
+      headers: { 'x-tab-id': tabId },
+      cookies: { [`sra_user_tab_${tabId}`]: userToken },
     });
     const res = await proxy(req);
     assert.ok(res.status === 307 || res.status === 302, 'Must redirect standard user');
@@ -321,31 +332,89 @@ async function runSuite() {
   });
 
   await it('Route Guard: Standard USER session on /api/admin/users returns HTTP 401 Unauthorized', async () => {
-    const userToken = createSessionToken({
-      id: 'usr_standard_attempt',
-      email: 'student@domain.edu',
-      role: 'USER',
-    });
+    const tabId = 'aaaa1111bbbb2222';
+    const userToken = createSessionToken(
+      {
+        id: 'usr_standard_attempt',
+        email: 'student@domain.edu',
+        role: 'USER',
+      },
+      { tabId }
+    );
 
     const req = createMockRequest('http://localhost:3000/api/admin/users', {
-      cookies: { sra_user_session: userToken },
+      headers: { 'x-tab-id': tabId },
+      cookies: { [`sra_user_tab_${tabId}`]: userToken },
     });
     const res = await proxy(req);
     assert.equal(res.status, 401, 'Standard user blocked with 401 on /api/admin/*');
   });
 
-  await it('Route Guard: Valid ADMIN session on /admin/dashboard is granted access', async () => {
-    const adminToken = createSessionToken({
-      id: 'adm_legit_proxy',
-      email: 'admin@smartresume.ai',
-      role: 'ADMIN',
-    });
+  await it('Route Guard: Valid ADMIN session with matching tab cookie & X-Tab-Id on /admin/dashboard is granted access', async () => {
+    const tabId = 'cccc3333dddd4444';
+    const adminToken = createSessionToken(
+      {
+        id: 'adm_legit_proxy',
+        email: 'admin@smartresume.ai',
+        role: 'ADMIN',
+      },
+      { tabId }
+    );
 
     const req = createMockRequest('http://localhost:3000/admin/dashboard', {
-      cookies: { sra_admin_session: adminToken },
+      headers: { 'x-tab-id': tabId },
+      cookies: { [`sra_admin_tab_${tabId}`]: adminToken },
     });
     const res = await proxy(req);
     assert.equal(res.status, 200, 'Admin session granted access (status 200 / NextResponse.next)');
+    assert.ok((res.headers.get('cache-control') || '').includes('no-store'), 'Protected pages must send Cache-Control: no-store');
+  });
+
+  await it('Tab Isolation: Protected API rejects valid cookie when X-Tab-Id header is missing or mismatched', async () => {
+    const tabA = '1111111111111111';
+    const tabB = '2222222222222222';
+    const userToken = createSessionToken(
+      {
+        id: 'usr_tab_check',
+        email: 'tabcheck@domain.edu',
+        role: 'USER',
+      },
+      { tabId: tabA }
+    );
+
+    const missingHeaderReq = createMockRequest('http://localhost:3000/api/user/resumes', {
+      cookies: { [`sra_user_tab_${tabA}`]: userToken },
+    });
+    const missingRes = await proxy(missingHeaderReq);
+    assert.equal(missingRes.status, 401, 'Protected API must reject missing X-Tab-Id');
+
+    const mismatchHeaderReq = createMockRequest('http://localhost:3000/api/user/resumes', {
+      headers: { 'x-tab-id': tabB },
+      cookies: { [`sra_user_tab_${tabA}`]: userToken },
+    });
+    const mismatchRes = await proxy(mismatchHeaderReq);
+    assert.equal(mismatchRes.status, 401, 'Protected API must reject mismatched X-Tab-Id');
+  });
+
+  await it('Tab Isolation: Mismatched X-Tab-Id on /admin/dashboard redirects to /admin/login', async () => {
+    const tabA = 'eeee5555ffff6666';
+    const tabB = '7777888899990000';
+    const adminToken = createSessionToken(
+      {
+        id: 'adm_tab_check',
+        email: 'admin@smartresume.ai',
+        role: 'ADMIN',
+      },
+      { tabId: tabA }
+    );
+
+    const req = createMockRequest('http://localhost:3000/admin/dashboard', {
+      headers: { 'x-tab-id': tabB },
+      cookies: { [`sra_admin_tab_${tabA}`]: adminToken },
+    });
+    const res = await proxy(req);
+    assert.equal(res.status, 307, 'Mismatched tabId on admin route must redirect to /admin/login');
+    assert.ok((res.headers.get('location') || '').includes('/admin/login'));
   });
 
   await it('Security Headers: next.config.ts defines HSTS, nosniff, SAMEORIGIN, Referrer-Policy, and Permissions-Policy', async () => {
