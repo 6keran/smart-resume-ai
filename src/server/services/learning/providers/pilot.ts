@@ -1,4 +1,4 @@
-import type { DatabaseClient } from '../../../db/adapter';
+import { getDatabaseCacheKey, type DatabaseClient } from '../../../db/adapter';
 import { approveSource, registerSource, type SourcePolicy } from '../sourcePolicy';
 import { runDiscoveryPage, scheduleDiscovery } from '../discovery';
 import { registerCatalogInvalidator } from '../cacheRegistry';
@@ -17,18 +17,11 @@ registerCatalogInvalidator(() => {
   pilotReadyCache.clear();
 });
 
-function pilotScopeKey(db: DatabaseClient): string {
-  if (db.isPostgres) {
-    return 'pg:' + (process.env.POSTGRES_URL || 'default');
-  }
-  return 'sq:' + (process.env.PLAYWRIGHT_TEST_DB_PATH || process.env.SQLITE_PATH || 'default');
-}
-
 /** Installs the bundled, dated metadata locally in minimal queries. Web requests never contact a publisher. */
 export async function importPilot(db: DatabaseClient) {
   const now = new Date().toISOString();
   const dayBucket = now.slice(0, 10);
-  const scope = pilotScopeKey(db);
+  const scope = getDatabaseCacheKey();
 
   const countRow = (await db.prepare('SELECT COUNT(*) AS n FROM learning_sources').get()) as { n: number | string } | undefined;
   const sourceCount = Number(countRow?.n ?? 0);

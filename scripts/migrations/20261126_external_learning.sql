@@ -1,4 +1,4 @@
--- Additive DDL, shared by SQLite and PostgreSQL. Requires the existing users table.
+-- Additive DDL, for PostgreSQL. Requires the existing users table.
 -- Apply the complete file in one transaction. No catalog, source or user rows are seeded.
 CREATE TABLE IF NOT EXISTS learning_providers (
   id TEXT PRIMARY KEY NOT NULL,

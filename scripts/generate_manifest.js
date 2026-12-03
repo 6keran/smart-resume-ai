@@ -23,7 +23,7 @@ let md = `# Staging Release Manifest: Smart Resume AI
 | **Production Next.js Build** | **85/85 COMPILED** | \`next build --webpack\` successfully compiled all 85 routes and Edge proxy middleware. |
 | **Secrets & Credentials** | **CLEAN (0 LEAKS)** | Automated regex and heuristic scan across all candidate files found 0 leaked credentials. \`.env.local\` is gitignored. |
 | **Database File Isolation** | **PROTECTED** | \`data/smart_resume.db\` is strictly gitignored (\`data/*.db\`). 0 database files in manifest. |
-| **Local SQLite Intactness** | **UNTOUCHED** | \`data/smart_resume.db\` intact with 486 users, 350 resumes, 191 applications. |
+| **Archived Database Intactness** | **UNTOUCHED** | \`data/smart_resume.db\` intact with 486 users, 350 resumes, 191 applications. |
 | **Reset Script Invariant** | **UNTOUCHED** | \`scripts/reset_fresh_database.mjs\` remains completely untouched. |
 | **Legacy Deletion Safety** | **0 BREAKAGES** | Python/Streamlit removal does not break any active workflow or Next.js route. |
 | **Package Consistency** | **CONSISTENT** | \`npm ls --depth=0\` passed cleanly; all 37 package.json script references exist on disk. |
@@ -58,7 +58,7 @@ md += `\n---\n\n## 5. Files Explicitly Excluded from Staging (Must Remain Local)
 md += `| Excluded File / Directory | Reason for Exclusion |\n`;
 md += `|---|---|\n`;
 md += `| \`.env.local\` | Contains local development credentials and API keys. Strictly gitignored via \`.env.*\`. |\n`;
-md += `| \`data/smart_resume.db\` | Local SQLite development database with candidate records. Strictly gitignored via \`data/*.db\`. |\n`;
+md += `| \`data/smart_resume.db\` | Archived local development database with candidate records. Strictly gitignored via \`data/*.db\`. |\n`;
 md += `| \`.planning/\` | Agent planning context, execution state, and progress logs. Must remain local to the development environment. |\n`;
 md += `| \`.codex/\` | Internal assistant workspace configuration and execution metadata. |\n`;
 md += `| \`test-results/\` | Local test outputs, execution screenshots, and temporary test database copies. |\n`;
@@ -93,7 +93,7 @@ md += `---
 
 All pre-commit invariants are satisfied:
 - Zero secrets or private keys in staging candidate files.
-- Zero local database files or SQLite fixtures included.
+- Zero local database files included.
 - Complete 31-table PostgreSQL schema parity verified.
 - Next.js production build compiles 85/85 routes cleanly.
 - Strict public CA TLS certificate validation enforced.

@@ -168,6 +168,18 @@ const PROVIDER_LOGOS: Record<string, ProviderLogoSpec> = {
   },
 };
 
+// Monochrome brand marks from the pinned Simple Icons 11.15.0 collection.
+const additionalMarks: Record<string, [file: string, initials: string]> = {
+  'cisco skills for all': ['cisco', 'CS'],
+  'aws skill builder': ['amazonaws', 'AWS'],
+  'amazon web services (aws)': ['amazonaws', 'AWS'],
+  freecodecamp: ['freecodecamp', 'FC'],
+  'kaggle learn': ['kaggle', 'K'],
+  coursera: ['coursera', 'C'],
+  edx: ['edx', 'edX'],
+  udemy: ['udemy', 'U'],
+};
+
 export function providerInitials(providerName: string): string {
   const cleaned = providerName
     .replace(/\([^)]*\)/g, ' ')
@@ -183,6 +195,11 @@ export function providerInitials(providerName: string): string {
 
 export function getProviderLogoSpec(providerName: string): ProviderLogoSpec {
   const key = providerName.trim().toLowerCase();
+  const mark = additionalMarks[key];
+  if (mark) {
+    const [name, initials] = mark;
+    return { src: '/logos/providers/' + name + '.svg', initials, surface: 'light', sourceOrigin: 'Simple Icons 11.15.0' };
+  }
   const known = PROVIDER_LOGOS[key];
   if (known) return known;
   return {

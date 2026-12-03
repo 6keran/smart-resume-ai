@@ -69,7 +69,7 @@ The score is guidance, not a guarantee of how any employer's system reads a resu
 |---|---|
 | Framework | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS 4 |
-| Database | SQLite (local development), PostgreSQL on Neon (staging and production) through one adapter |
+| Database | PostgreSQL via `pg`, with Neon on Vercel |
 | AI | Google Gemini via `@google/genai` |
 | Document processing | `pdf-parse`, `mammoth` |
 | Testing | Playwright, plus Node and `tsx` test scripts |
@@ -90,7 +90,7 @@ Next.js route handlers (src/app/api)  ->  Services (src/server/services)
                                               |            |
                                               v            v
                                     DB adapter           External services
-                                (SQLite / PostgreSQL)    (Gemini, job and course sources)
+                                (PostgreSQL)    (Gemini, job and course sources)
 ```
 
 There is no separate backend server: the API lives in the Next.js app.
@@ -103,6 +103,7 @@ There is no separate backend server: the API lives in the Next.js app.
 
 - Node.js 20.9 or newer (Node 22 recommended) and npm
 - Git
+- A PostgreSQL database for development
 
 ### Install and run
 
@@ -110,21 +111,18 @@ There is no separate backend server: the API lives in the Next.js app.
 git clone https://github.com/6keran/smart-resume-ai.git
 cd smart-resume-ai
 npm install
-cp .env.example .env.local      # then edit .env.local (see below)
+cp .env.example .env.local      # set DATABASE_URL to your local PostgreSQL database
+npm run db:init:postgres
 npm run dev
 ```
 
-Open http://localhost:3000. In development the app creates a local SQLite database automatically; you do not need PostgreSQL to try it.
+Open [the local app](http://localhost:3000). The initializer creates missing tables, indexes, and seed records.
 
-### Remote PostgreSQL (staging or production)
+### Neon PostgreSQL on Vercel
 
-Tables are **not** created automatically on PostgreSQL. A schema script does it:
+Set `POSTGRES_URL` or `DATABASE_URL` to the pooled Neon URL in the appropriate Vercel environment. Set a session secret there as well. The build runs without a database connection. The running app expects an initialized schema. The schema initializer supports local and approved staging databases. SQL upgrades live in `scripts/migrations/`.
 
-```bash
-npm run db:init:postgres
-```
-
-The script has a safety gate and will refuse to run until you explicitly confirm the target. Read `scripts/init_postgres_schema.mjs` first, take a backup (for example a Neon branch) and never run it against a database you have not checked. Schema changes live in `scripts/migrations/`.
+For an existing database missing `job_searches.visitor_id` or `job_searches.searched_at`, apply the job history migration before using the job search history and admin analytics. It fills missing search timestamps from the recorded creation time. [Job history migration](scripts/migrations/20261203_job_search_history.sql)
 
 ---
 
@@ -134,7 +132,8 @@ Copy `.env.example` to `.env.local`. **Never commit real values.** The file list
 
 | Name | Purpose |
 |---|---|
-| `DATABASE_URL` | PostgreSQL connection string (staging and production) |
+| `DATABASE_URL` | PostgreSQL connection string. `POSTGRES_URL` takes precedence, and `NEON_DATABASE_URL` is also accepted |
+| `TEST_DATABASE_URL` | Loopback PostgreSQL URL for database tests, exported in the test runner's environment |
 | `ADMIN_SESSION_SECRET` | Secret used to sign sessions; at least 32 characters in production |
 | `GEMINI_API_KEY` | Google Gemini API key. Without it, AI features fall back to deterministic answers where available |
 
@@ -143,6 +142,8 @@ Job and learning provider credentials, if used, are also environment variables.
 ---
 
 ## Testing
+
+Set `TEST_DATABASE_URL` to a disposable loopback PostgreSQL database before running browser or database tests. The test role needs permission to create schemas. Each run creates its own schema and removes it on exit.
 
 ```bash
 npx tsc --noEmit            # type check

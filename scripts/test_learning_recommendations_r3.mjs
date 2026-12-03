@@ -1,10 +1,9 @@
 // Comprehensive R3 Personalized Career Recommendation Engine test suite.
-// Runs against an isolated fresh SQLite database or disposable PostgreSQL 16 (--postgres-port <port>).
+// Runs against a disposable PostgreSQL schema.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { mock } from 'node:test';
+import { setupTestDb } from './testDbIsolation.mjs';
 import snapshot from '../src/server/services/learning/providers/pilot.json' with { type: 'json' };
 import catalogSnapshot from '../src/server/services/learning/providers/catalogSnapshot.json' with { type: 'json' };
 
@@ -15,27 +14,7 @@ const reviewTime = Math.max(
 );
 mock.timers.enable({ apis: ['Date'], now: reviewTime + 1000 });
 
-const port = process.argv[2] === '--postgres-port' ? Number(process.argv[3]) : null;
-let sandboxDir = null;
-if (port !== null) {
-  assert.ok(Number.isInteger(port) && port > 0 && port < 65536);
-  process.env.POSTGRES_URL = `postgresql://discovery_fixture:synthetic_fixture@127.0.0.1:${port}/discovery_fixture`;
-  process.env.DB_PROVIDER = 'postgres';
-  process.env.PLAYWRIGHT_TEST = '0';
-} else {
-  assert.equal(process.argv.length, 2);
-  const root = path.resolve('data/test_sandboxes');
-  mkdirSync(root, { recursive: true });
-  sandboxDir = mkdtempSync(path.join(root, 'r3-career-'));
-  const dbPath = path.join(sandboxDir, 'r3.sqlite');
-  Object.assign(process.env, {
-    PLAYWRIGHT_TEST: '1',
-    DB_PROVIDER: 'sqlite',
-    PLAYWRIGHT_TEST_DB_PATH: dbPath,
-    SQLITE_PATH: dbPath,
-    STAGING_DB_PATH: dbPath,
-  });
-}
+const { cleanup } = await setupTestDb();
 
 const { getDb, closeDb, createJobApplication, saveResumeVersion } = await import('../src/server/db/index.ts');
 const { generateCareerLearningPlan, invalidateCareerPlanCache } = await import('../src/server/services/learning/careerEngine.ts');
@@ -355,7 +334,7 @@ try {
   const warm = await generateCareerLearningPlan(fresherId);
   const warmMs = Math.round((performance.now() - warmStart) * 100) / 100;
 
-  console.log('--- R3 MEASURED ENGINE EVIDENCE (' + (port ? 'PostgreSQL' : 'SQLite') + ') ---');
+  console.log('--- R3 MEASURED ENGINE EVIDENCE (PostgreSQL) ---');
   console.log(JSON.stringify({
     coldMs,
     warmMs,
@@ -391,9 +370,9 @@ try {
       duration: i.explanation.estimatedDuration,
     })),
   }, null, 2));
-  console.log((port ? 'PostgreSQL' : 'SQLite') + ' R3 recommendation suite: ' + passed + '/' + passed + ' passed.');
+  console.log('PostgreSQL R3 recommendation suite: ' + passed + '/' + passed + ' passed.');
 } finally {
   await closeDb();
   mock.timers.reset();
-  if (sandboxDir) rmSync(sandboxDir, { recursive: true, force: true });
+  await cleanup();
 }

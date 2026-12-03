@@ -172,7 +172,7 @@ test('registered student completes the career workflow with persisted owned reco
     techStack: ['TypeScript', 'Next.js', 'PostgreSQL'],
     problemStatement: 'Track student career progress and practice secure persistence.',
     realWorldUseCase: 'A portfolio project used only by this isolated E2E test account.',
-    architectureOverview: 'A browser client calls authenticated routes backed by the isolated SQLite database.',
+    architectureOverview: 'A browser client calls authenticated routes backed by the isolated PostgreSQL database.',
     estimatedComplexity: '2-3 weeks',
     resumeValue: 'Demonstrates full-stack implementation and secure data handling.',
   });

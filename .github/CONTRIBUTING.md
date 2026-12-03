@@ -22,7 +22,7 @@ cp .env.example .env.local     # fill in only what you need; never commit it
 npm run dev                    # http://localhost:3000
 ```
 
-In development the app uses a local SQLite database created automatically. You do not need PostgreSQL or a Gemini key to work on most features; AI features fall back to deterministic behavior without a key.
+Set `DATABASE_URL` to your local PostgreSQL database and run `npm run db:init:postgres` before starting the app. Database tests use the separate `TEST_DATABASE_URL` from your shell. AI features fall back to deterministic behavior without a Gemini key.
 
 ## Branches and commits
 
@@ -60,7 +60,7 @@ These come from the product's principles. Pull requests that break them will be 
 6. **Security and privacy first.** Every API checks authentication and ownership, validates input and avoids leaking data. Do not log secrets or personal data. Treat resume text, job descriptions and scraped content as untrusted input.
 7. **Resume templates and print styles are sensitive.** Changes to templates, `A4ResumeDocument.tsx` or the A4/print CSS need before and after screenshots and the template tests.
 8. **Third-party content.** Do not copy text, images, logos, fonts or code you do not have the right to use. Provider names appear as plain text only. Automated access to a website must respect its terms and `robots.txt`; do not add scraping of sites that forbid it.
-9. **Database changes.** Provide idempotent SQL for both SQLite and PostgreSQL (`scripts/init_postgres_schema.mjs` and a file in `scripts/migrations/`), keep behaviour identical on both (SQLite calls are synchronous, PostgreSQL calls are asynchronous, so always `await`), update the account deletion routine and its test for any new user-linked table, and **never run a migration against a remote database in a pull request**.
+9. **Database changes.** Provide idempotent PostgreSQL SQL in `scripts/init_postgres_schema.mjs` and `scripts/migrations/`. Await database calls and update the account deletion routine and its test for any new user-linked table, and **never run a migration against a remote database in a pull request**.
 10. **Dependencies.** Add a package only with a clear reason, an acceptable license and a quick check of its maintenance and size. Explain it in the pull request.
 
 ## Code style

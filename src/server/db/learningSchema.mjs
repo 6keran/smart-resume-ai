@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 export function readLearningSchema() {
-  return readFileSync(path.join(process.cwd(), 'scripts/migrations/20261126_external_learning.sql'), 'utf8');
+  return [
+    readFileSync(path.join(process.cwd(), 'scripts/migrations/20261126_external_learning.sql'), 'utf8'),
+    readFileSync(path.join(process.cwd(), 'scripts/migrations/20261203_learning_activity.sql'), 'utf8'),
+  ].join('\n');
 }
 
 // Keep dependency order and use the same DDL for fresh installs, upgrades and transfers.

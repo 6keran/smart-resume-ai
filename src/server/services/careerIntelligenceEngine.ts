@@ -204,7 +204,7 @@ const ROLE_PROJECT_BLUEPRINTS: Record<string, ProjectRecommendation[]> = {
       title: 'Automated Job Application Tracker & Resume Matcher',
       difficulty: 'Beginner',
       targetRole: 'Full Stack Engineer',
-      techStack: ['TypeScript', 'Next.js', 'SQLite/PostgreSQL', 'Tailwind CSS', 'REST API'],
+      techStack: ['TypeScript', 'Next.js', 'PostgreSQL', 'Tailwind CSS', 'REST API'],
       addressedGaps: ['TypeScript', 'REST API Design', 'Relational Modeling'],
       problemStatement: 'Job seekers lack unified visibility into application stages, response rates, and keyword alignment across target postings.',
       realWorldContext: 'Enterprise applicant tracking systems rely on normalized relational schemas and structured stage transitions.',
@@ -215,7 +215,7 @@ const ROLE_PROJECT_BLUEPRINTS: Record<string, ProjectRecommendation[]> = {
         recommendedPatterns: ['Server-Side Rendering (SSR)', 'Single Source of Truth state store', 'Zod schema validation on requests'],
         suggestedDbEntities: ['Application', 'Company', 'StageHistory', 'Note', 'MatchScoreSnapshot'],
         recommendedTesting: ['Unit tests for stage transition validation logic', 'Component tests with React Testing Library', 'Playwright smoke tests for CRUD operations'],
-        deploymentGuidance: ['Deploy to Vercel with serverless SQLite or PostgreSQL', 'Configure environment variables securely']
+        deploymentGuidance: ['Deploy to Vercel with managed PostgreSQL', 'Configure environment variables securely']
       }
     }
   ],

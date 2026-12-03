@@ -20,6 +20,7 @@
  */
 
 import Module from 'node:module';
+import { setupTestDb } from './testDbIsolation.mjs';
 
 // Intercept server-only check for test environments
 const origLoad = Module._load;
@@ -61,6 +62,7 @@ function assert(condition, message) {
 }
 
 async function runSuite() {
+  await setupTestDb();
   console.log('================================================================');
   console.log('=== SMART RESUME AI: 15-SCENARIO INTEGRATED PLATFORM SUITE ===');
   console.log('================================================================\n');
@@ -347,5 +349,5 @@ async function runSuite() {
 
 runSuite().catch((err) => {
   console.error('\n[SUITE FAILED]:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -3,7 +3,7 @@ import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
 // Setup test database sandbox
-setupTestDb('career_copilot_integration');
+await setupTestDb();
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -483,11 +483,11 @@ async function run() {
   console.log('================================================================');
 
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 run().catch((err) => {
   console.error('Test execution error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

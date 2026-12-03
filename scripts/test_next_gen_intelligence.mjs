@@ -1,4 +1,7 @@
 import Module from 'node:module';
+import { setupTestDb } from './testDbIsolation.mjs';
+
+await setupTestDb();
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -47,7 +50,7 @@ async function runNextGenIntelligenceTests() {
 
   // Seed Student Profile
   const profileId = `sp_${Date.now()}`;
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO student_profiles (
       id, user_id, institution, degree, field_of_study, graduation_year,
       graduation_month, current_semester, cgpa, target_role, target_work_type,
@@ -83,7 +86,7 @@ async function runNextGenIntelligenceTests() {
 
   // Seed Claimed Skill
   const skillId = `usk_${Date.now()}`;
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO user_skills (id, user_id, skill_name, category, status, claimed_date, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
@@ -190,20 +193,20 @@ Microservices E-Commerce API
   );
 
   // Cleanup
-  db.prepare('DELETE FROM student_profiles WHERE user_id = ?').run(user.id);
-  db.prepare('DELETE FROM user_skills WHERE user_id = ?').run(user.id);
-  db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+  await db.prepare('DELETE FROM student_profiles WHERE user_id = ?').run(user.id);
+  await db.prepare('DELETE FROM user_skills WHERE user_id = ?').run(user.id);
+  await db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
 
   console.log('\n================================================================');
   console.log(`RESULTS: ${passed} PASSED | ${failed} FAILED`);
   console.log('================================================================');
 
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 runNextGenIntelligenceTests().catch((err) => {
   console.error('Fatal test error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

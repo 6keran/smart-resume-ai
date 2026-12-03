@@ -55,6 +55,8 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
         return { section: 'Learning', page: 'My Learning' };
       case '/dashboard/courses':
         return { section: 'Learning', page: 'Courses' };
+      case '/dashboard/certifications':
+        return { section: 'Learning', page: 'Learning hub' };
       case '/dashboard/profile':
         return { section: 'Account', page: 'Profile & Settings' };
       case '/dashboard/my-data':

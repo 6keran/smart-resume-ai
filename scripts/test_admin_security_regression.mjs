@@ -5,8 +5,7 @@ import fs from 'node:fs';
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('admin_security_regression');
+await setupTestDb();
 
 // Intercept server-only for standalone Node execution
 const origLoad = Module._load;
@@ -75,7 +74,6 @@ async function runSuite() {
   const {
     getDb,
     verifySessionToken,
-    verifyAdminToken,
     verifyAdminTokenAsync,
     createSessionToken,
     recordAdminLogin,
@@ -97,7 +95,8 @@ async function runSuite() {
     console.error(`\n❌ [PRE-FLIGHT ERROR] HTTP server at ${baseUrl} is not reachable.`);
     console.error(`   To run this live HTTP test suite, ensure the Next.js server is running`);
     console.error(`   or execute the automated isolated runner: node scripts/run_live_e2e_isolated.mjs\n`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   try {
@@ -207,7 +206,7 @@ async function runSuite() {
       assert.equal(res.status, 401);
     });
 
-    await test('verifyAdminToken rejects token with role USER', () => {
+    await test('Admin verification rejects a USER token', async () => {
       const userPayload = {
         sub: candidateData.user.id,
         email: candidateEmail,
@@ -216,7 +215,7 @@ async function runSuite() {
         exp: Date.now() + 3600000,
       };
       const userToken = makeToken(userPayload);
-      assert.equal(verifyAdminToken(userToken), null);
+      assert.equal(await verifyAdminTokenAsync(userToken), null);
     });
 
     // -------------------------------------------------------------
@@ -300,11 +299,6 @@ async function runSuite() {
 
     await test('Active admin with recorded session token passes verification', async () => {
       await recordAdminLogin(testAdminId, validAdminToken);
-      const verified = verifyAdminToken(validAdminToken);
-      assert.ok(verified, 'Admin token should be verified');
-      assert.equal(verified.sub, testAdminId);
-      assert.equal(verified.email, testAdminEmail);
-      assert.equal(verified.role, 'ADMIN');
 
       const verifiedAsync = await verifyAdminTokenAsync(validAdminToken);
       assert.ok(verifiedAsync);
@@ -316,7 +310,6 @@ async function runSuite() {
       await revokeAdminSession(testAdminId);
 
       // Subsequent verification of the copied token MUST return null
-      assert.equal(verifyAdminToken(validAdminToken), null, 'verifyAdminToken must reject revoked token');
       assert.equal(await verifyAdminTokenAsync(validAdminToken), null, 'verifyAdminTokenAsync must reject revoked token');
     });
 
@@ -335,7 +328,6 @@ async function runSuite() {
       });
       await recordAdminLogin(deactivatedAdminId, deactivatedToken);
 
-      assert.equal(verifyAdminToken(deactivatedToken), null, 'Deactivated admin must be rejected');
       assert.equal(await verifyAdminTokenAsync(deactivatedToken), null, 'Async check must reject deactivated admin');
     });
 
@@ -347,14 +339,12 @@ async function runSuite() {
         iat: Date.now() - 100000,
         exp: Date.now() - 5000, // Expired
       });
-      assert.equal(verifyAdminToken(expiredToken), null);
       assert.equal(await verifyAdminTokenAsync(expiredToken), null);
     });
 
     await test('Tampered admin token is rejected', async () => {
       const parts = validAdminToken.split('.');
       const tamperedToken = `${parts[0]}.invalidSignatureXYZ`;
-      assert.equal(verifyAdminToken(tamperedToken), null);
       assert.equal(await verifyAdminTokenAsync(tamperedToken), null);
     });
 
@@ -394,15 +384,15 @@ async function runSuite() {
     console.log('================================================================');
 
     if (totalTests !== passedTests) {
-      process.exit(1);
+      process.exitCode = 1;
     }
   } catch (err) {
     console.error('Fatal test error:', err);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 runSuite().catch((err) => {
   console.error('Unhandled suite error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

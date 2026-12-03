@@ -1,4 +1,4 @@
-import type { DatabaseClient } from '../../db/adapter';
+import { getDatabaseCacheKey, type DatabaseClient } from '../../db/adapter';
 import { getProviderLogoSpec, type ProviderLogoSpec } from '@/lib/learning/providerLogos';
 import { registerCatalogInvalidator } from './cacheRegistry';
 import { getVerifiedCatalogSnapshot } from './recommendations';
@@ -9,13 +9,6 @@ const DIRECTORY_CACHE_TTL_MS = 60_000;
 registerCatalogInvalidator(() => {
   directoryCache.clear();
 });
-
-function directoryScopeKey(db: DatabaseClient): string {
-  if (db.isPostgres) {
-    return 'pg:' + (process.env.POSTGRES_URL || 'default');
-  }
-  return 'sq:' + (process.env.PLAYWRIGHT_TEST_DB_PATH || process.env.SQLITE_PATH || 'default');
-}
 
 export interface ProviderDirectoryEntry {
   id: string;
@@ -85,14 +78,14 @@ function normalizeDisplayHost(url: string, fallbackDomain: string): string {
 /**
  * Derives active verified provider summaries from the cached verified catalog snapshot
  * plus learning_providers/learning_sources metadata without re-running discipline regexes
- * on every SSR request. Both SQLite and PostgreSQL compatible.
+ * on every SSR request.
  */
 export async function getCertificationProvidersSummary(
   db: DatabaseClient,
   now = new Date().toISOString()
 ): Promise<ProviderDirectoryEntry[]> {
   const snapshot = await getVerifiedCatalogSnapshot(db, 'GLOBAL', now);
-  const cacheKey = `${directoryScopeKey(db)}|${now.slice(0, 10)}|${snapshot.entries.length}|${snapshot.providers.join(',')}`;
+  const cacheKey = `${getDatabaseCacheKey()}|${now.slice(0, 10)}|${snapshot.entries.length}|${snapshot.providers.join(',')}`;
   const existing = directoryCache.get(cacheKey);
   if (snapshot.cacheHit && existing && Date.now() - existing.builtAtMs < DIRECTORY_CACHE_TTL_MS) {
     return existing.entries;

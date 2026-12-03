@@ -17,8 +17,7 @@
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('job_platform_regression');
+await setupTestDb();
 
 // Intercept server-only check for test environment
 const origLoad = Module._load;
@@ -449,5 +448,5 @@ async function runRegressionSuite() {
 
 runRegressionSuite().catch((err) => {
   console.error('\n[REGRESSION SUITE FAILED]:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -31,7 +31,11 @@ export interface DiscoveryAdapter {
     allowedPaths?: string[]; intervalSeconds?: number }): Promise<DiscoveryPage>;
 }
 
+// The standalone discovery runner can load provider adapters through both ESM and CommonJS.
+const providerFailure = Symbol.for('smart-resume-ai.learning.provider-failure');
+
 export class ProviderFailure extends Error {
+  readonly [providerFailure] = true;
   readonly reason: 'blocked' | 'transient' | 'snapshot_changed';
   readonly retryAfterSeconds: number;
   constructor(reason: 'blocked' | 'transient' | 'snapshot_changed', retryAfterSeconds = 0, message: string = reason) {
@@ -39,4 +43,8 @@ export class ProviderFailure extends Error {
     this.reason = reason;
     this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+export function isProviderFailure(error: unknown): error is ProviderFailure {
+  return error instanceof Error && providerFailure in error;
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseClient } from '../../db/adapter';
 import { publishObservation, type ReviewedSource } from './catalog';
-import { ProviderFailure, type DiscoveryAdapter, type DiscoveryPage } from './providers';
+import { isProviderFailure, ProviderFailure, type DiscoveryAdapter, type DiscoveryPage } from './providers';
 import { boundedText, officialUrl, parsePolicy, utcInstant } from './sourcePolicy';
 
 type Clock = () => string;
@@ -88,9 +88,7 @@ async function finishPage(db: DatabaseClient, lease: Lease, page: DiscoveryPage,
       WHERE id=? AND policy_version=? AND approval='approved' AND enabled=1 AND expires_at>?`)
       .run(page.nextCursor, now, after(now, source.policy.intervalSeconds), source.id, source.version, now);
     if (!sourceUpdate.changes) throw new Error('Source rights changed');
-    if (tx.isPostgres) {
-      await tx.prepare('SELECT id FROM learning_providers WHERE id=? FOR UPDATE').get(source.providerId);
-    }
+    await tx.prepare('SELECT id FROM learning_providers WHERE id=? FOR UPDATE').get(source.providerId);
     for (const item of page.items) await publishObservation(tx, source, item, now);
     const finishedAt = clock();
     const result = await tx.prepare(`UPDATE learning_discovery_jobs SET status=?,lease_token=NULL,lease_until=NULL,
@@ -116,7 +114,7 @@ export async function runDiscoveryPage(db: DatabaseClient, sourceId: string, ada
     return await finishPage(db, lease, page, clock);
   } catch (error) {
     const now = clock();
-    const failure = error instanceof ProviderFailure ? error : null;
+    const failure = isProviderFailure(error) ? error : null;
     const retryAfter = failure?.retryAfterSeconds ?? 0;
     const pause = failure?.reason === 'blocked' || !Number.isSafeInteger(retryAfter) || retryAfter > 31_536_000;
     const retry = !pause && failure?.reason === 'transient' && lease.attempts < 3;

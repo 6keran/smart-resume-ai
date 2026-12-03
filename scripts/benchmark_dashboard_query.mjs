@@ -1,5 +1,6 @@
 import Module from 'node:module';
 import { performance } from 'node:perf_hooks';
+import { setupTestDb } from './testDbIsolation.mjs';
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -8,9 +9,7 @@ Module._load = function (id, ...args) {
   return origLoad.apply(this, [id, ...args]);
 };
 
-// Ensure test database is initialized
-process.env.DB_PROVIDER = 'sqlite';
-process.env.PLAYWRIGHT_TEST_DB_PATH = ':memory:';
+await setupTestDb();
 
 async function runBenchmark() {
   const { getDb, getUserDashboardData } = await import('../src/server/db/index.ts');
@@ -21,7 +20,7 @@ async function runBenchmark() {
   // Create a sample user
   const userId = `usr_bench_${Date.now()}`;
   const now = new Date().toISOString();
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO users (id, name, email, password_hash, role, session_token, created_at, updated_at, last_active_at)
     VALUES (?, 'Benchmark User', ?, 'hash', 'STUDENT', ?, ?, ?, ?)
   `).run(userId, `bench_${Date.now()}@example.com`, `tok_bench_${Date.now()}`, now, now, now);
@@ -55,4 +54,7 @@ async function runBenchmark() {
   console.log(`getUnifiedStudentContext (cached): ${avgUnifiedCached.toFixed(3)} ms / request`);
 }
 
-runBenchmark().catch(console.error);
+runBenchmark().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

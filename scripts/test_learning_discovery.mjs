@@ -1,13 +1,11 @@
 // Synthetic, offline fixtures. Run with node --conditions=react-server --import tsx scripts/test_learning_discovery.mjs
-// Optional: --postgres-port <loopback port> on a disposable database named discovery_fixture.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync } from 'node:fs';
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
+import { provisionTestDatabase } from './testDbIsolation.mjs';
 import { learningTableDefinitions, readLearningSchema } from '../src/server/db/learningSchema.mjs';
 import { SEED_COURSES } from '../src/server/db/checklists.mjs';
-import { getDb } from '../src/server/db/adapter.ts';
+import { closeDb, getDb } from '../src/server/db/adapter.ts';
 import { approveSource, officialUrl, registerSource } from '../src/server/services/learning/sourcePolicy.ts';
 import { classifyOffer } from '../src/server/services/learning/verification.ts';
 import { runDiscoveryPage, scheduleDiscovery } from '../src/server/services/learning/discovery.ts';
@@ -15,30 +13,9 @@ import { readVerifiedItem } from '../src/server/services/learning/catalog.ts';
 import { ProviderFailure } from '../src/server/services/learning/providers/index.ts';
 import { reviewedImport } from '../src/server/services/learning/providers/reviewedImport.ts';
 
-const pgPort = process.argv[2] === '--postgres-port' ? Number(process.argv[3]) : undefined;
-assert.ok(process.argv.length === 2 || (process.argv.length === 4 && Number.isInteger(pgPort) && pgPort > 0 && pgPort <= 65535));
-const schema = 'learning_fixture_' + randomUUID().replaceAll('-', '');
-let pgAdmin;
-let sqliteFixture;
-if (pgPort) {
-  const connection = new URL('postgresql://discovery_fixture:synthetic_fixture@127.0.0.1/discovery_fixture');
-  connection.port = String(pgPort);
-  pgAdmin = new pg.Client({ connectionString: connection.href, ssl: false, connectionTimeoutMillis: 3000 });
-  await pgAdmin.connect();
-  await pgAdmin.query('CREATE SCHEMA ' + schema);
-  connection.searchParams.set('options', '-c search_path=' + schema);
-  process.env.POSTGRES_URL = connection.href;
-  process.env.DB_PROVIDER = 'postgres';
-  process.env.PLAYWRIGHT_TEST = '0';
-} else {
-  const root = path.resolve('data/test_sandboxes');
-  mkdirSync(root, { recursive: true });
-  process.env.PLAYWRIGHT_TEST = '1';
-  process.env.DB_PROVIDER = 'sqlite';
-  sqliteFixture = path.join(mkdtempSync(path.join(root, 'discovery-fixture-')), 'test.sqlite');
-  process.env.PLAYWRIGHT_TEST_DB_PATH = sqliteFixture;
-  console.log('Fresh SQLite fixture:', process.env.PLAYWRIGHT_TEST_DB_PATH);
-}
+const fixture = await provisionTestDatabase({ initialize: false });
+const { schema } = fixture;
+Object.assign(process.env, fixture.env);
 const db = getDb();
 let checks = 0;
 async function test(name, fn) {
@@ -70,51 +47,46 @@ let itemId;
 
 try {
   await test('migration twice preserves existing users, schema and clean catalog', async () => {
-    if (pgPort) assert.equal((await one('SELECT current_schema() AS name')).name, schema);
-    else assert.equal((await one('PRAGMA database_list')).file, process.env.PLAYWRIGHT_TEST_DB_PATH);
+    assert.equal((await one('SELECT current_schema() AS name')).name, schema);
     await db.exec("CREATE TABLE users (id TEXT PRIMARY KEY); INSERT INTO users VALUES ('fixture-owner'),('fixture-control')");
     for (let i = 0; i < 2; i++) await db.transaction(async tx => { await tx.exec(readLearningSchema()); });
     assert.equal(await count('users'), 2);
     const defs = learningTableDefinitions();
-    assert.equal(defs.length, 12);
+    assert.equal(defs.length, 13);
     for (const table of defs) {
       assert.equal(await count(table.name), 0);
-      const columns = pgPort ? await db.prepare('SELECT column_name AS name FROM information_schema.columns WHERE table_schema=? AND table_name=? ORDER BY ordinal_position').all(schema, table.name)
-        : await db.prepare('PRAGMA table_info(' + table.name + ')').all();
+      const columns = await db.prepare('SELECT column_name AS name FROM information_schema.columns WHERE table_schema=? AND table_name=? ORDER BY ordinal_position').all(schema, table.name);
       assert.deepEqual(columns.map(column => column.name), table.columns);
-      const indexes = pgPort ? await db.prepare('SELECT indexname AS name FROM pg_indexes WHERE schemaname=? AND tablename=?').all(schema, table.name)
-        : await db.prepare('PRAGMA index_list(' + table.name + ')').all();
+      const indexes = await db.prepare('SELECT indexname AS name FROM pg_indexes WHERE schemaname=? AND tablename=?').all(schema, table.name);
       for (const index of table.indexes) assert.ok(indexes.some(row => row.name === index), index);
     }
   });
-  if (pgPort) {
-    await test('PostgreSQL upgrade preserves saved jobs, résumé contents and historical checklist progress', async () => {
-      const migration = readFileSync(new URL('./migrations/20261127_learning_postgres_compat.sql', import.meta.url), 'utf8');
-      await db.exec(`
-        CREATE TABLE job_applications (id TEXT PRIMARY KEY, job_id TEXT NOT NULL, job_url TEXT NOT NULL);
-        CREATE TABLE resumes (id TEXT PRIMARY KEY, resume_data TEXT);
-        CREATE TABLE courses (id TEXT PRIMARY KEY, slug TEXT UNIQUE, title TEXT, category TEXT, description TEXT,
-          total_lessons INTEGER, duration_minutes INTEGER, level TEXT);
-        CREATE TABLE course_progress (course_id TEXT REFERENCES courses(id), lessons_completed INTEGER);
-        INSERT INTO job_applications VALUES ('linked','synthetic-provider-id','https://example.invalid/job');
-        INSERT INTO resumes VALUES ('resume','{"summary":"Synthetic history"}');
-        INSERT INTO courses VALUES ('crs_tech_interview_ats','tech-interview-ats-prep','Technical Interview & ATS Strategy Bootcamp',
-          'Career Strategy','Ace technical hiring screens, behavioral interviews, coding challenges, and ATS optimization.',6,180,'All Levels');
-        INSERT INTO course_progress VALUES ('crs_tech_interview_ats',3);
-      `);
-      for (let pass = 0; pass < 2; pass++) await db.transaction(tx => tx.exec(migration));
-      await db.prepare('INSERT INTO job_applications (id,source) VALUES (?,?)').run('manual', 'Manual');
-      const job = await one('SELECT job_id,job_url,applied_at FROM job_applications WHERE id=?', 'linked');
-      assert.deepEqual(job, { job_id: 'synthetic-provider-id', job_url: 'https://example.invalid/job', applied_at: null });
-      assert.deepEqual(await one('SELECT resume_data,is_active FROM resumes'), { resume_data: '{"summary":"Synthetic history"}', is_active: 0 });
-      const seed = SEED_COURSES.find(course => course.id === 'crs_tech_interview_ats');
-      const checklist = await one('SELECT slug,title,category,description,lessons_completed FROM courses JOIN course_progress ON course_id=id');
-      assert.deepEqual(checklist, { slug: seed.slug, title: seed.title, category: seed.category, description: seed.description, lessons_completed: 3 });
-      await db.prepare('UPDATE courses SET slug=?,title=? WHERE id=?').run('tech-interview-ats-prep', 'Locally edited title', seed.id);
-      await db.transaction(tx => tx.exec(migration));
-      assert.equal((await one('SELECT title FROM courses WHERE id=?', seed.id)).title, 'Locally edited title');
-    });
-  }
+  await test('PostgreSQL upgrade preserves saved jobs, résumé contents and historical checklist progress', async () => {
+    const migration = readFileSync(new URL('./migrations/20261127_learning_postgres_compat.sql', import.meta.url), 'utf8');
+    await db.exec(`
+      CREATE TABLE job_applications (id TEXT PRIMARY KEY, job_id TEXT NOT NULL, job_url TEXT NOT NULL);
+      CREATE TABLE resumes (id TEXT PRIMARY KEY, resume_data TEXT);
+      CREATE TABLE courses (id TEXT PRIMARY KEY, slug TEXT UNIQUE, title TEXT, category TEXT, description TEXT,
+        total_lessons INTEGER, duration_minutes INTEGER, level TEXT);
+      CREATE TABLE course_progress (course_id TEXT REFERENCES courses(id), lessons_completed INTEGER);
+      INSERT INTO job_applications VALUES ('linked','synthetic-provider-id','https://example.invalid/job');
+      INSERT INTO resumes VALUES ('resume','{"summary":"Synthetic history"}');
+      INSERT INTO courses VALUES ('crs_tech_interview_ats','tech-interview-ats-prep','Technical Interview & ATS Strategy Bootcamp',
+        'Career Strategy','Ace technical hiring screens, behavioral interviews, coding challenges, and ATS optimization.',6,180,'All Levels');
+      INSERT INTO course_progress VALUES ('crs_tech_interview_ats',3);
+    `);
+    for (let pass = 0; pass < 2; pass++) await db.transaction(tx => tx.exec(migration));
+    await db.prepare('INSERT INTO job_applications (id,source) VALUES (?,?)').run('manual', 'Manual');
+    const job = await one('SELECT job_id,job_url,applied_at FROM job_applications WHERE id=?', 'linked');
+    assert.deepEqual(job, { job_id: 'synthetic-provider-id', job_url: 'https://example.invalid/job', applied_at: null });
+    assert.deepEqual(await one('SELECT resume_data,is_active FROM resumes'), { resume_data: '{"summary":"Synthetic history"}', is_active: 0 });
+    const seed = SEED_COURSES.find(course => course.id === 'crs_tech_interview_ats');
+    const checklist = await one('SELECT slug,title,category,description,lessons_completed FROM courses JOIN course_progress ON course_id=id');
+    assert.deepEqual(checklist, { slug: seed.slug, title: seed.title, category: seed.category, description: seed.description, lessons_completed: 3 });
+    await db.prepare('UPDATE courses SET slug=?,title=? WHERE id=?').run('tech-interview-ats-prep', 'Locally edited title', seed.id);
+    await db.transaction(tx => tx.exec(migration));
+    assert.equal((await one('SELECT title FROM courses WHERE id=?', seed.id)).title, 'Locally edited title');
+  });
   await test('URL identity preserves offering parameters and rejects unreviewed locations', () => {
     assert.equal(officialUrl('https://COURSES.example.test:443/catalog/sql?run=1&utm_source=fixture#top', policy), item.url);
     for (const invalid of ['http://courses.example.test/catalog/a','https://127.0.0.1/catalog/a',
@@ -283,15 +255,8 @@ try {
     assert.equal((await one('SELECT approval FROM learning_sources')).approval,'paused');
     assert.equal(await schedule('paused'),false);
   });
-  console.log((pgPort ? 'PostgreSQL' : 'SQLite') + ' discovery foundation: ' + checks + '/' + checks + ' passed.');
+  console.log('PostgreSQL discovery foundation: ' + checks + '/' + checks + ' passed.');
 } finally {
-  await db.close();
-  if (sqliteFixture) {
-    for (const suffix of ['', '-wal', '-shm', '-journal']) rmSync(sqliteFixture + suffix, { force: true });
-    rmdirSync(path.dirname(sqliteFixture));
-  }
-  if (pgAdmin) {
-    await pgAdmin.query('DROP SCHEMA ' + schema + ' CASCADE');
-    await pgAdmin.end();
-  }
+  await closeDb();
+  await fixture.cleanup();
 }

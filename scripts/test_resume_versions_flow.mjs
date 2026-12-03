@@ -2,8 +2,7 @@ import assert from 'node:assert';
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('resume_versions_flow');
+await setupTestDb();
 
 // Intercept server-only check for test environment
 const origLoad = Module._load;
@@ -259,13 +258,13 @@ async function runTests() {
   // Scenario 9: PostgreSQL SQL Compatibility
   // --------------------------------------------------------------------------
   console.log('\n--- Scenario 9: PostgreSQL SQL Syntax Compatibility ---');
-  const sqliteSql1 = 'SELECT id, user_id, resume_id, version_number, change_summary, created_at FROM resume_versions WHERE user_id = ? AND resume_id = ? ORDER BY version_number DESC';
-  const pgSql1 = toPostgresSql(sqliteSql1);
+  const parameterSql = 'SELECT id, user_id, resume_id, version_number, change_summary, created_at FROM resume_versions WHERE user_id = ? AND resume_id = ? ORDER BY version_number DESC';
+  const pgSql1 = toPostgresSql(parameterSql);
   assert(pgSql1.includes('$1') && pgSql1.includes('$2'), 'toPostgresSql translates placeholders to $1, $2');
 
-  const sqliteSql2 = 'INSERT OR IGNORE INTO resume_versions (id, user_id, resume_id, version_number) VALUES (?, ?, ?, ?)';
-  const pgSql2 = toPostgresSql(sqliteSql2);
-  assert(pgSql2.includes('ON CONFLICT DO NOTHING'), 'toPostgresSql converts INSERT OR IGNORE to ON CONFLICT DO NOTHING');
+  const conflictSql = 'INSERT INTO resume_versions (id, user_id, resume_id, version_number) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING';
+  const pgSql2 = toPostgresSql(conflictSql);
+  assert(pgSql2.includes('ON CONFLICT DO NOTHING'), 'toPostgresSql preserves ON CONFLICT DO NOTHING');
   console.log('[PASS] PostgreSQL SQL dialect conversion verified for all versioning queries');
 
   // --------------------------------------------------------------------------
@@ -292,5 +291,5 @@ async function runTests() {
 
 runTests().catch((err) => {
   console.error('\n❌ REGRESSION TEST FAILED:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -20,31 +20,11 @@ A full architectural audit of Smart Resume AI has been conducted to validate com
 
 ---
 
-## 2. Database Adapter Architecture & Resolution Rules
+## 2. PostgreSQL connections
 
-Inspection of [`src/server/db/adapter.ts`](file:///d:/projects/builder-github/src/server/db/adapter.ts) confirms exact resolution logic:
+The app uses PostgreSQL in every environment. It reads `POSTGRES_URL` first, then `DATABASE_URL`, then `NEON_DATABASE_URL`. The connection pool opens when a request needs database access. Next.js can build without database credentials.
 
-### Variable Interpretation Order
-1. **Connection String Resolution**:
-   ```ts
-   const postgresUrl = (process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL || '').trim();
-   ```
-   The adapter checks `POSTGRES_URL` first, falls back to `DATABASE_URL`, and finally checks `NEON_DATABASE_URL`.
-2. **Environment Detection**:
-   ```ts
-   const isVercel = Boolean(process.env.VERCEL) || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
-   const isProduction = process.env.NODE_ENV === 'production' || isVercel;
-   const dbProvider = (process.env.DB_PROVIDER || '').trim().toLowerCase();
-   const forcePostgres = dbProvider === 'postgres' || process.env.FORCE_POSTGRES === 'true';
-   const shouldUsePostgres = !isPlaywrightTest && dbProvider !== 'sqlite' && (isProduction || forcePostgres);
-   ```
-   - **On Vercel (Preview or Production)**: `process.env.VERCEL` is automatically set to `'1'`. The adapter **automatically enforces PostgreSQL mode**.
-   - **Fail-Fast Safety**: If running in Vercel or production mode and no valid connection string is provided, the adapter throws an immediate, descriptive fatal error:
-     ```
-     [Smart Resume AI] Database Error: Running in production or explicit PostgreSQL mode without a valid POSTGRES_URL or DATABASE_URL.
-     ```
-     It **never** silently defaults to an ephemeral local SQLite file in serverless deployments.
-   - **Local Development / Playwright**: When running locally without `DB_PROVIDER=postgres`, it safely defaults to SQLite (`data/smart_resume.db` or `test-results/db/staging-environment.sqlite` via `STAGING_DB_PATH`).
+Set a pooled connection URL in Vercel. Use a local PostgreSQL database for development and a separate loopback `TEST_DATABASE_URL` for Playwright and database tests.
 
 ---
 
@@ -139,7 +119,6 @@ Vercel functions operate on an **ephemeral, read-only filesystem** (with only a 
    - Rendering and export are handled **entirely client-side** via standard CSS print media rules (`@page { size: A4 portrait; margin: 0; }`) and native browser print dialogs (`window.print()`). No server-side headless Chromium or persistent PDF file generation on the Vercel container is required.
 4. **Persistent Filesystem Reliance**:
    - A recursive filesystem write scan confirmed that **zero** production routes or services write to local disk.
-   - The only `fs.mkdirSync` call in the entire codebase is inside the SQLite initialization branch in `adapter.ts`, which is inactive on Vercel.
    - **Verdict**: 100% compatible with Vercel serverless containers.
 
 ---
@@ -206,7 +185,6 @@ Configure the following variables in the **Vercel Project Settings $\to$ Environ
 ### Database & Concurrency
 - `POSTGRES_URL` *(Neon pooled connection string, with `-pooler`)*
 - `DATABASE_URL` *(Identical to `POSTGRES_URL`)*
-- `DB_PROVIDER` *(Set to `postgres`)*
 - `PG_MAX_CONNECTIONS` *(Optional; defaults to 5 on Vercel)*
 
 ### Authentication & Secrets
@@ -274,7 +252,6 @@ Navigate to **Project Settings** $\to$ **Environment Variables**. Add each of th
 |---|---|:---:|
 | `POSTGRES_URL` | `postgresql://[user]:[pass]@ep-***-pooler.neon.tech/neondb?sslmode=require` | **Preview** |
 | `DATABASE_URL` | `postgresql://[user]:[pass]@ep-***-pooler.neon.tech/neondb?sslmode=require` | **Preview** |
-| `DB_PROVIDER` | `postgres` | **Preview** |
 | `ADMIN_SESSION_SECRET` | *(Random 32+ character string)* | **Preview** |
 | `ADMIN_EMAIL` | `admin@staging.smartresume.ai` | **Preview** |
 | `ADMIN_PASSWORD` | *(Secure staging admin password)* | **Preview** |

@@ -1,6 +1,5 @@
+import { provisionTestDatabase } from './testDbIsolation.mjs';
 import { spawn, spawnSync } from 'node:child_process';
-import path from 'node:path';
-import fs from 'node:fs';
 
 const PORT = 3188;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -41,28 +40,19 @@ async function main() {
   console.log('🚀 LIVE-SERVER E2E: ISOLATED LOCAL NEXT.JS TEST SERVER');
   console.log('================================================================\n');
 
-  const testDbDir = path.join(process.cwd(), 'data', 'test_sandboxes');
-  if (!fs.existsSync(testDbDir)) {
-    fs.mkdirSync(testDbDir, { recursive: true });
-  }
-
-  const baseDb = path.join(process.cwd(), 'data', 'smart_resume.db');
-  const testDbPath = path.join(testDbDir, `live_e2e_${Date.now()}.db`);
-  if (fs.existsSync(baseDb)) {
-    try { fs.copyFileSync(baseDb, testDbPath); } catch { }
-  }
+  const adminEmail = process.env.ADMIN_EMAIL || 'admin@smartresume.ai';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@SmartResume2026!';
+  const fixture = await provisionTestDatabase({ adminEmail, adminPassword });
 
   const serverEnv = {
     PORT: String(PORT),
     NODE_ENV: 'production',
-    DB_PROVIDER: 'sqlite',
-    SQLITE_PATH: testDbPath,
-    STAGING_DB_PATH: testDbPath,
+    ...fixture.env,
     ADMIN_SESSION_SECRET: 'a_very_secure_long_staging_session_secret_32_characters_min',
     SESSION_SECRET: 'a_very_secure_long_staging_session_secret_32_characters_min',
   };
 
-  console.log(`[Server] Booting Next.js on ${BASE_URL} with isolated DB: ${path.basename(testDbPath)}...`);
+  console.log(`[Server] Booting Next.js on ${BASE_URL} with PostgreSQL schema ${fixture.schema}...`);
   const serverProcess = spawn('npx', ['next', 'start', '-p', String(PORT), '-H', 'localhost'], {
     cwd: process.cwd(),
     env: { ...process.env, ...serverEnv },
@@ -87,9 +77,9 @@ async function main() {
 
     const testEnv = {
       TEST_BASE_URL: BASE_URL,
-      DB_PROVIDER: 'sqlite',
-      SQLITE_PATH: testDbPath,
-      STAGING_DB_PATH: testDbPath,
+      ADMIN_EMAIL: adminEmail,
+      ADMIN_PASSWORD: adminPassword,
+      ...fixture.env,
       ADMIN_SESSION_SECRET: serverEnv.ADMIN_SESSION_SECRET,
       SESSION_SECRET: serverEnv.SESSION_SECRET,
     };
@@ -142,18 +132,7 @@ async function main() {
 
     await new Promise((r) => setTimeout(r, 600));
 
-    // Cleanup test database with retries
-    for (let attempt = 0; attempt < 5; attempt++) {
-      try {
-        if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
-        for (const ext of ['-shm', '-wal', '-journal']) {
-          if (fs.existsSync(testDbPath + ext)) fs.unlinkSync(testDbPath + ext);
-        }
-        break;
-      } catch {
-        await new Promise((r) => setTimeout(r, 300));
-      }
-    }
+    await fixture.cleanup();
     console.log('[Server] Isolated server stopped and test database cleaned up.');
   }
 

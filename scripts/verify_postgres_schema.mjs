@@ -92,6 +92,7 @@ const REQUIRED_TABLES = [
 
 const CRITICAL_COLUMNS = {
   ...Object.fromEntries(learningTableDefinitions().map(table => [table.name, table.columns])),
+  job_searches: ['id', 'user_id', 'visitor_id', 'query', 'provider', 'results_count', 'created_at', 'searched_at'],
   user_roadmap_progress: ['id', 'user_id', 'role_slug', 'item_type', 'item_key', 'status', 'completed_at'],
   career_readiness_history: [
     'id',

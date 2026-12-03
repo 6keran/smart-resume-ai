@@ -5,8 +5,7 @@ import fs from 'node:fs';
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('p0_p1_security_fixes');
+await setupTestDb();
 
 // Intercept server-only for standalone test execution
 const origLoad = Module._load;
@@ -76,7 +75,7 @@ async function runAllTests() {
   const {
     getDb,
     verifySessionToken: verifySessionTokenNode,
-    verifyAdminToken: verifyAdminTokenNode,
+    verifyAdminTokenAsync: verifyAdminTokenNode,
     createSessionToken,
     recordAdminLogin,
   } = await import('../src/server/db/index.ts');
@@ -138,6 +137,14 @@ async function runAllTests() {
     assert.equal(nodeResult.email, 'candidate@example.com');
   });
 
+  const adminCreatedAt = new Date().toISOString();
+  await db.prepare(`
+    INSERT INTO admin_users (id, email, password_hash, created_at, updated_at)
+    VALUES ('adm_valid_001', 'admin@example.com', 'fixture', ?, ?),
+           ('adm_canonical_001', 'canonical@example.com', 'fixture', ?, ?)
+    ON CONFLICT DO NOTHING
+  `).run(adminCreatedAt, adminCreatedAt, adminCreatedAt, adminCreatedAt);
+
   await test('Valid admin token is verified by Edge, Node, and verifyAdminToken', async () => {
     const payload = {
       sub: 'adm_valid_001',
@@ -149,7 +156,7 @@ async function runAllTests() {
     const token = makeToken(payload);
     const edgeResult = await verifySessionTokenEdge(token);
     const nodeResult = verifySessionTokenNode(token);
-    const adminResult = verifyAdminTokenNode(token);
+    const adminResult = await verifyAdminTokenNode(token);
 
     assert.ok(edgeResult && edgeResult.role === 'ADMIN');
     assert.ok(nodeResult && nodeResult.role === 'ADMIN');
@@ -164,7 +171,7 @@ async function runAllTests() {
     });
     const edgeResult = await verifySessionTokenEdge(token);
     const nodeResult = verifySessionTokenNode(token);
-    const adminResult = verifyAdminTokenNode(token);
+    const adminResult = await verifyAdminTokenNode(token);
 
     assert.ok(edgeResult && edgeResult.sub === 'adm_canonical_001');
     assert.ok(nodeResult && nodeResult.sub === 'adm_canonical_001');
@@ -586,11 +593,11 @@ async function runAllTests() {
   if (passedTests === totalTests) {
     console.log('🎉 ALL AUTHENTICATION & SESSION SECURITY TESTS PASSED (100%)');
   } else {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 runAllTests().catch((err) => {
   console.error('Fatal test runner error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -1,8 +1,6 @@
 import 'server-only';
 import crypto from 'node:crypto';
-import { SEED_COURSES } from './checklists.mjs';
-import { SEED_SKILLS, INITIAL_ASSESSMENT_QUESTIONS } from './seedQuestions';
-import { getDb as getDbFromAdapter, getActiveTx, type DatabaseClient } from './adapter';
+import { closeDb as closePool, getDb, type DatabaseClient } from './adapter';
 import { readLearningSchema } from './learningSchema.mjs';
 import { isClientDraftResumeId } from '@/types/resume';
 
@@ -14,10 +12,7 @@ function skillSlug(name: string): string {
 }
 
 export type { DatabaseClient };
-export { isClientDraftResumeId };
-
-let dbInstance: DatabaseClient | null = null;
-let isInitialized = false;
+export { getDb, isClientDraftResumeId };
 
 /**
  * Development-only fallback secret strictly restricted to non-production environments.
@@ -64,727 +59,8 @@ export function getAdminSessionSecret(): string | null {
 export const getValidatedSessionSecret = getAdminSessionSecret;
 
 export async function closeDb(): Promise<void> {
-  if (dbInstance?.close) {
-    await dbInstance.close();
-  }
-  dbInstance = null;
-  isInitialized = false;
-}
-
-/**
- * Returns the active database instance (PostgreSQL on Vercel/production, SQLite in local development).
- */
-export function getDb(): DatabaseClient {
-  const activeTx = getActiveTx();
-  if (activeTx) {
-    return activeTx;
-  }
-
-  if (dbInstance && isInitialized) {
-    return dbInstance;
-  }
-
-  dbInstance = getDbFromAdapter();
-
-  if (isInitialized) {
-    return dbInstance;
-  }
-
-  isInitialized = true;
-
-  if (!dbInstance.isPostgres) {
-    // 1. Admin Users Table
-    dbInstance.exec(`
-      CREATE TABLE IF NOT EXISTS admin_users (
-      id TEXT PRIMARY KEY,
-      email TEXT UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL,
-      role TEXT DEFAULT 'ADMIN',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      last_login_at TEXT,
-      session_token TEXT,
-      is_active INTEGER DEFAULT 1
-    );
-  `);
-
-    // 1b. Real Users / Candidate Profiles Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      email TEXT,
-      session_token TEXT UNIQUE NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      last_active_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_users_token ON users(session_token);
-    CREATE INDEX IF NOT EXISTS idx_users_name ON users(name);
-  `);
-
-    // 2. Visitors / Sessions Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS visitors (
-      id TEXT PRIMARY KEY,
-      anonymous_id TEXT UNIQUE NOT NULL,
-      first_seen_at TEXT NOT NULL,
-      last_seen_at TEXT NOT NULL,
-      total_sessions INTEGER DEFAULT 1,
-      user_agent TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_visitors_anon ON visitors(anonymous_id);
-  `);
-
-    // 3. Resumes Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS resumes (
-      id TEXT PRIMARY KEY,
-      visitor_id TEXT,
-      filename TEXT NOT NULL,
-      file_type TEXT NOT NULL,
-      uploaded_at TEXT NOT NULL,
-      parsed_successfully INTEGER DEFAULT 1,
-      is_active INTEGER DEFAULT 0,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_resumes_visitor ON resumes(visitor_id);
-  `);
-
-    // 4. Resume Analyses Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS resume_analyses (
-      id TEXT PRIMARY KEY,
-      visitor_id TEXT,
-      resume_id TEXT,
-      file_type TEXT NOT NULL,
-      analyzed_at TEXT NOT NULL,
-      ats_score REAL NOT NULL,
-      keyword_score REAL NOT NULL,
-      formatting_score REAL NOT NULL,
-      section_score REAL NOT NULL,
-      analysis_status TEXT NOT NULL,
-      detected_keywords TEXT,
-      missing_keywords TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_analyses_date ON resume_analyses(analyzed_at);
-  `);
-
-    // 5. Verified Skills Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS verified_skills (
-      id TEXT PRIMARY KEY,
-      visitor_id TEXT,
-      skill_name TEXT NOT NULL,
-      status TEXT NOT NULL,
-      assessment_id TEXT,
-      verified_at TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_skills_name ON verified_skills(skill_name);
-  `);
-
-    // 6. Assessments Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS assessments (
-      id TEXT PRIMARY KEY,
-      visitor_id TEXT,
-      skill TEXT NOT NULL,
-      score INTEGER NOT NULL,
-      total_questions INTEGER NOT NULL,
-      passed INTEGER NOT NULL,
-      status TEXT NOT NULL,
-      duration_seconds INTEGER DEFAULT 0,
-      started_at TEXT,
-      completed_at TEXT,
-      proctoring_violation_count INTEGER DEFAULT 0,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_assessments_skill ON assessments(skill);
-  `);
-
-    // 7. Job Searches Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS job_searches (
-      id TEXT PRIMARY KEY,
-      visitor_id TEXT,
-      query TEXT NOT NULL,
-      location TEXT,
-      provider TEXT NOT NULL,
-      results_count INTEGER NOT NULL,
-      searched_at TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_job_searches_date ON job_searches(searched_at);
-  `);
-
-    // 7b. Job Search Results Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS job_search_results (
-      id TEXT PRIMARY KEY,
-      search_id TEXT NOT NULL,
-      job_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      company TEXT NOT NULL,
-      location TEXT,
-      salary TEXT,
-      description TEXT,
-      url TEXT NOT NULL,
-      source TEXT NOT NULL,
-      posted_at TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_jsr_search ON job_search_results(search_id);
-  `);
-
-    // 8. Job Matches Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS job_matches (
-      id TEXT PRIMARY KEY,
-      visitor_id TEXT,
-      resume_id TEXT,
-      job_id TEXT,
-      job_title TEXT,
-      company TEXT,
-      match_score REAL NOT NULL,
-      matched_skills TEXT,
-      partial_skills TEXT,
-      missing_skills TEXT,
-      created_at TEXT NOT NULL,
-      user_id TEXT
-    );
-    CREATE INDEX IF NOT EXISTS idx_job_matches_resume ON job_matches(resume_id);
-    CREATE INDEX IF NOT EXISTS idx_job_matches_user ON job_matches(user_id);
-  `);
-
-    // 9. Feedback Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS feedback (
-      id TEXT PRIMARY KEY,
-      visitor_id TEXT,
-      rating INTEGER NOT NULL,
-      category TEXT NOT NULL,
-      message TEXT NOT NULL,
-      suggestions TEXT,
-      status TEXT DEFAULT 'new',
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_feedback_date ON feedback(created_at);
-  `);
-
-    // 10. Skills Catalog Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS skills_catalog (
-      id TEXT PRIMARY KEY,
-      name TEXT UNIQUE NOT NULL,
-      slug TEXT UNIQUE NOT NULL,
-      category TEXT NOT NULL,
-      description TEXT,
-      is_active INTEGER DEFAULT 1,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_skills_cat_slug ON skills_catalog(slug);
-  `);
-
-    // 11. Assessment Configuration Table (per-skill settings)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS assessment_configs (
-      id TEXT PRIMARY KEY,
-      skill_slug TEXT UNIQUE NOT NULL,
-      questions_count INTEGER DEFAULT 10,
-      pass_percentage INTEGER DEFAULT 70,
-      time_limit_minutes INTEGER DEFAULT 20,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-  `);
-
-    // 12. Assessment Questions Table (Question Bank)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS assessment_questions (
-      id TEXT PRIMARY KEY,
-      skill_slug TEXT NOT NULL,
-      skill_name TEXT NOT NULL,
-      question_text TEXT NOT NULL,
-      question_type TEXT NOT NULL DEFAULT 'MCQ',
-      difficulty TEXT NOT NULL DEFAULT 'Medium',
-      options_json TEXT NOT NULL,
-      correct_answer TEXT NOT NULL,
-      explanation TEXT,
-      time_limit_seconds INTEGER DEFAULT 120,
-      is_active INTEGER DEFAULT 1,
-      is_deleted INTEGER DEFAULT 0,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_aq_skill ON assessment_questions(skill_slug);
-    CREATE INDEX IF NOT EXISTS idx_aq_status ON assessment_questions(is_active, is_deleted);
-  `);
-
-    // 13. Assessment Question Snapshots Table (preserves exact questions at assessment time for historical integrity)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS assessment_question_snapshots (
-      id TEXT PRIMARY KEY,
-      assessment_id TEXT NOT NULL,
-      question_id TEXT NOT NULL,
-      question_order INTEGER NOT NULL,
-      question_text TEXT NOT NULL,
-      question_type TEXT NOT NULL,
-      difficulty TEXT NOT NULL,
-      options_json TEXT NOT NULL,
-      correct_answer TEXT NOT NULL,
-      explanation TEXT,
-      selected_answer TEXT,
-      is_correct INTEGER,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_snap_assessment ON assessment_question_snapshots(assessment_id);
-  `);
-
-    // 14. Real Audit Events Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS audit_events (
-      id TEXT PRIMARY KEY,
-      event_type TEXT NOT NULL,
-      actor_type TEXT NOT NULL,
-      actor_id TEXT,
-      description TEXT NOT NULL,
-      metadata_json TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at);
-  `);
-
-    // 15. Job Applications Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS job_applications (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      job_id TEXT,
-      job_title TEXT NOT NULL,
-      company TEXT NOT NULL,
-      location TEXT,
-      source TEXT,
-      job_url TEXT,
-      applied_at TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'Applied',
-      notes TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_job_app_user ON job_applications(user_id);
-    CREATE INDEX IF NOT EXISTS idx_job_app_status ON job_applications(status);
-  `);
-
-    // 16. Resume Improvements Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS resume_improvements (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      resume_id TEXT,
-      category TEXT NOT NULL,
-      title TEXT NOT NULL,
-      before_text TEXT NOT NULL,
-      after_text TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_improvements_user ON resume_improvements(user_id);
-  `);
-
-    // 16b. Resume Versions Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS resume_versions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      resume_id TEXT,
-      version_number INTEGER NOT NULL DEFAULT 1,
-      resume_data TEXT NOT NULL,
-      change_summary TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_resume_ver_user ON resume_versions(user_id);
-    CREATE INDEX IF NOT EXISTS idx_resume_ver_res ON resume_versions(resume_id);
-    CREATE INDEX IF NOT EXISTS idx_resume_ver_order ON resume_versions(user_id, resume_id, version_number DESC);
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_resume_ver_unique ON resume_versions(user_id, resume_id, version_number);
-  `);
-
-    // 17. Certificates Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS certificates (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      assessment_id TEXT NOT NULL,
-      skill TEXT NOT NULL,
-      score INTEGER NOT NULL,
-      total_questions INTEGER NOT NULL,
-      certificate_code TEXT UNIQUE NOT NULL,
-      issue_date TEXT NOT NULL,
-      verification_status TEXT DEFAULT 'VERIFIED',
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_certificates_user ON certificates(user_id);
-    CREATE INDEX IF NOT EXISTS idx_certificates_code ON certificates(certificate_code);
-  `);
-
-    // 18. Courses Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS courses (
-      id TEXT PRIMARY KEY,
-      slug TEXT UNIQUE NOT NULL,
-      title TEXT NOT NULL,
-      category TEXT NOT NULL,
-      description TEXT NOT NULL,
-      total_lessons INTEGER NOT NULL,
-      duration_minutes INTEGER NOT NULL,
-      level TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_courses_slug ON courses(slug);
-  `);
-
-    // 19. Course Progress Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS course_progress (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      course_id TEXT NOT NULL,
-      lessons_completed INTEGER DEFAULT 0,
-      total_lessons INTEGER NOT NULL,
-      status TEXT NOT NULL DEFAULT 'Not Started',
-      completion_date TEXT,
-      last_accessed_at TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_cp_user ON course_progress(user_id);
-    CREATE INDEX IF NOT EXISTS idx_cp_course ON course_progress(course_id);
-  `);
-
-    // 20. Proctoring Events Table (Audit logs for camera & behavioral monitoring)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS proctoring_events (
-      id TEXT PRIMARY KEY,
-      assessment_id TEXT NOT NULL,
-      event_type TEXT NOT NULL,
-      severity TEXT NOT NULL,
-      details TEXT,
-      timestamp TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_proctor_assessment ON proctoring_events(assessment_id);
-    CREATE INDEX IF NOT EXISTS idx_proctor_type ON proctoring_events(event_type);
-  `);
-
-    // 21. User Skills Table (Profile skills claimed / confirmed / verified per user)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS user_skills (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      skill_name TEXT NOT NULL,
-      category TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'not-verified',
-      source TEXT NOT NULL DEFAULT 'user_added',
-      confidence REAL,
-      confirmed_at TEXT,
-      resume_id TEXT,
-      score INTEGER,
-      certificate_id TEXT,
-      verified_date TEXT,
-      claimed_date TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      UNIQUE(user_id, skill_name)
-    );
-    CREATE INDEX IF NOT EXISTS idx_user_skills_user ON user_skills(user_id);
-    CREATE INDEX IF NOT EXISTS idx_user_skills_user_status ON user_skills(user_id, status);
-    CREATE INDEX IF NOT EXISTS idx_user_skills_name ON user_skills(skill_name);
-  `);
-
-    // 22. Live Proctoring Sessions Table (Camera & Assessment Telemetry)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS live_proctoring_sessions (
-      id TEXT PRIMARY KEY,
-      assessment_id TEXT UNIQUE NOT NULL,
-      user_id TEXT,
-      candidate_name TEXT NOT NULL,
-      candidate_email TEXT,
-      skill TEXT NOT NULL,
-      status TEXT NOT NULL,
-      camera_status TEXT NOT NULL,
-      stream_health TEXT NOT NULL DEFAULT 'unknown',
-      frame_rate REAL DEFAULT 0,
-      resolution TEXT DEFAULT 'unknown',
-      consent_given INTEGER DEFAULT 0,
-      consent_timestamp TEXT,
-      started_at TEXT,
-      last_heartbeat_at TEXT NOT NULL,
-      completed_at TEXT,
-      signaling_offer TEXT,
-      signaling_answer TEXT,
-      candidate_ice_candidates TEXT,
-      admin_ice_candidates TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_lps_assessment ON live_proctoring_sessions(assessment_id);
-    CREATE INDEX IF NOT EXISTS idx_lps_status ON live_proctoring_sessions(status);
-    CREATE INDEX IF NOT EXISTS idx_lps_last_hb ON live_proctoring_sessions(last_heartbeat_at);
-  `);
-
-    // 23. User Career Goals
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS user_career_goals (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL UNIQUE,
-      target_role TEXT NOT NULL,
-      target_industry TEXT,
-      experience_level TEXT,
-      preferred_location TEXT,
-      target_salary TEXT,
-      skills_summary TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_ucg_user ON user_career_goals(user_id);
-  `);
-
-    // 24. User Learning Roadmaps
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS user_learning_roadmaps (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      target_role TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'active',
-      roadmap_data TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_ulr_user ON user_learning_roadmaps(user_id);
-  `);
-
-    // 25. User Interview Sessions
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS user_interview_sessions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      target_role TEXT NOT NULL,
-      job_title TEXT,
-      company TEXT,
-      questions_data TEXT NOT NULL,
-      answers_data TEXT,
-      overall_score INTEGER,
-      overall_feedback TEXT,
-      status TEXT NOT NULL DEFAULT 'in_progress',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_uis_user ON user_interview_sessions(user_id);
-  `);
-
-    // 26. Student Profiles Table (Centralized Student & Fresher Career Profile)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS student_profiles (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL UNIQUE,
-      institution TEXT NOT NULL,
-      degree TEXT NOT NULL,
-      field_of_study TEXT NOT NULL,
-      graduation_year INTEGER NOT NULL,
-      graduation_month TEXT,
-      current_semester TEXT,
-      cgpa TEXT,
-      student_type TEXT DEFAULT 'college_student',
-      target_role TEXT NOT NULL DEFAULT '',
-      target_work_type TEXT DEFAULT 'both',
-      preferred_locations TEXT,
-      projects_data TEXT,
-      coursework TEXT,
-      achievements TEXT,
-      onboarding_status TEXT NOT NULL DEFAULT 'not_started',
-      onboarding_completed_at TEXT,
-      onboarding_skipped_at TEXT,
-      preferences_json TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_sp_user ON student_profiles(user_id);
-  `);
-
-    // 27. Guided Projects Table (AI Project Mentor & Milestone Tracker)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS guided_projects (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      difficulty TEXT NOT NULL DEFAULT 'Intermediate',
-      target_role TEXT NOT NULL DEFAULT '',
-      tech_stack TEXT NOT NULL DEFAULT '[]',
-      problem_statement TEXT,
-      real_world_use_case TEXT,
-      architecture_overview TEXT,
-      database_design TEXT,
-      estimated_complexity TEXT,
-      resume_value TEXT,
-      specification_json TEXT,
-      milestones_json TEXT,
-      current_milestone INTEGER DEFAULT 1,
-      progress_percent INTEGER DEFAULT 0,
-      status TEXT DEFAULT 'in_progress',
-      github_url TEXT,
-      live_url TEXT,
-      resume_bullets_json TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_guided_proj_user ON guided_projects(user_id);
-    CREATE INDEX IF NOT EXISTS idx_guided_proj_status ON guided_projects(status);
-  `);
-
-    // 28. Career Readiness History Table (Dated Readiness Snapshots)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS career_readiness_history (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      overall_score INTEGER NOT NULL,
-      overall_level TEXT NOT NULL,
-      technical_score INTEGER NOT NULL,
-      project_score INTEGER NOT NULL,
-      resume_score INTEGER NOT NULL,
-      interview_score INTEGER NOT NULL,
-      trigger_activity TEXT NOT NULL,
-      activity_detail TEXT,
-      created_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_crh_user ON career_readiness_history(user_id, created_at DESC);
-  `);
-
-    // 29. User Roadmap Progress Table (Deterministic milestone & checklist tracking)
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS user_roadmap_progress (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      role_slug TEXT NOT NULL,
-      item_type TEXT NOT NULL,
-      item_key TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending',
-      notes TEXT,
-      completed_at TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      UNIQUE(user_id, role_slug, item_type, item_key)
-    );
-    CREATE INDEX IF NOT EXISTS idx_user_roadmap_user_role ON user_roadmap_progress(user_id, role_slug);
-  `);
-
-    // Safe column migrations to associate activity with user_id and expand users table
-    const migrateColumns = [
-      'ALTER TABLE visitors ADD COLUMN user_id TEXT;',
-      'ALTER TABLE resumes ADD COLUMN user_id TEXT;',
-      'ALTER TABLE resume_analyses ADD COLUMN user_id TEXT;',
-      'ALTER TABLE verified_skills ADD COLUMN user_id TEXT;',
-      'ALTER TABLE assessments ADD COLUMN user_id TEXT;',
-      'ALTER TABLE assessments ADD COLUMN termination_reason TEXT;',
-      'ALTER TABLE assessments ADD COLUMN proctoring_events_json TEXT;',
-      'ALTER TABLE job_searches ADD COLUMN user_id TEXT;',
-      'ALTER TABLE job_matches ADD COLUMN user_id TEXT;',
-      'ALTER TABLE feedback ADD COLUMN user_id TEXT;',
-      'ALTER TABLE users ADD COLUMN password_hash TEXT;',
-      "ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'USER';",
-      'ALTER TABLE users ADD COLUMN is_active INTEGER DEFAULT 1;',
-      'ALTER TABLE users ADD COLUMN last_login_at TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN resume_id TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN applied_confirmed_at TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN description_snippet TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN salary TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN cover_letter TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN tailored_summary TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN checklist_state TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN match_analysis TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN interview_date TEXT;',
-      'ALTER TABLE job_applications ADD COLUMN outreach_message TEXT;',
-      'ALTER TABLE resumes ADD COLUMN resume_data TEXT;',
-      'ALTER TABLE resumes ADD COLUMN is_active INTEGER DEFAULT 0;',
-      'ALTER TABLE admin_users ADD COLUMN session_token TEXT;',
-      "ALTER TABLE user_skills ADD COLUMN source TEXT NOT NULL DEFAULT 'user_added';",
-      'ALTER TABLE user_skills ADD COLUMN confidence REAL;',
-      'ALTER TABLE user_skills ADD COLUMN confirmed_at TEXT;',
-      'ALTER TABLE user_skills ADD COLUMN resume_id TEXT;',
-      "ALTER TABLE student_profiles ADD COLUMN onboarding_status TEXT NOT NULL DEFAULT 'not_started';",
-      'ALTER TABLE student_profiles ADD COLUMN onboarding_completed_at TEXT;',
-      'ALTER TABLE student_profiles ADD COLUMN onboarding_skipped_at TEXT;',
-      'ALTER TABLE student_profiles ADD COLUMN preferences_json TEXT;',
-    ];
-    for (const sql of migrateColumns) {
-      try {
-        dbInstance.exec(sql);
-      } catch {
-        // Column already exists or table updated
-      }
-    }
-
-    const migrateIndexes = [
-      'CREATE INDEX IF NOT EXISTS idx_resumes_user ON resumes(user_id);',
-      'CREATE INDEX IF NOT EXISTS idx_resume_ver_order ON resume_versions(user_id, resume_id, version_number DESC);',
-      'CREATE UNIQUE INDEX IF NOT EXISTS idx_resume_ver_unique ON resume_versions(user_id, resume_id, version_number);',
-      'CREATE INDEX IF NOT EXISTS idx_user_skills_user_status ON user_skills(user_id, status);',
-      'CREATE INDEX IF NOT EXISTS idx_verified_skills_user ON verified_skills(user_id);',
-      'CREATE INDEX IF NOT EXISTS idx_user_roadmap_user_role ON user_roadmap_progress(user_id, role_slug);',
-    ];
-    for (const sql of migrateIndexes) {
-      try {
-        dbInstance.exec(sql);
-      } catch {
-        // Index already exists
-      }
-    }
-
-    // 32. Per-Tab Authenticated Sessions Table
-    dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS auth_sessions (
-      id TEXT PRIMARY KEY,
-      actor_type TEXT NOT NULL,
-      actor_id TEXT NOT NULL,
-      tab_id TEXT NOT NULL,
-      token_hash TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      revoked_at TEXT,
-      created_at TEXT NOT NULL,
-      last_active_at TEXT NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS idx_auth_sessions_actor ON auth_sessions(actor_type, actor_id);
-    CREATE INDEX IF NOT EXISTS idx_auth_sessions_tab ON auth_sessions(actor_type, tab_id);
-    CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token_hash);
-    `);
-
-    dbInstance.exec('SAVEPOINT init_external_learning');
-    try {
-      if (dbInstance.prepare('PRAGMA foreign_keys').get()?.foreign_keys !== 1) {
-        throw new Error('Learning data requires SQLite foreign key enforcement.');
-      }
-      dbInstance.exec(readLearningSchema());
-      dbInstance.exec('RELEASE init_external_learning');
-    } catch (error) {
-      isInitialized = false;
-      dbInstance.exec('ROLLBACK TO init_external_learning');
-      dbInstance.exec('RELEASE init_external_learning');
-      throw error;
-    }
-
-    // Ensure default admin user is seeded securely
-    ensureAdminUserExists(dbInstance);
-
-    // Ensure seed skills and initial question bank are populated if empty
-    ensureSeedQuestionsAndSkills(dbInstance);
-
-    // Ensure career courses are seeded if empty
-    ensureSeedCourses(dbInstance);
-  }
-
-  return dbInstance;
+  authSessionsSchemaEnsured = false;
+  await closePool();
 }
 
 // ==========================================
@@ -996,67 +272,6 @@ export function verifySessionToken(token: string | undefined | null): {
   }
 }
 
-export function verifyAdminToken(
-  token: string | undefined | null,
-  expectedTabId?: string
-): {
-  sub: string;
-  email: string;
-  role: string;
-  iat: number;
-  exp: number;
-  jti?: string;
-  tabId?: string;
-} | null {
-  if (!token) return null;
-  const verified = verifySessionToken(token);
-  if (!verified || verified.role !== 'ADMIN') return null;
-  if (expectedTabId && verified.tabId !== expectedTabId) return null;
-
-  let db: ReturnType<typeof getDb> | null = null;
-  try {
-    db = getDb();
-  } catch {
-    return expectedTabId || verified.tabId ? null : verified;
-  }
-
-  try {
-    if (!db.isPostgres) {
-      const adminRecord = db
-        .prepare('SELECT id, is_active, session_token FROM admin_users WHERE id = ? OR LOWER(email) = ?')
-        .get(verified.sub, verified.email.toLowerCase()) as
-        | { id: string; is_active: number; session_token?: string | null }
-        | undefined;
-
-      if (!adminRecord || Number(adminRecord.is_active) === 0) {
-        return null;
-      }
-
-      if (verified.tabId && verified.jti) {
-        const sessionRow = db
-          .prepare('SELECT token_hash, expires_at, revoked_at FROM auth_sessions WHERE id = ? AND actor_type = ? AND actor_id = ? AND tab_id = ?')
-          .get(verified.jti, 'ADMIN', adminRecord.id, verified.tabId) as
-          | { token_hash: string; expires_at: string; revoked_at: string | null }
-          | undefined;
-        if (!sessionRow || sessionRow.revoked_at) return null;
-        if (Date.parse(sessionRow.expires_at) <= Date.now()) return null;
-        if (sessionRow.token_hash !== hashSessionToken(token)) return null;
-      } else {
-        if (adminRecord.session_token === 'REVOKED' || (adminRecord.session_token && adminRecord.session_token.startsWith('revoked_'))) {
-          return null;
-        }
-        if (adminRecord.session_token && adminRecord.session_token !== token) {
-          return null;
-        }
-      }
-    }
-  } catch {
-    return expectedTabId || verified.tabId ? null : verified;
-  }
-
-  return verified;
-}
-
 export async function verifyAdminTokenAsync(
   token: string | undefined | null,
   expectedTabId?: string
@@ -1117,116 +332,7 @@ export async function verifyAdminTokenAsync(
   return verified;
 }
 
-function ensureAdminUserExists(db: DatabaseClient) {
-  const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-  const adminPass = process.env.ADMIN_PASSWORD;
-
-  if (!adminEmail || !adminPass) return;
-
-  const existingStmt = db.prepare('SELECT id, password_hash FROM admin_users WHERE LOWER(email) = ?');
-  const existing = existingStmt.get(adminEmail) as { id: string; password_hash: string } | undefined;
-
-  const hash = hashPassword(adminPass);
-  const now = new Date().toISOString();
-
-  if (!existing) {
-    const insertStmt = db.prepare(`
-      INSERT INTO admin_users (id, email, password_hash, role, created_at, updated_at, is_active)
-      VALUES (?, ?, ?, 'ADMIN', ?, ?, 1)
-    `);
-
-    insertStmt.run(`adm_${Date.now()}`, adminEmail, hash, now, now);
-    console.info(`[Smart Resume AI] Initialized admin account from environment: ${adminEmail}`);
-  } else {
-    // If credentials were changed in environment, refresh password hash securely
-    const isMatching = verifyPassword(adminPass, existing.password_hash);
-    if (!isMatching) {
-      db.prepare('UPDATE admin_users SET password_hash = ?, updated_at = ? WHERE id = ?').run(hash, now, existing.id);
-      console.info(`[Smart Resume AI] Refreshed password hash for admin: ${adminEmail}`);
-    }
-  }
-}
-
-function ensureSeedQuestionsAndSkills(db: DatabaseClient) {
-  try {
-    // 1. Check and seed skills_catalog & default configs
-    const skillCount = (db.prepare('SELECT COUNT(*) as c FROM skills_catalog').get() as { c: number }).c;
-    if (skillCount === 0) {
-      const insertSkill = db.prepare(`
-        INSERT INTO skills_catalog (id, name, slug, category, description, is_active, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
-      `);
-      const insertConfig = db.prepare(`
-        INSERT INTO assessment_configs (id, skill_slug, questions_count, pass_percentage, time_limit_minutes, created_at, updated_at)
-        VALUES (?, ?, 10, 70, 20, ?, ?)
-      `);
-
-      const now = new Date().toISOString();
-      for (const s of SEED_SKILLS) {
-        const slug = skillSlug(s.name);
-        const skillId = `skl_${slug}`;
-        insertSkill.run(skillId, s.name, slug, s.category, s.description, now, now);
-        insertConfig.run(`cfg_${slug}`, slug, now, now);
-      }
-      console.info(`[Smart Resume AI] Initialized skills catalog with ${SEED_SKILLS.length} skills`);
-    }
-
-    // 2. Check and seed assessment_questions
-    const qCount = (db.prepare('SELECT COUNT(*) as c FROM assessment_questions').get() as { c: number }).c;
-    if (qCount === 0) {
-      const insertQ = db.prepare(`
-        INSERT INTO assessment_questions (
-          id, skill_slug, skill_name, question_text, question_type,
-          difficulty, options_json, correct_answer, explanation,
-          time_limit_seconds, is_active, is_deleted, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 120, 1, 0, ?, ?)
-      `);
-
-      const now = new Date().toISOString();
-      INITIAL_ASSESSMENT_QUESTIONS.forEach((q, idx) => {
-        const slug = skillSlug(q.skill);
-        const qId = `qst_${slug}_${idx + 1}`;
-        const correctLetter = `Option ${String.fromCharCode(65 + q.correct_answer_index)}`;
-        insertQ.run(
-          qId,
-          slug,
-          q.skill,
-          q.question_text,
-          q.question_type,
-          q.difficulty,
-          JSON.stringify(q.options),
-          correctLetter,
-          q.explanation,
-          now,
-          now
-        );
-      });
-      console.info(`[Smart Resume AI] Initialized assessment question bank with ${INITIAL_ASSESSMENT_QUESTIONS.length} questions`);
-    }
-  } catch (err) {
-    console.error('[Smart Resume AI] Error initializing seed questions/skills:', err);
-  }
-}
-
 export { SEED_COURSES } from './checklists.mjs';
-
-function ensureSeedCourses(db: DatabaseClient) {
-  try {
-    {
-      const stmt = db.prepare(`
-        INSERT OR IGNORE INTO courses (id, slug, title, category, description, total_lessons, duration_minutes, level, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      const now = new Date().toISOString();
-      for (const c of SEED_COURSES) {
-        stmt.run(c.id, c.slug, c.title, c.category, c.description, c.totalLessons, c.durationMinutes, c.level, now);
-      }
-      console.info(`[Smart Resume AI] Initialized career courses catalog with ${SEED_COURSES.length} courses`);
-    }
-  } catch (err) {
-    console.error('[Smart Resume AI] Error initializing seed courses:', err);
-  }
-}
 
 // ==========================================
 // REAL AUDIT LOG SYSTEM
@@ -2355,7 +1461,7 @@ export async function getRealAdminStats(): Promise<RealAdminStats> {
 
   const visitorsCount = ((await db.prepare('SELECT COUNT(*) as c FROM visitors').get()) as { c: number }).c;
   const analysesCount = ((await db.prepare('SELECT COUNT(*) as c FROM resume_analyses').get()) as { c: number }).c;
-  const avgAts = ((await db.prepare('SELECT ROUND(AVG(ats_score), 1) as a FROM resume_analyses').get()) as { a: number | null }).a || 0;
+  const avgAts = ((await db.prepare('SELECT ROUND(AVG(ats_score)::numeric, 1)::double precision as a FROM resume_analyses').get()) as { a: number | null }).a || 0;
   const verifiedCount = ((await db.prepare("SELECT COUNT(*) as c FROM verified_skills WHERE status = 'VERIFIED'").get()) as { c: number }).c;
   const assessmentsCount = ((await db.prepare("SELECT COUNT(*) as c FROM assessments WHERE status IN ('passed', 'completed')").get()) as { c: number }).c;
   const jobSearchesCount = ((await db.prepare('SELECT COUNT(*) as c FROM job_searches').get()) as { c: number }).c;
@@ -2366,9 +1472,9 @@ export async function getRealAdminStats(): Promise<RealAdminStats> {
   const atsHistoryRows = await db.prepare(`
     SELECT
       substr(analyzed_at, 1, 10) as date,
-      ROUND(AVG(ats_score), 1) as avgScore,
-      ROUND(AVG(formatting_score), 1) as avgFormatting,
-      ROUND(AVG(keyword_score), 1) as avgKeywords
+      ROUND(AVG(ats_score)::numeric, 1)::double precision as "avgScore",
+      ROUND(AVG(formatting_score)::numeric, 1)::double precision as "avgFormatting",
+      ROUND(AVG(keyword_score)::numeric, 1)::double precision as "avgKeywords"
     FROM resume_analyses
     GROUP BY substr(analyzed_at, 1, 10)
     ORDER BY date ASC
@@ -2380,7 +1486,7 @@ export async function getRealAdminStats(): Promise<RealAdminStats> {
     SELECT
       skill,
       COUNT(*) as count,
-      ROUND(AVG(score * 10), 1) as avgScore
+      ROUND(AVG(score * 10)::numeric, 1)::double precision as "avgScore"
     FROM assessments
     WHERE passed = 1
     GROUP BY skill
@@ -2427,7 +1533,7 @@ export async function getRealAdminStats(): Promise<RealAdminStats> {
       COUNT(*) as total,
       SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active,
       SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as inactive,
-      COUNT(DISTINCT skill_slug) as skillsCovered
+      COUNT(DISTINCT skill_slug) as "skillsCovered"
     FROM assessment_questions
     WHERE is_deleted = 0
   `).get() as { total: number; active: number; inactive: number; skillsCovered: number };
@@ -2859,10 +1965,10 @@ export async function getDetailedAnalytics() {
 
   const scoreStats = await db.prepare(`
     SELECT
-      ROUND(AVG(ats_score), 1) as avgAts,
-      ROUND(AVG(keyword_score), 1) as avgKeywords,
-      ROUND(AVG(formatting_score), 1) as avgFormatting,
-      ROUND(AVG(section_score), 1) as avgSection
+      ROUND(AVG(ats_score)::numeric, 1)::double precision as "avgAts",
+      ROUND(AVG(keyword_score)::numeric, 1)::double precision as "avgKeywords",
+      ROUND(AVG(formatting_score)::numeric, 1)::double precision as "avgFormatting",
+      ROUND(AVG(section_score)::numeric, 1)::double precision as "avgSection"
     FROM resume_analyses
   `).get() as { avgAts: number | null; avgKeywords: number | null; avgFormatting: number | null; avgSection: number | null };
 
@@ -2895,13 +2001,13 @@ export async function getDetailedAnalytics() {
   `).all() as Array<{ location: string; count: number }>;
 
   const providerCounts = await db.prepare(`
-    SELECT provider, COUNT(*) as count, SUM(results_count) as totalResults
+    SELECT provider, COUNT(*) as count, SUM(results_count) as "totalResults"
     FROM job_searches
     GROUP BY provider
     ORDER BY count DESC
   `).all() as Array<{ provider: string; count: number; totalResults: number }>;
 
-  const avgJobsReturned = ((await db.prepare('SELECT ROUND(AVG(results_count), 1) as avg FROM job_searches').get()) as { avg: number | null }).avg || 0;
+  const avgJobsReturned = ((await db.prepare('SELECT ROUND(AVG(results_count)::numeric, 1)::double precision as avg FROM job_searches').get()) as { avg: number | null }).avg || 0;
 
   // Assessment Analytics
   const totalAssessments = ((await db.prepare('SELECT COUNT(*) as c FROM assessments').get()) as { c: number }).c;
@@ -2912,8 +2018,8 @@ export async function getDetailedAnalytics() {
 
   const assessmentScoreStats = await db.prepare(`
     SELECT
-      ROUND(AVG(score * 10), 1) as avgScore,
-      ROUND(AVG(duration_seconds), 0) as avgDuration
+      ROUND(AVG(score * 10)::numeric, 1)::double precision as "avgScore",
+      ROUND(AVG(duration_seconds)::numeric, 0)::double precision as "avgDuration"
     FROM assessments
   `).get() as { avgScore: number | null; avgDuration: number | null };
 
@@ -3591,7 +2697,7 @@ async function gradeOwnedAssessment(db: DatabaseClient, data: AssessmentSubmissi
   violationCount: number;
   terminationReason?: string;
 }> {
-  const attempt = await db.prepare('SELECT * FROM assessments WHERE id = ?' + (db.isPostgres ? ' FOR UPDATE' : '')).get(data.attemptId) as any;
+  const attempt = await db.prepare('SELECT * FROM assessments WHERE id = ? FOR UPDATE').get(data.attemptId) as any;
   const owned = attempt && (attempt.user_id
     ? attempt.user_id === data.requesterUserId
     : Boolean(attempt.visitor_id && attempt.visitor_id === data.requesterVisitorId));
@@ -3690,9 +2796,9 @@ async function gradeOwnedAssessment(db: DatabaseClient, data: AssessmentSubmissi
 
   // Insert individual events into proctoring_events table
   if (Array.isArray(data.proctoringEvents) && data.proctoringEvents.length > 0) {
-    const insertEvent = await db.prepare(`
-      INSERT OR IGNORE INTO proctoring_events (id, assessment_id, event_type, severity, details, timestamp, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+    const insertEvent = db.prepare(`
+      INSERT INTO proctoring_events (id, assessment_id, event_type, severity, details, timestamp, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
     `);
     for (const evt of data.proctoringEvents) {
       await insertEvent.run(
@@ -4924,7 +4030,7 @@ export async function runDatabaseMigrations(dbClient?: DatabaseClient): Promise<
       await db.exec(alterSql);
       applied.push(`Added ${col.table}.${col.column}`);
     } catch {
-      // In SQLite: duplicate column name, in Postgres: already exists
+      // Older schemas may already contain the column.
       skipped.push(`${col.table}.${col.column} already exists`);
     }
   }
@@ -5913,7 +5019,7 @@ export async function updateUserCourseProgress(userId: string, courseId: string,
   const completedAt = status === 'Completed' ? now : null;
   // The next count acts as an idempotency key. Only one lesson can be advanced.
   return db.transaction(async tx => {
-    await tx.prepare('SELECT id FROM users WHERE id=?' + (tx.isPostgres ? ' FOR UPDATE' : '')).get(userId);
+    await tx.prepare('SELECT id FROM users WHERE id=? FOR UPDATE').get(userId);
     const old = await tx.prepare('SELECT id, lessons_completed, completion_date FROM course_progress WHERE user_id=? AND course_id=? ORDER BY updated_at DESC LIMIT 1').get(userId,resolvedCourseId);
     if (lessonsCompleted > (old?.lessons_completed ?? 0) + 1) throw new Error('Advance one lesson at a time.');
     const completionDate = status === 'Completed' ? old?.completion_date || completedAt : null;
@@ -6202,7 +5308,7 @@ export async function syncUserSkillVerification(
 }
 
 /**
- * Records a camera / fullscreen / behavioral proctoring event into SQLite database.
+ * Records a camera / fullscreen / behavioral proctoring event in PostgreSQL.
  */
 export async function recordProctoringEvent(
   assessmentId: string,
@@ -7480,9 +6586,9 @@ export async function updateRoadmapStep(
   const db = getDb();
   try {
     return await db.transaction(async (tx) => {
-      // SQLite transactions take a write lock. PostgreSQL needs to lock this row before reading the JSON.
+      // Lock the roadmap while applying updates to its JSON.
       const row = await tx
-        .prepare(`SELECT * FROM user_learning_roadmaps WHERE id = ? AND user_id = ?${tx.isPostgres ? ' FOR UPDATE' : ''}`)
+        .prepare('SELECT * FROM user_learning_roadmaps WHERE id = ? AND user_id = ? FOR UPDATE')
         .get(roadmapId, userId);
       if (!row) return { success: false as const, error: 'Roadmap not found.' };
 
@@ -8438,7 +7544,7 @@ export async function getUserCareerDataSnapshot(userId: string, includeArchive =
     skills,
     resumes: safeResumes,
     ...(includeArchive ? {legacyAssessmentRecords: certificates} : {}),
-    externalLearning: await (await import('../services/learning/personal')).personalLibrary(getDb(),userId),
+    externalLearning: await (await import('../services/learning/personal')).personalLibrary(getDb(),userId,{includeActivity:true}),
   };
 }
 

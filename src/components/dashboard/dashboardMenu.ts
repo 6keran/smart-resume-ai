@@ -31,6 +31,7 @@ export const dashboardMenuGroups: { label?: string; items: DashboardMenuItem[] }
   {
     label: 'Workspace',
     items: [
+      { label: 'Certifications & Learning', href: '/dashboard/certifications', icon: Award },
       { label: 'Course discovery', href: '/dashboard/courses', icon: Compass },
       { label: 'Job Search', href: '/dashboard/tools/jobs', icon: Briefcase },
       { label: 'Application Tracker', href: '/dashboard/applications', icon: Send },

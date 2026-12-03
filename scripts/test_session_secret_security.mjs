@@ -1,3 +1,4 @@
+import { setupTestDb } from './testDbIsolation.mjs';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import Module from 'node:module';
@@ -23,10 +24,10 @@ console.log('====================================================\n');
 let passedTests = 0;
 let totalTests = 0;
 
-function it(desc, fn) {
+async function it(desc, fn) {
   totalTests++;
   try {
-    fn();
+    await fn();
     console.log(`✓ PASS: ${desc}`);
     passedTests++;
   } catch (err) {
@@ -42,12 +43,13 @@ async function runTests() {
     getValidatedSessionSecret,
     createSessionToken,
     verifySessionToken,
-    verifyAdminToken,
+    getDb,
+    verifyAdminTokenAsync,
   } = await import('../src/server/db/index.ts');
 
   console.log('--- TEST GROUP 1: SECRET RETRIEVAL & VALIDATION IN PRODUCTION ---');
 
-  it('In production, missing ADMIN_SESSION_SECRET returns null (fails closed)', () => {
+  await it('In production, missing ADMIN_SESSION_SECRET returns null (fails closed)', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.VERCEL;
     delete process.env.ADMIN_SESSION_SECRET;
@@ -56,7 +58,7 @@ async function runTests() {
     assert.equal(secret, null, 'Must return null when secret is missing in production');
   });
 
-  it('In production, empty/whitespace ADMIN_SESSION_SECRET returns null (fails closed)', () => {
+  await it('In production, empty/whitespace ADMIN_SESSION_SECRET returns null (fails closed)', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.VERCEL;
     process.env.ADMIN_SESSION_SECRET = '   ';
@@ -65,7 +67,7 @@ async function runTests() {
     assert.equal(secret, null, 'Must return null when secret is empty in production');
   });
 
-  it('In production, weak ADMIN_SESSION_SECRET (< 32 chars) returns null (fails closed)', () => {
+  await it('In production, weak ADMIN_SESSION_SECRET (< 32 chars) returns null (fails closed)', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.VERCEL;
     process.env.ADMIN_SESSION_SECRET = 'short_weak_secret_under_32'; // 26 chars
@@ -74,7 +76,7 @@ async function runTests() {
     assert.equal(secret, null, 'Must return null when secret is < 32 chars in production');
   });
 
-  it('In production with VERCEL=1, missing secret returns null', () => {
+  await it('In production with VERCEL=1, missing secret returns null', () => {
     process.env.NODE_ENV = 'production';
     process.env.VERCEL = '1';
     delete process.env.ADMIN_SESSION_SECRET;
@@ -83,7 +85,7 @@ async function runTests() {
     assert.equal(secret, null, 'Must return null when secret is missing in Vercel production');
   });
 
-  it('In production, valid 32+ character secret is accepted and returned exactly', () => {
+  await it('In production, valid 32+ character secret is accepted and returned exactly', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.VERCEL;
     const strongSecret = 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0'; // 40 chars
@@ -93,13 +95,13 @@ async function runTests() {
     assert.equal(secret, strongSecret);
   });
 
-  it('getValidatedSessionSecret is a working alias for getAdminSessionSecret', () => {
+  await it('getValidatedSessionSecret is a working alias for getAdminSessionSecret', () => {
     assert.equal(getValidatedSessionSecret, getAdminSessionSecret);
   });
 
   console.log('\n--- TEST GROUP 2: SECRET RETRIEVAL OUTSIDE PRODUCTION ---');
 
-  it('Outside production with missing secret, uses development-only fallback (>= 32 chars)', () => {
+  await it('Outside production with missing secret, uses development-only fallback (>= 32 chars)', () => {
     process.env.NODE_ENV = 'development';
     delete process.env.VERCEL;
     delete process.env.ADMIN_SESSION_SECRET;
@@ -110,7 +112,7 @@ async function runTests() {
     assert.ok(secret.includes('dev-only'), 'Dev fallback must indicate development-only usage');
   });
 
-  it('Outside production with valid secret, uses configured secret', () => {
+  await it('Outside production with valid secret, uses configured secret', () => {
     process.env.NODE_ENV = 'development';
     delete process.env.VERCEL;
     const devSecret = 'custom_dev_secret_that_is_at_least_32_chars_long';
@@ -120,7 +122,7 @@ async function runTests() {
     assert.equal(secret, devSecret);
   });
 
-  it('Outside production with weak secret (< 32 chars), returns null (fails closed on weak secrets)', () => {
+  await it('Outside production with weak secret (< 32 chars), returns null (fails closed on weak secrets)', () => {
     process.env.NODE_ENV = 'development';
     delete process.env.VERCEL;
     process.env.ADMIN_SESSION_SECRET = 'too_short';
@@ -131,7 +133,7 @@ async function runTests() {
 
   console.log('\n--- TEST GROUP 3: TOKEN CREATION SAFETY ---');
 
-  it('createSessionToken throws in production when ADMIN_SESSION_SECRET is missing', () => {
+  await it('createSessionToken throws in production when ADMIN_SESSION_SECRET is missing', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.VERCEL;
     delete process.env.ADMIN_SESSION_SECRET;
@@ -143,7 +145,7 @@ async function runTests() {
     );
   });
 
-  it('createSessionToken throws in production when ADMIN_SESSION_SECRET is weak', () => {
+  await it('createSessionToken throws in production when ADMIN_SESSION_SECRET is weak', () => {
     process.env.NODE_ENV = 'production';
     delete process.env.VERCEL;
     process.env.ADMIN_SESSION_SECRET = 'weak_secret_123';
@@ -155,7 +157,7 @@ async function runTests() {
     );
   });
 
-  it('createSessionToken succeeds with valid production secret and produces expected format', () => {
+  await it('createSessionToken succeeds with valid production secret and produces expected format', () => {
     process.env.NODE_ENV = 'production';
     const strongSecret = 'prod_secret_must_be_minimum_32_chars_length_123';
     process.env.ADMIN_SESSION_SECRET = strongSecret;
@@ -174,7 +176,7 @@ async function runTests() {
 
   console.log('\n--- TEST GROUP 4: TOKEN VERIFICATION RIGOR ---');
 
-  it('verifySessionToken succeeds for valid token and returns payload', () => {
+  await it('verifySessionToken succeeds for valid token and returns payload', () => {
     process.env.NODE_ENV = 'production';
     const strongSecret = 'prod_secret_must_be_minimum_32_chars_length_123';
     process.env.ADMIN_SESSION_SECRET = strongSecret;
@@ -187,7 +189,7 @@ async function runTests() {
     assert.equal(verified.role, 'USER');
   });
 
-  it('verifySessionToken fails closed (returns null) when secret is missing in production', () => {
+  await it('verifySessionToken fails closed (returns null) when secret is missing in production', () => {
     process.env.NODE_ENV = 'production';
     const strongSecret = 'prod_secret_must_be_minimum_32_chars_length_123';
     process.env.ADMIN_SESSION_SECRET = strongSecret;
@@ -200,7 +202,7 @@ async function runTests() {
     assert.equal(verified, null, 'Must fail closed and return null when secret is missing in production');
   });
 
-  it('verifySessionToken fails closed (returns null) when secret is weak in production', () => {
+  await it('verifySessionToken fails closed (returns null) when secret is weak in production', () => {
     process.env.NODE_ENV = 'production';
     const strongSecret = 'prod_secret_must_be_minimum_32_chars_length_123';
     process.env.ADMIN_SESSION_SECRET = strongSecret;
@@ -212,7 +214,7 @@ async function runTests() {
     assert.equal(verified, null, 'Must fail closed and return null when secret is weak in production');
   });
 
-  it('verifySessionToken rejects tampered signature', () => {
+  await it('verifySessionToken rejects tampered signature', () => {
     process.env.NODE_ENV = 'production';
     process.env.ADMIN_SESSION_SECRET = 'prod_secret_must_be_minimum_32_chars_length_123';
 
@@ -226,7 +228,7 @@ async function runTests() {
     assert.equal(verified, null, 'Must reject tampered signature');
   });
 
-  it('verifySessionToken rejects tampered payload (privilege escalation attempt)', () => {
+  await it('verifySessionToken rejects tampered payload (privilege escalation attempt)', () => {
     process.env.NODE_ENV = 'production';
     process.env.ADMIN_SESSION_SECRET = 'prod_secret_must_be_minimum_32_chars_length_123';
 
@@ -248,7 +250,7 @@ async function runTests() {
     assert.equal(verified, null, 'Must reject payload with mismatched signature');
   });
 
-  it('verifySessionToken rejects tokens signed with the legacy hardcoded fallback', () => {
+  await it('verifySessionToken rejects tokens signed with the legacy hardcoded fallback', () => {
     process.env.NODE_ENV = 'production';
     // Current production secret
     process.env.ADMIN_SESSION_SECRET = 'actual_production_secret_at_least_32_chars_long';
@@ -270,7 +272,7 @@ async function runTests() {
     assert.equal(verified, null, 'Tokens signed with legacy fallback must be rejected');
   });
 
-  it('verifySessionToken rejects expired tokens', () => {
+  await it('verifySessionToken rejects expired tokens', () => {
     process.env.NODE_ENV = 'production';
     const strongSecret = 'prod_secret_must_be_minimum_32_chars_length_123';
     process.env.ADMIN_SESSION_SECRET = strongSecret;
@@ -290,7 +292,7 @@ async function runTests() {
     assert.equal(verified, null, 'Expired token must return null');
   });
 
-  it('verifySessionToken safely rejects malformed or null inputs', () => {
+  await it('verifySessionToken safely rejects malformed or null inputs', () => {
     process.env.NODE_ENV = 'production';
     process.env.ADMIN_SESSION_SECRET = 'prod_secret_must_be_minimum_32_chars_length_123';
 
@@ -302,31 +304,38 @@ async function runTests() {
     assert.equal(verifySessionToken('invalidbase64url.signature'), null);
   });
 
-  console.log('\n--- TEST GROUP 5: ADMIN AUTHORIZATION RIGOR (verifyAdminToken) ---');
+  console.log('\n--- TEST GROUP 5: ADMIN AUTHORIZATION RIGOR (verifyAdminTokenAsync) ---');
 
-  it('verifyAdminToken accepts valid token with role ADMIN', () => {
+  await setupTestDb();
+  const now = new Date().toISOString();
+  await getDb().prepare(`
+    INSERT INTO admin_users (id, email, password_hash, created_at, updated_at)
+    VALUES ('adm_1', 'admin@domain.com', 'fixture', ?, ?)
+  `).run(now, now);
+
+  await it('verifyAdminTokenAsync accepts valid token with role ADMIN', async () => {
     process.env.NODE_ENV = 'production';
     process.env.ADMIN_SESSION_SECRET = 'prod_secret_must_be_minimum_32_chars_length_123';
 
     const adminToken = createSessionToken({ id: 'adm_1', email: 'admin@domain.com', role: 'ADMIN' });
-    const verified = verifyAdminToken(adminToken);
+    const verified = await verifyAdminTokenAsync(adminToken);
     assert.ok(verified, 'Admin token must verify');
     assert.equal(verified.role, 'ADMIN');
   });
 
-  it('verifyAdminToken rejects valid token with role USER', () => {
+  await it('verifyAdminTokenAsync rejects valid token with role USER', async () => {
     process.env.NODE_ENV = 'production';
     process.env.ADMIN_SESSION_SECRET = 'prod_secret_must_be_minimum_32_chars_length_123';
 
     const userToken = createSessionToken({ id: 'user_1', email: 'user@domain.com', role: 'USER' });
-    const verified = verifyAdminToken(userToken);
-    assert.equal(verified, null, 'User role token must be rejected by verifyAdminToken');
+    const verified = await verifyAdminTokenAsync(userToken);
+    assert.equal(verified, null, 'User role token must be rejected by verifyAdminTokenAsync');
   });
 
-  it('verifyAdminToken returns null for null, undefined, or empty token', () => {
-    assert.equal(verifyAdminToken(null), null);
-    assert.equal(verifyAdminToken(undefined), null);
-    assert.equal(verifyAdminToken(''), null);
+  await it('verifyAdminTokenAsync returns null for null, undefined, or empty token', async () => {
+    assert.equal(await verifyAdminTokenAsync(null), null);
+    assert.equal(await verifyAdminTokenAsync(undefined), null);
+    assert.equal(await verifyAdminTokenAsync(''), null);
   });
 
   // Restore original environment

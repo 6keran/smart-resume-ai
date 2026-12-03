@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { getDb, isClientDraftResumeId, saveResumeVersion, type DatabaseClient } from '../../db';
 import { readVerifiedItem } from './catalog';
+import { DAY } from './verification';
 import { notifyUserPlanChanged } from './cacheRegistry';
 
 export class LearningError extends Error {
@@ -27,18 +28,69 @@ type Input = Record<string, unknown>;
 const missing = () => new LearningError('Record unavailable.',404);
 const conflict = () => new LearningError('This record changed. Refresh and review it again.',409);
 async function lockOwner(tx: DatabaseClient, user: string) {
-  const row = await tx.prepare('SELECT id FROM users WHERE id=?' + (tx.isPostgres ? ' FOR UPDATE' : '')).get(user);
+  const row = await tx.prepare('SELECT id FROM users WHERE id=? FOR UPDATE').get(user);
   if (!row) throw missing();
 }
-export async function personalLibrary(db: DatabaseClient,user: string) {
-  const tracking = await db.prepare(`SELECT t.*,i.title,i.state,p.name AS provider, CASE WHEN i.state='verified' AND s.enabled=1 AND s.approval='approved' AND s.policy_version=i.verified_policy_version AND s.expires_at>? AND i.last_success_at>? THEN 1 ELSE 0 END AS available FROM user_learning_tracking t
+const availableItem = `CASE WHEN i.state='verified' AND s.enabled=1 AND s.approval='approved'
+  AND s.policy_version=i.verified_policy_version AND s.expires_at>? AND i.last_success_at>? THEN 1 ELSE 0 END`;
+
+export async function personalLibrary(db: DatabaseClient,user: string, options: { includeActivity?: boolean } = {}) {
+  const now = Date.now();
+  const tracking = await db.prepare(`SELECT t.*,i.title,i.state,p.name AS provider, ${availableItem} AS available FROM user_learning_tracking t
     JOIN external_learning_items i ON i.id=t.item_id JOIN learning_providers p ON p.id=i.provider_id
-    JOIN learning_sources s ON s.id=i.source_id WHERE t.user_id=? ORDER BY t.updated_at DESC,t.id`).all(new Date().toISOString(),new Date(Date.now()-30*86400000).toISOString(),user);
+    JOIN learning_sources s ON s.id=i.source_id WHERE t.user_id=? ORDER BY t.updated_at DESC,t.id`)
+    .all(new Date(now).toISOString(), new Date(now - 30 * DAY).toISOString(), user);
   const credentials = await db.prepare('SELECT * FROM user_external_credentials WHERE user_id=? ORDER BY completed_on DESC,id').all(user);
   return {
     tracking: tracking as {id:string;item_id:string;saved:number;revision:number;status:string|null;completed_on:string|null;notes:string|null;available:number;title:string;provider:string}[],
-    credentials: credentials as {id:string;name:string;issuer:string;completed_on:string;withdrawn_at:string|null;revision:number;credential_url:string|null;credential_id:string|null}[]
+    credentials: credentials as {id:string;name:string;issuer:string;completed_on:string;withdrawn_at:string|null;revision:number;credential_url:string|null;credential_id:string|null}[],
+    activity: options.includeActivity ? await readLearningActivity(db, user, now) : [],
   };
+}
+
+type LearningActivity = {
+  item_id: string;
+  title: string;
+  provider: string;
+  wishlisted_at: string | null;
+  last_viewed_at: string | null;
+  available: number;
+};
+
+async function readLearningActivity(db: DatabaseClient, user: string, now: number): Promise<LearningActivity[]> {
+  return await db.prepare(`SELECT a.item_id,a.wishlisted_at,a.last_viewed_at,i.title,p.name AS provider,
+    ${availableItem} AS available FROM user_learning_activity a
+    JOIN external_learning_items i ON i.id=a.item_id JOIN learning_providers p ON p.id=i.provider_id
+    JOIN learning_sources s ON s.id=i.source_id WHERE a.user_id=?
+    ORDER BY COALESCE(a.last_viewed_at,'') DESC,a.item_id`)
+    .all(new Date(now).toISOString(), new Date(now - 30 * DAY).toISOString(), user);
+}
+
+export async function changeLearningActivity(user: string, body: Input) {
+  const itemId = field(body.itemId, 'item ID');
+  const { action, wishlisted } = body;
+  if (action !== 'view' && (action !== 'wishlist' || typeof wishlisted !== 'boolean')) {
+    throw new LearningError('Choose a valid learning activity.');
+  }
+  return getDb().transaction(async tx => {
+    await lockOwner(tx, user);
+    const now = new Date().toISOString();
+    if ((action === 'view' || wishlisted === true) && !(await readVerifiedItem(tx, itemId, 'GLOBAL', now))) {
+      throw missing();
+    }
+    const previous = await tx.prepare('SELECT wishlisted_at,last_viewed_at FROM user_learning_activity WHERE user_id=? AND item_id=?')
+      .get(user, itemId) as Pick<LearningActivity, 'wishlisted_at' | 'last_viewed_at'> | undefined;
+    const wishlistDate = action === 'wishlist' ? wishlisted ? previous?.wishlisted_at ?? now : null : previous?.wishlisted_at ?? null;
+    const viewDate = action === 'view' ? now : previous?.last_viewed_at ?? null;
+    if (!wishlistDate && !viewDate) {
+      await tx.prepare('DELETE FROM user_learning_activity WHERE user_id=? AND item_id=?').run(user, itemId);
+    } else {
+      await tx.prepare(`INSERT INTO user_learning_activity (user_id,item_id,wishlisted_at,last_viewed_at) VALUES (?,?,?,?)
+        ON CONFLICT (user_id,item_id) DO UPDATE SET wishlisted_at=excluded.wishlisted_at,last_viewed_at=excluded.last_viewed_at`)
+        .run(user, itemId, wishlistDate, viewDate);
+    }
+    return { ok: true };
+  });
 }
 export async function changeTracking(user: string, body: Input) {
   const id=field(body.itemId,'item ID');
@@ -132,7 +184,7 @@ export async function resumeCredential(user: string, body: Input) {
     await lockOwner(tx,user);
     const credential=await tx.prepare(`SELECT c.* FROM user_external_credentials c WHERE c.user_id=? AND c.id=? AND c.withdrawn_at IS NULL
       AND (c.item_id IS NULL OR EXISTS(SELECT 1 FROM user_learning_tracking t WHERE t.item_id=c.item_id AND t.user_id=c.user_id AND t.status='completed'))`).get(user,credentialId);
-    const resume=await tx.prepare('SELECT filename,resume_data FROM resumes WHERE user_id=? AND id=?'+(tx.isPostgres?' FOR UPDATE':'')).get(user,resumeId);
+    const resume=await tx.prepare('SELECT filename,resume_data FROM resumes WHERE user_id=? AND id=? FOR UPDATE').get(user,resumeId);
     if(!credential || !resume?.resume_data) throw missing();
     const data=JSON.parse(resume.resume_data);
     if(!data || typeof data!=='object' || (data.certifications!=null && !Array.isArray(data.certifications))) throw new LearningError('Open and save this résumé in the builder before adding a credential.',409);

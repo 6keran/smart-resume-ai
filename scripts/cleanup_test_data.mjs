@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import { getDatabaseConnection, isLoopbackPostgres } from '../src/server/db/connection.mjs';
 import Module from 'node:module';
 
 // Intercept server-only for script execution
@@ -10,7 +10,7 @@ Module._load = function (id, ...args) {
   return origLoad.apply(this, [id, ...args]);
 };
 
-const { deleteUserAndData, getDb } = await import('../src/server/db/index.ts');
+const { closeDb, deleteUserAndData, getDb } = await import('../src/server/db/index.ts');
 
 const args = process.argv.slice(2);
 const isConfirmed = args.includes('--confirm-cleanup');
@@ -22,6 +22,10 @@ console.log(`Execution Mode: ${isConfirmed ? 'LIVE EXECUTION (DELETION AUTHORIZE
 console.log('================================================================\n');
 
 async function runAudit() {
+  const { connectionString } = getDatabaseConnection();
+  if (isConfirmed && !isLoopbackPostgres(connectionString)) {
+    throw new Error('Test account cleanup requires a local PostgreSQL database.');
+  }
   const db = getDb();
 
   // Find candidate test accounts (excluding admin accounts)
@@ -58,7 +62,7 @@ async function runAudit() {
     console.log('\n================================================================');
     console.log('DRY RUN SUMMARY:');
     console.log(`To delete these ${testCandidates.length} test records with cascade purge and audit trails, run:`);
-    console.log('  node scripts/cleanup_test_data.mjs --confirm-cleanup');
+    console.log('  npx tsx scripts/cleanup_test_data.mjs --confirm-cleanup');
     console.log('================================================================\n');
     return;
   }
@@ -81,5 +85,5 @@ async function runAudit() {
 
 runAudit().catch((err) => {
   console.error('Audit failed:', err);
-  process.exit(1);
-});
+  process.exitCode = 1;
+}).finally(closeDb);

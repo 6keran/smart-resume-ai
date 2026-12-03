@@ -1,13 +1,14 @@
-export interface SeedQuestion {
-  skill: string;
-  question_text: string;
-  question_type: 'MCQ' | 'Code Output' | 'Debugging' | 'True/False';
-  difficulty: 'Easy' | 'Medium' | 'Hard';
-  options: string[];
-  correct_answer_index: number;
-  explanation: string;
-  topic: string;
-}
+/**
+ * @typedef {Object} SeedQuestion
+ * @property {string} skill
+ * @property {string} question_text
+ * @property {'MCQ' | 'Code Output' | 'Debugging' | 'True/False'} question_type
+ * @property {'Easy' | 'Medium' | 'Hard'} difficulty
+ * @property {string[]} options
+ * @property {number} correct_answer_index
+ * @property {string} explanation
+ * @property {string} topic
+ */
 
 export const SEED_SKILLS = [
   { name: 'Python', category: 'Programming', description: 'Core Python, data structures, OOP, list comprehensions, generators, and standard library.' },
@@ -24,7 +25,8 @@ export const SEED_SKILLS = [
   { name: 'Data Analysis', category: 'AI / Data', description: 'Pandas, NumPy, data cleaning, exploratory data analysis, statistics, and visualization.' },
 ];
 
-export const INITIAL_ASSESSMENT_QUESTIONS: SeedQuestion[] = [
+/** @type {SeedQuestion[]} */
+export const INITIAL_ASSESSMENT_QUESTIONS = [
   // --- PYTHON ---
   {
     skill: 'Python',

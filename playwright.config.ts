@@ -2,13 +2,15 @@ import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 
-const testDatabasePath = process.env.PLAYWRIGHT_TEST_DB_PATH;
+import { getDatabaseConnection } from './src/server/db/connection.mjs';
 const testStorageStatePath = process.env.E2E_STORAGE_STATE_PATH;
 const useProduction = process.env.PLAYWRIGHT_USE_PRODUCTION === '1';
 const isolatedSessionSecret = randomBytes(32).toString('hex');
-if (!testDatabasePath || !testStorageStatePath || process.env.PLAYWRIGHT_TEST !== '1') {
-  throw new Error('Run Playwright through the npm test scripts so the per-run SQLite database and credentials are isolated.');
+if (!testStorageStatePath || process.env.PLAYWRIGHT_TEST !== '1') {
+  throw new Error('Run Playwright through the npm test scripts so the per-run PostgreSQL schema and credentials are isolated.');
 }
+
+getDatabaseConnection();
 
 export default defineConfig({
   testDir: './e2e',
@@ -42,11 +44,8 @@ export default defineConfig({
       PLAYWRIGHT_TEST: '1',
       SESSION_SECRET: isolatedSessionSecret,
       ADMIN_SESSION_SECRET: isolatedSessionSecret,
-      PLAYWRIGHT_TEST_DB_PATH: testDatabasePath,
-      DB_PROVIDER: 'sqlite',
-      DATABASE_URL: '',
-      POSTGRES_URL: '',
-      FORCE_POSTGRES: '',
+      TEST_DATABASE_URL: process.env.TEST_DATABASE_URL!,
+      TEST_DATABASE_SCHEMA: process.env.TEST_DATABASE_SCHEMA!,
       ADMIN_EMAIL: process.env.ADMIN_EMAIL || 'admin@smartresume.ai',
       ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || 'Admin@SmartResume2026!',
       E2E_LIVE_GEMINI: process.env.E2E_LIVE_GEMINI || '0',

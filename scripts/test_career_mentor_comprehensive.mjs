@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import Module from 'node:module';
+import { setupTestDb } from './testDbIsolation.mjs';
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -28,6 +29,7 @@ function fail(name, error) {
 }
 
 async function runCareerMentorAudit() {
+  await setupTestDb();
   const { getCareerProfileSummary, getDeterministicCareerChatResponse } = await import('../src/server/services/careerIntelligence.ts');
   const { getDb, upsertStudentProfile, upsertUserCareerGoal } = await import('../src/server/db/index.ts');
   const { getChatPolicyRefusal } = await import('../src/server/services/chatSafety.ts');
@@ -131,12 +133,12 @@ async function runCareerMentorAudit() {
 
     // 3. Verified Skills
     const db = getDb();
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO user_skills (id, user_id, skill_name, category, status, score, certificate_id, verified_date, created_at, updated_at)
       VALUES (?, ?, ?, ?, 'verified', ?, ?, ?, ?, ?)
     `).run(`usk_1_${timestamp}`, userAId, 'TypeScript', 'Programming Languages', 92, 'CERT-TS-9201', new Date().toISOString(), new Date().toISOString(), new Date().toISOString());
 
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO user_skills (id, user_id, skill_name, category, status, score, certificate_id, verified_date, created_at, updated_at)
       VALUES (?, ?, ?, ?, 'verified', ?, ?, ?, ?, ?)
     `).run(`usk_2_${timestamp}`, userAId, 'React', 'Frontend Frameworks', 88, 'CERT-REACT-8802', new Date().toISOString(), new Date().toISOString(), new Date().toISOString());
@@ -144,7 +146,7 @@ async function runCareerMentorAudit() {
     // 4. Resume & ATS Analysis
     const resumeId = `res_${timestamp}`;
     const nowIso = new Date().toISOString();
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO resumes (id, user_id, filename, file_type, uploaded_at, parsed_successfully, resume_data, created_at)
       VALUES (?, ?, ?, 'builder', ?, 1, ?, ?)
     `).run(
@@ -162,7 +164,7 @@ async function runCareerMentorAudit() {
     );
 
     const analysisId = `ats_${timestamp}`;
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO resume_analyses (
         id, visitor_id, user_id, resume_id, file_type, analyzed_at,
         ats_score, keyword_score, formatting_score, section_score, analysis_status,
@@ -187,7 +189,7 @@ async function runCareerMentorAudit() {
 
     // 5. Job Applications
     const appId = `app_${timestamp}`;
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO job_applications (
         id, user_id, job_id, job_title, company, location, source, applied_at, status, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -474,11 +476,11 @@ async function runCareerMentorAudit() {
   console.log('================================================================');
 
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 runCareerMentorAudit().catch((err) => {
   console.error('Fatal audit failure:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -12,8 +12,7 @@
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('career_command_center');
+await setupTestDb();
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -296,7 +295,7 @@ async function runTests() {
     process.exit(failed > 0 ? 1 : 0);
   } catch (err) {
     console.error('\n❌ Fatal error in test runner:', err);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

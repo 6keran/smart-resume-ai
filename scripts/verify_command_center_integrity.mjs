@@ -12,6 +12,7 @@
  */
 
 import Module from 'node:module';
+import { setupTestDb } from './testDbIsolation.mjs';
 const origLoad = Module._load;
 Module._load = function (id, ...args) {
   if (id === 'server-only') return {};
@@ -19,6 +20,7 @@ Module._load = function (id, ...args) {
 };
 
 async function auditIntegrity() {
+  await setupTestDb();
   console.log('\n======================================================');
   console.log('  INTEGRITY, SECURITY & EMPTY-STATE AUDIT SUITE');
   console.log('======================================================\n');
@@ -162,7 +164,7 @@ async function auditIntegrity() {
   console.log(`  INTEGRITY RESULTS: ${passed} PASSED / ${failed} FAILED`);
   console.log('======================================================\n');
 
-  process.exit(failed > 0 ? 1 : 0);
+  if (failed > 0) process.exitCode = 1;
 }
 
 auditIntegrity();

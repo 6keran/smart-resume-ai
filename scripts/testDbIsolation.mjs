@@ -1,55 +1,68 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { getDatabaseConnection, getTestPostgresUrl } from '../src/server/db/connection.mjs';
+import { initializePostgresSchema } from './init_postgres_schema.mjs';
 
-/**
- * SMART RESUME AI: TEST DATABASE ISOLATION HELPER
- *
- * Ensures standalone test scripts execute in an isolated sandbox SQLite database.
- * Protects data/smart_resume.db from being modified by test suites.
- * Initializes empty test databases and registers cleanup handlers.
- *
- * @param {string} testSuiteName - Identifier for the test suite
- * @returns {{ isolatedDbPath: string, cleanup: () => void }}
- */
-export function setupTestDb(testSuiteName = 'test_suite') {
-  const rootDir = process.cwd();
-  const dataDir = path.join(rootDir, 'data');
-  const sandboxDir = path.join(dataDir, 'test_sandboxes');
-
-  // If an isolated test database is already configured in the environment (e.g. by run_live_e2e_isolated.mjs), preserve it
-  if (process.env.SQLITE_PATH && process.env.SQLITE_PATH !== path.join(dataDir, 'smart_resume.db')) {
-    return {
-      isolatedDbPath: process.env.SQLITE_PATH,
-      cleanup: () => {},
-    };
+export async function provisionTestDatabase({
+  initialize = true,
+  adminEmail = process.env.ADMIN_EMAIL,
+  adminPassword = process.env.ADMIN_PASSWORD,
+} = {}) {
+  const connectionString = getTestPostgresUrl();
+  const schema = `sra_test_${randomUUID().replaceAll('-', '')}`;
+  const config = { connectionString, ssl: false, connectionTimeoutMillis: 10_000 };
+  const client = new pg.Client(config);
+  let created = false;
+  try {
+    await client.connect();
+    await client.query(`CREATE SCHEMA ${schema}`);
+    created = true;
+    if (initialize) {
+      await client.query(`SET search_path TO ${schema}`);
+      await initializePostgresSchema(client, { adminEmail, adminPassword });
+    }
+  } catch (error) {
+    if (created) await client.query(`DROP SCHEMA ${schema} CASCADE`);
+    throw error;
+  } finally {
+    await client.end();
   }
 
-  fs.mkdirSync(sandboxDir, { recursive: true });
-
-  const safeName = testSuiteName.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const tempDbName = `${safeName}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.db`;
-  const isolatedDbPath = path.join(sandboxDir, tempDbName);
-
-  process.env.SQLITE_PATH = isolatedDbPath;
-  process.env.STAGING_DB_PATH = isolatedDbPath;
-
-  const removeRunFiles = () => {
-    for (const suffix of ['', '-wal', '-shm', '-journal']) {
-      try { fs.rmSync(isolatedDbPath + suffix, { force: true }); } catch {}
-    }
-  };
-  const cleanup = async () => {
-    try {
-      const dbModule = await import('../src/server/db/index.ts').catch(() => null);
-      if (dbModule?.closeDb) {
-        await dbModule.closeDb();
+  return {
+    schema,
+    env: { TEST_DATABASE_URL: connectionString, TEST_DATABASE_SCHEMA: schema },
+    async cleanup() {
+      const cleanupClient = new pg.Client(config);
+      try {
+        await cleanupClient.connect();
+        await cleanupClient.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      } finally {
+        await cleanupClient.end();
       }
-    } catch {}
-    removeRunFiles();
+    },
   };
-
-  process.once('beforeExit', cleanup);
-  process.once('exit', removeRunFiles);
-  return { isolatedDbPath, cleanup };
 }
 
+// Child test scripts attached to a runner share its fixture. Standalone suites own theirs.
+export async function setupTestDb() {
+  if (process.env.TEST_DATABASE_SCHEMA) {
+    getDatabaseConnection();
+    return { schema: process.env.TEST_DATABASE_SCHEMA, cleanup: async () => {} };
+  }
+
+  const fixture = await provisionTestDatabase();
+  Object.assign(process.env, fixture.env);
+
+  const cleanup = async () => {
+    process.removeListener('beforeExit', onExit);
+    await fixture.cleanup();
+  };
+  const onExit = () => {
+    cleanup().catch(error => {
+      console.error('Unable to clean up PostgreSQL test schema:', error.message);
+      process.exitCode = 1;
+    });
+  };
+  process.once('beforeExit', onExit);
+  return { schema: fixture.schema, cleanup };
+}

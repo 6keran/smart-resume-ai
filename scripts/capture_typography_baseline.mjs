@@ -1,3 +1,4 @@
+import { provisionTestDatabase } from './testDbIsolation.mjs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -27,28 +28,17 @@ async function waitForServer(url, timeoutMs = 35000) {
 
 async function main() {
   console.log('Capturing typography baseline screenshots...');
-  const testDbDir = path.join(process.cwd(), 'data', 'test_sandboxes');
-  if (!fs.existsSync(testDbDir)) {
-    fs.mkdirSync(testDbDir, { recursive: true });
-  }
-
-  const baseDb = path.join(process.cwd(), 'data', 'smart_resume.db');
-  const testDbPath = path.join(testDbDir, `typo_baseline_${Date.now()}.db`);
-  if (fs.existsSync(baseDb)) {
-    try { fs.copyFileSync(baseDb, testDbPath); } catch {}
-  }
+  const fixture = await provisionTestDatabase();
 
   const serverEnv = {
     PORT: String(PORT),
     NODE_ENV: 'test',
-    DB_PROVIDER: 'sqlite',
-    SQLITE_PATH: testDbPath,
-    STAGING_DB_PATH: testDbPath,
+    ...fixture.env,
     ADMIN_SESSION_SECRET: 'a_very_secure_long_staging_session_secret_32_characters_min',
     SESSION_SECRET: 'a_very_secure_long_staging_session_secret_32_characters_min',
   };
 
-  const serverProcess = spawn('npx', ['next', 'start', '-p', String(PORT), '-H', 'localhost'], {
+  const serverProcess = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT), '-H', 'localhost'], {
     cwd: process.cwd(),
     env: { ...process.env, ...serverEnv },
     stdio: 'ignore',
@@ -147,6 +137,7 @@ async function main() {
         serverProcess.kill('SIGKILL');
       }
     } catch {}
+    await fixture.cleanup();
   }
 }
 

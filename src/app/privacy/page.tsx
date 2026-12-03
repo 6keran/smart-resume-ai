@@ -5,7 +5,7 @@ import { Shield, Lock, Eye, Database, Server, RefreshCw, ArrowLeft } from 'lucid
 export const metadata: Metadata = {
   title: 'Privacy Policy | Smart Resume AI',
   description:
-    'Learn how Smart Resume AI handles your personal resume data, local SQLite storage, session security, and AI integrations.',
+    'Learn how Smart Resume AI handles your personal resume data, PostgreSQL storage, session security, and AI integrations.',
 };
 
 export default function PrivacyPolicyPage() {
@@ -43,7 +43,7 @@ export default function PrivacyPolicyPage() {
             <Database className="w-5 h-5 text-[var(--accent)] mb-2" />
             <h2 className="text-sm font-bold text-[var(--text-primary)] mb-1">Local Storage</h2>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Resumes and accounts are stored in your secure local SQLite database instance.
+              Resumes and accounts are stored in a PostgreSQL database.
             </p>
           </div>
           <div className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--card-bg)]">
@@ -92,7 +92,7 @@ export default function PrivacyPolicyPage() {
               2. How Your Data Is Stored and Protected
             </h2>
             <p>
-              Your personal information is stored locally within an encrypted or protected SQLite database file (<code className="px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] text-[var(--text-primary)] font-mono text-xs">smart_resume.db</code>) managed by the host server instance.
+              Your personal information is stored in the PostgreSQL database configured by the application host.
             </p>
             <p>
               We implement industry-standard security safeguards:

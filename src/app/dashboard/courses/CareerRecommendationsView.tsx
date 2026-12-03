@@ -3,6 +3,7 @@ import { dashboardToolHref } from '@/lib/dashboardRoutes';
 import type { CareerLearningPlan, RecommendedCourse } from '@/server/services/learning/careerEngine';
 import { base, link, panel } from './LearningLayout';
 import { ProviderLogo } from './ProviderLogo';
+import { CourseProviderLink } from './LearningForms';
 
 function CourseRecommendationCard({ course, market }: { course: RecommendedCourse; market: string }) {
   const { explanation } = course;
@@ -57,9 +58,9 @@ function CourseRecommendationCard({ course, market }: { course: RecommendedCours
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-[var(--border-color)] text-sm">
-        <a href={explanation.providerUrl} className={link} target="_blank" rel="noopener noreferrer">
+        <CourseProviderLink id={course.id} href={explanation.providerUrl} className={link}>
           Opens {explanation.providerName}
-        </a>
+        </CourseProviderLink>
         <Link className={link} href={`${base}/${course.id}?market=${encodeURIComponent(market)}`}>
           Details & progress
         </Link>

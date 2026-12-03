@@ -1,4 +1,5 @@
-import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
+import { getDatabaseConnection } from '../src/server/db/connection.mjs';
 import { expect, test } from './fixtures';
 import { signInAdminUser } from './auth-helpers';
 
@@ -246,8 +247,7 @@ test('logout + browser back/forward never expose user or admin protected pages',
 test('expired session redirects to login on navigation, reload, and browser back', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-1440x900', 'Tab session isolation is viewport independent; run once.');
 
-  const dbPath = process.env.PLAYWRIGHT_TEST_DB_PATH;
-  expect(dbPath).toBeTruthy();
+  expect(process.env.TEST_DATABASE_SCHEMA).toBeTruthy();
 
   await loginUserViaUi(page, process.env.E2E_TEST_EMAIL!, process.env.E2E_TEST_PASSWORD!);
   const tabId = await getTabId(page);
@@ -257,13 +257,14 @@ test('expired session redirects to login on navigation, reload, and browser back
   await page.goto('/', { waitUntil: 'domcontentloaded' });
 
   // Expire this tab's session directly in auth_sessions
-  const db = new DatabaseSync(dbPath!);
+  const db = new pg.Client(getDatabaseConnection());
   try {
+    await db.connect();
     const expiredIso = new Date(Date.now() - 60_000).toISOString();
-    const res = db.prepare('UPDATE auth_sessions SET expires_at = ? WHERE tab_id = ?').run(expiredIso, tabId);
-    expect(res.changes).toBeGreaterThanOrEqual(1);
+    const res = await db.query('UPDATE auth_sessions SET expires_at = $1 WHERE tab_id = $2', [expiredIso, tabId]);
+    expect(res.rowCount).toBeGreaterThanOrEqual(1);
   } finally {
-    db.close();
+    await db.end();
   }
 
   // Pressing Back to /dashboard must not expose protected content; must redirect to /login

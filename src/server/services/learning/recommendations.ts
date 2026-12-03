@@ -1,4 +1,4 @@
-import type { DatabaseClient } from '../../db/adapter';
+import { getDatabaseCacheKey, type DatabaseClient } from '../../db/adapter';
 import { getDb } from '../../db';
 import { buildUnifiedStudentContext } from '../unifiedStudentContext';
 import { readCatalogBatch } from './catalog';
@@ -93,12 +93,6 @@ export function invalidateCatalogCache(): void {
 }
 registerCatalogInvalidator(invalidateCatalogCache);
 
-function dbScopeKey(db: DatabaseClient): string {
-  if (db.isPostgres) {
-    return 'pg:' + (process.env.POSTGRES_URL || 'default');
-  }
-  return 'sq:' + (process.env.PLAYWRIGHT_TEST_DB_PATH || process.env.SQLITE_PATH || 'default');
-}
 
 async function computeCatalogFingerprint(db: DatabaseClient, market: string, now: string): Promise<string> {
   const [itemAgg, srcAgg, schemaRow] = await Promise.all([
@@ -108,11 +102,9 @@ async function computeCatalogFingerprint(db: DatabaseClient, market: string, now
     db
       .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(policy_version),0) AS pv FROM learning_sources WHERE enabled=1 AND approval='approved' AND expires_at>?")
       .get(now) as Promise<{ n: number | string; pv: number | string }>,
-    db.isPostgres
-      ? (db.prepare('SELECT current_schema() AS s').get() as Promise<{ s: string }>)
-      : Promise.resolve({ s: 'main' }),
+    db.prepare('SELECT current_schema() AS s').get() as Promise<{ s: string }>,
   ]);
-  return `${dbScopeKey(db)}|${schemaRow?.s ?? 'main'}|${market}|${itemAgg?.n ?? 0}|${itemAgg?.ts ?? ''}|${srcAgg?.n ?? 0}|${srcAgg?.pv ?? 0}`;
+  return `${getDatabaseCacheKey()}|${schemaRow?.s ?? 'main'}|${market}|${itemAgg?.n ?? 0}|${itemAgg?.ts ?? ''}|${srcAgg?.n ?? 0}|${srcAgg?.pv ?? 0}`;
 }
 
 /**

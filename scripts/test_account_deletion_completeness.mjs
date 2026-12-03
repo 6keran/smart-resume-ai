@@ -1,23 +1,10 @@
+import { setupTestDb } from './testDbIsolation.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import Module from 'node:module';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
-const projectRoot = path.resolve(scriptDirectory, '..');
-const sandboxRoot = path.join(projectRoot, 'data', 'test_sandboxes');
-const databasePath = path.join(
-  sandboxRoot,
-  `account-deletion-${process.pid}-${Date.now()}.sqlite`
-);
-
-fs.mkdirSync(sandboxRoot, { recursive: true });
-
-process.env.DB_PROVIDER = 'sqlite';
+const { cleanup } = await setupTestDb();
 process.env.NODE_ENV = 'test';
-process.env.SQLITE_PATH = databasePath;
-process.env.STAGING_DB_PATH = databasePath;
 
 const originalLoad = Module._load;
 Module._load = function loadForAccountDeletionTest(id, ...args) {
@@ -27,44 +14,6 @@ Module._load = function loadForAccountDeletionTest(id, ...args) {
   }
   return originalLoad.apply(this, [id, ...args]);
 };
-
-function resolveTypeScriptModule(specifier, context, nextResolve) {
-  let candidateUrl;
-
-  if (specifier.startsWith('next/') && !path.extname(specifier)) {
-    const nextSubpath = path.join(projectRoot, 'node_modules', `${specifier}.js`);
-    if (fs.existsSync(nextSubpath)) {
-      return { shortCircuit: true, url: pathToFileURL(nextSubpath).href };
-    }
-  } else if (specifier.startsWith('@/')) {
-    candidateUrl = pathToFileURL(path.join(projectRoot, 'src', specifier.slice(2)));
-  } else if (
-    (specifier.startsWith('./') || specifier.startsWith('../')) &&
-    context.parentURL?.startsWith(pathToFileURL(projectRoot).href)
-  ) {
-    candidateUrl = new URL(specifier, context.parentURL);
-  }
-
-  if (candidateUrl) {
-    const candidatePath = fileURLToPath(candidateUrl);
-    if (!path.extname(candidatePath)) {
-      for (const extension of ['.ts', '.tsx', '.js', '.mjs']) {
-        const resolvedPath = `${candidatePath}${extension}`;
-        if (fs.existsSync(resolvedPath)) {
-          return { shortCircuit: true, url: pathToFileURL(resolvedPath).href };
-        }
-        const indexPath = path.join(candidatePath, `index${extension}`);
-        if (fs.existsSync(indexPath)) {
-          return { shortCircuit: true, url: pathToFileURL(indexPath).href };
-        }
-      }
-    }
-  }
-
-  return nextResolve(specifier, context);
-}
-
-Module.registerHooks({ resolve: resolveTypeScriptModule });
 
 function quoteIdentifier(identifier) {
   return `"${identifier.replaceAll('"', '""')}"`;
@@ -97,7 +46,7 @@ function valueForColumn(tableName, column, rowLabel, userId) {
   }
   if (columnType.includes('INT')) return rowLabel === 'target' ? 1 : 2;
   if (/REAL|FLOA|DOUB|NUM|DEC/.test(columnType)) return rowLabel === 'target' ? 1 : 2;
-  if (columnType.includes('BLOB')) return Buffer.from(uniqueLabel);
+  if (columnType === 'BYTEA') return Buffer.from(uniqueLabel);
   return uniqueLabel;
 }
 
@@ -106,6 +55,7 @@ function insertUserLinkedRow(db, tableName, columns, rowLabel, userId) {
   const learningOverrides = {
     learning_item_reports: { item_id: catalogItem, reason: 'link' },
     user_learning_tracking: { item_id: catalogItem },
+    user_learning_activity: { item_id: catalogItem, wishlisted_at: '2026-01-01T00:00:00.000Z' },
     user_external_credentials: { completed_on: '2026-01-01' },
   };
   return insertRequiredRow(db, tableName, columns, rowLabel, {
@@ -117,8 +67,7 @@ function insertRequiredRow(db, tableName, columns, rowLabel, overrides = {}) {
   const includedColumns = columns.filter(
     (column) =>
       Object.hasOwn(overrides, column.name) ||
-      Number(column.pk) > 0 ||
-      (Number(column.notnull) === 1 && column.dflt_value === null)
+      (column.required && column.column_default === null)
   );
   const columnSql = includedColumns.map((column) => quoteIdentifier(column.name)).join(', ');
   const placeholders = includedColumns.map(() => '?').join(', ');
@@ -127,7 +76,7 @@ function insertRequiredRow(db, tableName, columns, rowLabel, overrides = {}) {
     return valueForColumn(tableName, column, rowLabel, overrides.user_id);
   });
 
-  db.prepare(
+  return db.prepare(
     `INSERT INTO ${quoteIdentifier(tableName)} (${columnSql}) VALUES (${placeholders})`
   ).run(...values);
 }
@@ -135,6 +84,7 @@ function insertRequiredRow(db, tableName, columns, rowLabel, overrides = {}) {
 const requestedTables = [
   'learning_item_reports',
   'user_learning_tracking',
+  'user_learning_activity',
   'user_external_credentials',
   'career_readiness_history',
   'guided_projects',
@@ -156,7 +106,8 @@ function check(condition, message) {
 
 try {
   const dbModule = await import('../src/server/db/index.ts');
-  const { createSessionToken, deleteUserAndData, getDb } = dbModule;
+  const { deleteUserAndData, getDb, registerUser } = dbModule;
+  const { TAB_ID_HEADER, getUserTabCookieName } = await import('../src/lib/sessionAuth.ts');
   closeDb = dbModule.closeDb;
   const db = getDb();
 
@@ -169,23 +120,15 @@ try {
               'Synthetic fixture','course','pending','2026-01-01','2026-01-01');
   `);
 
-  await db.exec('PRAGMA foreign_keys = OFF;');
-
-  const targetUserId = `account-delete-target-${Date.now()}`;
   const controlUserId = `account-delete-control-${Date.now()}`;
   const targetName = `Deleted Person ${process.pid}`;
   const targetEmail = `deleted-person-${process.pid}@example.test`;
-  const targetSessionToken = createSessionToken({
-    id: targetUserId,
-    email: targetEmail,
-    role: 'USER',
+  const tabId = randomUUID();
+  const { user: { id: targetUserId }, sessionToken: targetSessionToken } = await registerUser({
+    name: targetName, email: targetEmail, password: randomUUID(), tabId,
   });
+  const headers = { [TAB_ID_HEADER]: tabId, cookie: `${getUserTabCookieName(tabId)}=${encodeURIComponent(targetSessionToken)}` };
   const now = '2026-01-01T00:00:00.000Z';
-
-  await db.prepare(`
-    INSERT INTO users (id, name, email, session_token, created_at, updated_at, last_active_at, role, is_active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 'USER', 1)
-  `).run(targetUserId, targetName, targetEmail, targetSessionToken, now, now, now);
 
   await db.prepare(`
     INSERT INTO users (id, name, email, session_token, created_at, updated_at, last_active_at, role, is_active)
@@ -201,21 +144,26 @@ try {
   );
 
   const tables = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .prepare("SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' ORDER BY name")
     .all();
   const tableColumns = new Map();
   const userLinkedTables = [];
 
   for (const { name: tableName } of tables) {
     const columns = await db
-      .prepare(`PRAGMA table_info(${quoteIdentifier(tableName)})`)
-      .all();
+      .prepare(`
+        SELECT column_name AS name, data_type AS type, is_nullable = 'NO' AS required, column_default
+        FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = ?
+        ORDER BY ordinal_position
+      `)
+      .all(tableName);
     tableColumns.set(tableName, columns);
     if (!columns.some((column) => column.name === 'user_id')) continue;
 
     userLinkedTables.push({ name: tableName, columns });
-    insertUserLinkedRow(db, tableName, columns, 'target', targetUserId);
-    insertUserLinkedRow(db, tableName, columns, 'control', controlUserId);
+    await insertUserLinkedRow(db, tableName, columns, 'target', targetUserId);
+    await insertUserLinkedRow(db, tableName, columns, 'control', controlUserId);
   }
 
   check(userLinkedTables.length > 0, 'discovered tables containing a user_id column');
@@ -263,24 +211,20 @@ try {
   for (const table of indirectlyLinkedTables) {
     const columns = tableColumns.get(table.name);
     check(Boolean(columns), `discovered indirectly linked table ${table.name}`);
-    insertRequiredRow(db, table.name, columns, 'target', {
+    await insertRequiredRow(db, table.name, columns, 'target', {
       [table.linkColumn]: table.targetParentId,
     });
-    insertRequiredRow(db, table.name, columns, 'control', {
+    await insertRequiredRow(db, table.name, columns, 'control', {
       [table.linkColumn]: table.controlParentId,
     });
   }
 
   const protectedApiRoute = await import('../src/app/api/user/my-data/route.ts');
   const authenticatedApiResponse = await protectedApiRoute.GET(
-    new Request('http://localhost/api/user/my-data', {
-      headers: { cookie: `sra_user_session=${encodeURIComponent(targetSessionToken)}` },
-    })
+    new Request('http://localhost/api/user/my-data', { headers })
   );
   check(authenticatedApiResponse.status === 200, 'old session cookie is valid before deletion');
 
-  // Exercise the same foreign key cascades as the application after legacy fixtures are in place.
-  await db.exec('PRAGMA foreign_keys = ON');
   await deleteUserAndData(targetUserId, {
     id: 'account-deletion-test-admin',
     email: 'account-deletion-admin@example.test',
@@ -315,9 +259,7 @@ try {
   }
 
   const rejectedApiResponse = await protectedApiRoute.GET(
-    new Request('http://localhost/api/user/my-data', {
-      headers: { cookie: `sra_user_session=${encodeURIComponent(targetSessionToken)}` },
-    })
+    new Request('http://localhost/api/user/my-data', { headers })
   );
   check(rejectedApiResponse.status === 401, 'old session cookie receives 401 from a protected API after deletion');
 
@@ -366,18 +308,5 @@ try {
     await closeDb();
   }
 
-  for (const filePath of [
-    databasePath,
-    `${databasePath}-wal`,
-    `${databasePath}-shm`,
-    `${databasePath}-journal`,
-  ]) {
-    const resolvedPath = path.resolve(filePath);
-    if (!resolvedPath.startsWith(`${path.resolve(sandboxRoot)}${path.sep}`)) {
-      throw new Error(`Unsafe account deletion test cleanup path: ${resolvedPath}`);
-    }
-    if (fs.existsSync(resolvedPath)) {
-      fs.rmSync(resolvedPath, { force: true });
-    }
-  }
+  await cleanup();
 }

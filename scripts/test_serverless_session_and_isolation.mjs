@@ -5,8 +5,7 @@ import fs from 'node:fs';
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('serverless_session_isolation');
+await setupTestDb();
 
 // Intercept server-only for standalone Node execution
 const origLoad = Module._load;
@@ -73,7 +72,6 @@ async function runSuite() {
 
   const {
     createSessionToken,
-    verifyAdminToken,
     verifyAdminTokenAsync,
     registerUser,
     loginUser,
@@ -202,12 +200,10 @@ async function runSuite() {
     const db = getDb();
     const nowIso = new Date().toISOString();
 
-    if (!db.isPostgres) {
-      db.prepare(`
-        INSERT INTO admin_users (id, email, password_hash, role, created_at, updated_at, is_active)
-        VALUES (?, ?, ?, 'ADMIN', ?, ?, 1)
-      `).run(testDbAdminId, testDbAdminEmail, 'salt:fakehash', nowIso, nowIso);
-    }
+    await db.prepare(`
+      INSERT INTO admin_users (id, email, password_hash, role, created_at, updated_at, is_active)
+      VALUES (?, ?, ?, 'ADMIN', ?, ?, 1)
+    `).run(testDbAdminId, testDbAdminEmail, 'salt:fakehash', nowIso, nowIso);
 
     dbAdminToken = createSessionToken({
       id: testDbAdminId,
@@ -217,18 +213,13 @@ async function runSuite() {
 
     await recordAdminLogin(testDbAdminId, dbAdminToken);
 
-    const verified = verifyAdminToken(dbAdminToken);
-    assert.ok(verified, 'Node verifyAdminToken accepted active admin');
-    assert.equal(verified.sub, testDbAdminId);
-    assert.equal(verified.role, 'ADMIN');
-
     const verifiedAsync = await verifyAdminTokenAsync(dbAdminToken);
     assert.ok(verifiedAsync, 'Node verifyAdminTokenAsync accepted active admin');
     assert.equal(verifiedAsync.sub, testDbAdminId);
 
     // Test Revocation: Once revoked, verifyAdminToken rejects immediately
     await revokeAdminSession(testDbAdminId);
-    const rejectedAfterRevoke = verifyAdminToken(dbAdminToken);
+    const rejectedAfterRevoke = await verifyAdminTokenAsync(dbAdminToken);
     assert.equal(rejectedAfterRevoke, null, 'verifyAdminToken rejects revoked session token');
   });
 
@@ -494,9 +485,6 @@ async function runSuite() {
   });
 
   await it('Privilege Boundary: User Alpha token is rejected by admin verifiers', async () => {
-    const adminCheck = verifyAdminToken(sessionAlpha);
-    assert.equal(adminCheck, null, 'verifyAdminToken strictly rejects standard user token');
-
     const adminCheckAsync = await verifyAdminTokenAsync(sessionAlpha);
     assert.equal(adminCheckAsync, null, 'verifyAdminTokenAsync strictly rejects standard user token');
   });
@@ -517,9 +505,7 @@ async function runSuite() {
     try {
       const { getDb } = await import('../src/server/db/index.ts');
       const db = getDb();
-      if (!db.isPostgres) {
-        db.prepare('DELETE FROM admin_users WHERE id = ?').run(testDbAdminId);
-      }
+      await db.prepare('DELETE FROM admin_users WHERE id = ?').run(testDbAdminId);
     } catch {
       // ignore teardown error
     }
@@ -533,5 +519,5 @@ async function runSuite() {
 
 runSuite().catch((err) => {
   console.error('Fatal Test Execution Error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

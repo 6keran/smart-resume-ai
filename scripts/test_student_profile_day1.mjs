@@ -13,10 +13,11 @@
 
 import assert from 'node:assert';
 import Module from 'node:module';
+import { randomUUID } from 'node:crypto';
+import { TAB_ID_HEADER, getUserTabCookieName } from '../src/lib/sessionAuth.ts';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('student_profile_day1');
+await setupTestDb();
 
 // Intercept server-only check for test environment
 const origLoad = Module._load;
@@ -67,21 +68,27 @@ async function main() {
 
   // Test 1: Verify student_profiles table exists
   await runTest('student_profiles table exists with proper indexes', async () => {
-    const tableInfo = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='student_profiles'").get();
+    const tableInfo = await db.prepare("SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema() AND table_name='student_profiles'").get();
     assert.ok(tableInfo, 'student_profiles table must exist');
 
-    const indexInfo = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_sp_user'").get();
+    const indexInfo = await db.prepare("SELECT indexname AS name FROM pg_indexes WHERE schemaname=current_schema() AND indexname='idx_sp_user'").get();
     assert.ok(indexInfo, 'idx_sp_user index must exist');
   });
 
   // Create isolated test users
   const emailSuffix = Date.now();
+  const tabA = randomUUID();
   const regA = await registerUser({
+    tabId: tabA,
     name: 'Alex Rivera',
     email: `day1_student_a_${emailSuffix}@campus.edu`,
     password: 'Password123!',
   });
   const userA = regA.user;
+  const headersA = {
+    [TAB_ID_HEADER]: tabA,
+    Cookie: `${getUserTabCookieName(tabA)}=${regA.sessionToken}`,
+  };
 
   const regB = await registerUser({
     name: 'Beth Chen',
@@ -267,7 +274,7 @@ async function main() {
   await runTest('Route GET /api/student/profile returns student profile for authenticated user', async () => {
     const authReq = new Request('http://localhost:3000/api/student/profile', {
       method: 'GET',
-      headers: { Cookie: `sra_user_session=${regA.sessionToken}` },
+      headers: headersA,
     });
     const res = await studentProfileGet(authReq);
     assert.strictEqual(res.status, 200);
@@ -284,7 +291,7 @@ async function main() {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        Cookie: `sra_user_session=${regA.sessionToken}`,
+        ...headersA,
       },
       body: JSON.stringify({ institution: '', degree: 'B.Tech', fieldOfStudy: 'CS', graduationYear: 2026 }),
     });
@@ -296,7 +303,7 @@ async function main() {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        Cookie: `sra_user_session=${regA.sessionToken}`,
+        ...headersA,
       },
       body: JSON.stringify({ institution: 'IIT', degree: 'B.Tech', fieldOfStudy: 'CS', graduationYear: 2085 }),
     });
@@ -310,7 +317,7 @@ async function main() {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        Cookie: `sra_user_session=${regA.sessionToken}`,
+        ...headersA,
       },
       body: JSON.stringify({
         institution: 'National University of Technology',
@@ -344,7 +351,7 @@ async function main() {
   await runTest('Route GET /api/student/readiness returns explainable readiness analysis', async () => {
     const readinessReq = new Request('http://localhost:3000/api/student/readiness', {
       method: 'GET',
-      headers: { Cookie: `sra_user_session=${regA.sessionToken}` },
+      headers: headersA,
     });
     const readinessRes = await studentReadinessGet(readinessReq);
     assert.strictEqual(readinessRes.status, 200);
@@ -360,11 +367,11 @@ async function main() {
 
   console.log(`\nResults: ${passed} passed, ${failed} failed`);
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 main().catch((err) => {
   console.error('Fatal test error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

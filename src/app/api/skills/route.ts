@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getDb } from '@/server/db/adapter';
+import { getDb } from '@/server/db';
 
 export async function GET() {
   try {

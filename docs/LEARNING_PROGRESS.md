@@ -1,5 +1,13 @@
 # Learn and certifications progress
 
+## Certifications & Learning hub · 3 December 2026
+
+The dashboard hub at `/dashboard/certifications` adds 11 official provider cards and instant course filters for price, topic, difficulty and credential evidence. Recommendations use the current career goal, résumé, ATS evidence and skills gaps from the existing career engine. My Learning shows per-account saves, self-reported completions, wishlist and recently viewed courses. [Feature and rollout notes](CERTIFICATIONS.md) · [Learning activity schema](../scripts/migrations/20261203_learning_activity.sql)
+
+The isolated production build generated **90/90** pages and included the hub route and the additive migration in its deployment trace. SQLite discovery and schema checks passed **23/23**. Account-deletion checks passed **86/86**, including removal of the deleted learner’s activity and preservation of the control learner’s activity. [Build](../test-results/certifications-hub-20261203/production-build.log) · [SQLite discovery](../test-results/certifications-hub-20261203/sqlite-discovery.log) · [Deletion](../test-results/certifications-hub-20261203/account-deletion.log)
+
+Both catalog and learning-activity scenarios passed on desktop and mobile Chromium across the focused run and the final mobile catalog rerun. The browser checks covered official links and all 11 logos, personalized results, instant filtering, persisted learning activity and account isolation. [Focused run](../test-results/certifications-hub-20261203/browser.log) · [Mobile catalog rerun](../test-results/certifications-hub-20261203/browser-mobile-final.log)
+
 ## R1 discovery expansion · 27 November 2026
 
 **Complete locally.** The directory grew from 39 offerings across five providers to **82 across seven**. R1 indexes 16 Microsoft public beginner curricula and 26 Python Software Foundation tutorials from publisher catalogs. A separate Hugging Face adapter checks the Agents Course’s free completion certificate. In total, **79 offerings are free to learn and two have verified free external certificates**. The seven combined fee and award classes were measured on both databases. [Coverage and audit](LEARNING_DISCOVERY_R1.md) · [Database measurements](../test-results/learning-r1-20261127/coverage.json)

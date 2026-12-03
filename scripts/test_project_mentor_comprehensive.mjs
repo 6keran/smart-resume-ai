@@ -2,8 +2,7 @@ import assert from 'node:assert';
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('project_mentor_comprehensive');
+await setupTestDb();
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -73,7 +72,8 @@ async function runProjectMentorValidation() {
     console.error(`\n❌ [PRE-FLIGHT ERROR] HTTP server at ${BASE_URL} is not reachable.`);
     console.error(`   To run this live HTTP test suite, ensure the Next.js server is running`);
     console.error(`   or execute the automated isolated runner: node scripts/run_live_e2e_isolated.mjs\n`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   // --------------------------------------------------------------------------
@@ -130,7 +130,8 @@ async function runProjectMentorValidation() {
   if (!userAId || !userBId) {
     console.error('\n❌ [REGISTRATION ABORT] User registration failed; user IDs are missing.');
     console.error('   Aborting further tests to prevent database writes with empty user IDs.\n');
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   // --------------------------------------------------------------------------
@@ -683,11 +684,11 @@ async function runProjectMentorValidation() {
   console.log('================================================================\n');
 
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 runProjectMentorValidation().catch((err) => {
   console.error('Fatal audit failure:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

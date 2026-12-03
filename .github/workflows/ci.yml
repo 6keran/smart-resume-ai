@@ -15,6 +15,22 @@ jobs:
     name: Lint, Test & Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sra_test
+          POSTGRES_PASSWORD: sra_test
+          POSTGRES_DB: sra_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sra_test -d sra_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://sra_test:sra_test@127.0.0.1:5432/sra_test
 
     steps:
       - name: Checkout repository
@@ -40,6 +56,11 @@ jobs:
 
       - name: Career Platform Security Suite
         run: npx tsx scripts/test_career_path_security.mjs
+
+      - name: PostgreSQL Schema and Transaction Checks
+        run: |
+          npx tsx scripts/test_postgres_parity_validation.mjs
+          npx tsx scripts/test_pg_savepoints_atomic.mjs
 
       - name: Verify Production Build
         run: npm run build

@@ -121,10 +121,6 @@ if (dbUrl && !isLocalHostname(new URL(dbUrl).hostname)) {
   }
 }
 
-// 4. DB_PROVIDER Check
-const dbProvider = process.env.DB_PROVIDER;
-console.log(`✓ DB_PROVIDER: "${dbProvider || 'sqlite (default local)'}"`);
-
 // 5. GEMINI_API_KEY Check
 const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 if (!geminiKey) {

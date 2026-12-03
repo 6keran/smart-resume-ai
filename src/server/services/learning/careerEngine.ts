@@ -1,4 +1,4 @@
-import type { DatabaseClient } from '../../db/adapter';
+import { getDatabaseCacheKey, type DatabaseClient } from '../../db/adapter';
 import { getDb } from '../../db';
 import { buildUnifiedStudentContext, type UnifiedStudentContext } from '../unifiedStudentContext';
 import { getVerifiedCatalogSnapshot, tokens, type VerifiedCatalogEntry } from './recommendations';
@@ -510,9 +510,7 @@ async function computeUserProfileFingerprint(db: DatabaseClient, userId: string)
     safeMax("SELECT COALESCE(MAX(updated_at),'') || ':' || COUNT(*) AS v FROM user_skills WHERE user_id=?"),
     safeMax("SELECT COALESCE(MAX(updated_at),'') || ':' || COUNT(*) AS v FROM guided_projects WHERE user_id=?"),
   ]);
-  const dbPart = db.isPostgres
-    ? 'pg:' + (process.env.POSTGRES_URL || '')
-    : 'sq:' + (process.env.PLAYWRIGHT_TEST_DB_PATH || process.env.SQLITE_PATH || 'default');
+  const dbPart = getDatabaseCacheKey();
   return [dbPart, tr, cr, res, ana, gol, jobs, ass, sp, sk, gp].join('|');
 }
 

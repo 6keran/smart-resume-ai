@@ -6,7 +6,7 @@ import { setupTestDb } from './testDbIsolation.mjs';
 // -----------------------------------------------------------------------------
 // 1. ISOLATED TEST SANDBOX
 // -----------------------------------------------------------------------------
-setupTestDb('resume_management_comprehensive');
+await setupTestDb();
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -88,7 +88,8 @@ async function runResumeManagementAudit() {
     console.error(`\n❌ [PRE-FLIGHT ERROR] HTTP server at ${BASE_URL} is not reachable.`);
     console.error(`   To run this live HTTP test suite, ensure the Next.js server is running`);
     console.error(`   or execute the automated isolated runner: node scripts/run_live_e2e_isolated.mjs\n`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const timestamp = Date.now();
@@ -801,5 +802,5 @@ High Frequency Trading Backtester
 
 runResumeManagementAudit().catch((err) => {
   console.error('\n❌ Resume management audit encountered fatal error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

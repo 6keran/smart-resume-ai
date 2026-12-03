@@ -10,6 +10,7 @@ import { base, input, learningUser, LearningNav, link, OfferFacts, panel } from 
 import { CareerRecommendationsView } from './CareerRecommendationsView';
 import { CertificationProvidersSection } from './CertificationProvidersSection';
 import { ProviderLogo } from './ProviderLogo';
+import { CourseProviderLink } from './LearningForms';
 import StudyResources from './StudyResources';
 
 type SelectFilter = [name: string, label: string, options: [string, string][]];
@@ -264,7 +265,7 @@ export default async function CoursesPage({searchParams}:{searchParams:Promise<R
                 {item.reason && <p className="text-sm font-medium text-[var(--accent)]">{item.reason}</p>}
                 {!!item.skills.length && <p className="text-sm">Skills: {item.skills.slice(0, 8).join(', ')}</p>}
                 <p className="text-xs text-[var(--text-secondary)]">Checked {item.lastVerifiedAt.slice(0, 10)} · {item.details.attribution || item.attribution}</p>
-                <a href={item.url} className={link} target="_blank" rel="noopener noreferrer">Opens {item.provider}</a>
+                <CourseProviderLink id={item.id} href={item.url} className={link}>Opens {item.provider}</CourseProviderLink>
               </article>
             ))}
           </div>

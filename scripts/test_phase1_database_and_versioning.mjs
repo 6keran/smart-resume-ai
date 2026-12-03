@@ -3,7 +3,7 @@
  * 
  * Verifies all Phase 1 requirements:
  * 1. Migration idempotency (runs multiple times with 0 errors)
- * 2. SQLite / PostgreSQL compatibility and SQL translation
+ * 2. PostgreSQL schema and parameter binding
  * 3. Preservation of existing database tables and user data (zero data loss)
  * 4. User ownership isolation across all operations (view, save, restore)
  * 5. Monotonic version numbering and descending order (newest first)
@@ -15,8 +15,7 @@
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('phase1_database_versioning');
+await setupTestDb();
 
 // Intercept server-only check for test environment
 const origLoad = Module._load;
@@ -91,20 +90,20 @@ async function runSuite() {
   );
 
   // Verify resume_versions and columns exist in DB
-  const tableCheck = await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='resume_versions'").get();
+  const tableCheck = await db.prepare("SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema() AND table_name='resume_versions'").get();
   assert(Boolean(tableCheck?.name === 'resume_versions'), 'Table resume_versions exists in database');
 
-  const indexCheck = await db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_resume_ver_unique'").get();
+  const indexCheck = await db.prepare("SELECT indexname AS name FROM pg_indexes WHERE schemaname=current_schema() AND indexname='idx_resume_ver_unique'").get();
   assert(Boolean(indexCheck?.name === 'idx_resume_ver_unique'), 'Unique index idx_resume_ver_unique exists in database');
 
   // -------------------------------------------------------------
-  // Test 3: SQLite / PostgreSQL syntax compatibility
+  // Test 3: PostgreSQL parameter binding
   // -------------------------------------------------------------
-  const testSql = 'INSERT OR IGNORE INTO resume_versions (id, user_id, resume_id, version_number) VALUES (?, ?, ?, ?)';
+  const testSql = 'INSERT INTO resume_versions (id, user_id, resume_id, version_number) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING';
   const pgSql = toPostgresSql(testSql);
   assert(
     pgSql.includes('$1') && pgSql.includes('$4') && pgSql.includes('ON CONFLICT DO NOTHING'),
-    `toPostgresSql correctly converts placeholders (? -> $1..$4) and conflict clauses: "${pgSql}"`
+    `toPostgresSql correctly converts placeholders (? -> $1..$4) in PostgreSQL SQL: "${pgSql}"`
   );
 
   // -------------------------------------------------------------
@@ -328,5 +327,5 @@ async function runSuite() {
 
 runSuite().catch((err) => {
   console.error('\n[PHASE 1 SUITE FAILED]:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

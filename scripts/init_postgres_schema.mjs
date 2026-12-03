@@ -11,11 +11,14 @@
  */
 
 import { SEED_COURSES } from '../src/server/db/checklists.mjs';
+import { SEED_SKILLS, INITIAL_ASSESSMENT_QUESTIONS } from '../src/server/db/seedQuestions.mjs';
+import { getPostgresUrl } from '../src/server/db/connection.mjs';
 import pg from 'pg';
 import { learningTableDefinitions } from '../src/server/db/learningSchema.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { assertStagingTargetSafe, verifyDatabaseIdentity, maskDatabaseUrl } from './dbSecurityGate.mjs';
 
 const { Client } = pg;
@@ -41,16 +44,6 @@ function loadEnv() {
   }
 }
 
-loadEnv();
-
-const postgresUrl = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.NEON_DATABASE_URL;
-
-if (!postgresUrl) {
-  console.error('\n❌ ERROR: POSTGRES_URL or DATABASE_URL environment variable is required.');
-  console.error('\nUsage:');
-  console.error('  POSTGRES_URL="postgresql://user:pass@ep-pooler.region.neon.tech/neondb?sslmode=require" npm run db:init:postgres\n');
-  process.exit(1);
-}
 
 const TABLE_SCHEMAS = [
   {
@@ -698,44 +691,46 @@ const TABLE_SCHEMAS = [
       CREATE INDEX IF NOT EXISTS idx_uis_user ON user_interview_sessions(user_id);
     `,
   },
-  ...learningTableDefinitions(),
+  {
+    name: 'auth_sessions',
+    sql: `
+      CREATE TABLE IF NOT EXISTS auth_sessions (
+        id TEXT PRIMARY KEY,
+        actor_type TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        tab_id TEXT NOT NULL,
+        token_hash TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL,
+        last_active_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_auth_sessions_actor ON auth_sessions(actor_type, actor_id);
+      CREATE INDEX IF NOT EXISTS idx_auth_sessions_tab ON auth_sessions(actor_type, tab_id);
+      CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token_hash);
+    `,
+  },
 ];
 
-async function initSchema() {
-  // 1. Strict pre-connection target validation (runs before opening any socket)
-  let target;
+function skillSlug(name) {
+  return name === 'C#' ? 'c-sharp' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+}
+
+export async function initializePostgresSchema(
+  client,
+  { adminEmail = '', adminPassword, report = () => {} } = {},
+) {
+  const tables = [...TABLE_SCHEMAS, ...learningTableDefinitions()];
+  await client.query('BEGIN');
   try {
-    target = assertStagingTargetSafe(postgresUrl, { actionDescription: 'schema initialization' });
-  } catch (err) {
-    console.error(`\n❌ ${err.message}\n`);
-    process.exit(1);
-  }
-
-  const client = new Client({
-    connectionString: postgresUrl,
-    ssl: target.isLocal ? false : true,
-  });
-
-  try {
-    await client.connect();
-
-    // 2. Independent post-connection database identity verification
-    const identity = await verifyDatabaseIdentity(client);
-
-    console.log('================================================================');
-    console.log('SMART RESUME AI: IDEMPOTENT POSTGRESQL SCHEMA INITIALIZER');
-    console.log('================================================================');
-    console.log(`Target: ${target.maskedUrl}`);
-    console.log(`Verified DB Identity: Database="${identity.database}" | User="${identity.user}" | IP="${identity.serverIp}"`);
-    console.log('Mode: Safe DDL (CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS)\n');
-
-    for (const t of TABLE_SCHEMAS) {
-      await client.query(t.sql);
-      console.log(`✓ Table and indexes ensured: ${t.name}`);
+    for (const table of tables) {
+      await client.query(table.sql);
+      report(`Ensured table and indexes: ${table.name}`);
     }
 
     const columnReconciliations = [
       fs.readFileSync(new URL('./migrations/20261127_learning_postgres_compat.sql', import.meta.url), 'utf8'),
+      fs.readFileSync(new URL('./migrations/20261203_job_search_history.sql', import.meta.url), 'utf8'),
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS resume_id TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS applied_confirmed_at TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS cover_letter TEXT',
@@ -775,79 +770,104 @@ async function initSchema() {
     for (const ddl of columnReconciliations) {
       await client.query(ddl);
     }
-    console.log('\n✓ Column reconciliations completed.');
 
-    // Idempotent initial seed data for fresh PostgreSQL setup
-    const defaultSkills = [
-      { name: 'Python', category: 'Programming', description: 'Core Python, data structures, OOP, list comprehensions, generators, and standard library.' },
-      { name: 'React', category: 'Frontend', description: 'Component lifecycle, hooks (useState, useEffect, useMemo), virtual DOM, and modern React patterns.' },
-      { name: 'SQL', category: 'Database', description: 'Relational querying, JOINs, indexing, grouping, aggregations, subqueries, and transactions.' },
-      { name: 'JavaScript', category: 'Programming', description: 'Event loop, closures, promises, async/await, prototypes, and ES6+ syntax.' },
-      { name: 'TypeScript', category: 'Programming', description: 'Static typing, generics, interfaces, union types, utility types, and type narrowing.' },
-      { name: 'AWS', category: 'Cloud & DevOps', description: 'EC2, S3, IAM roles, Lambda serverless, VPC networking, CloudFront, and RDS.' },
-      { name: 'Git', category: 'Cloud & DevOps', description: 'Branching, rebasing, merge conflicts, commits, staging area, stashes, and cherry-picking.' },
-      { name: 'Machine Learning', category: 'AI / Data', description: 'Supervised vs unsupervised learning, loss functions, overfitting, regularization, evaluation metrics.' },
-      { name: 'Java', category: 'Programming', description: 'JVM architecture, memory management, OOP, multithreading, and Java Collections Framework.' },
-      { name: 'C++', category: 'Programming', description: 'Memory management, pointers, RAII, templates, STL containers, and virtual functions.' },
-      { name: 'C#', category: 'Programming', description: '.NET runtime, LINQ, async/await, memory allocation, interfaces, and dependency injection.' },
-      { name: 'Data Analysis', category: 'AI / Data', description: 'Pandas, NumPy, data cleaning, exploratory data analysis, statistics, and visualization.' },
-    ];
-
-    {
-      const now = new Date().toISOString();
-      for (const s of defaultSkills) {
-        const slug = s.name === 'C#' ? 'c-sharp' : s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-        await client.query(
-          `INSERT INTO skills_catalog (id, name, slug, category, description, is_active, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, 1, $6, $6) ON CONFLICT (name) DO NOTHING`,
-          [`skl_${slug}`, s.name, slug, s.category, s.description, now]
-        );
-        await client.query(
-          `INSERT INTO assessment_configs (id, skill_slug, questions_count, pass_percentage, time_limit_minutes, created_at, updated_at)
-           VALUES ($1, $2, 10, 70, 20, $3, $3) ON CONFLICT (skill_slug) DO NOTHING`,
-          [`cfg_${slug}`, slug, now]
-        );
-      }
-      console.log(`✓ Default skills catalog seeded (${defaultSkills.length} skills).`);
+    const now = new Date().toISOString();
+    for (const skill of SEED_SKILLS) {
+      const slug = skillSlug(skill.name);
+      await client.query(
+        `INSERT INTO skills_catalog (id, name, slug, category, description, is_active, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, 1, $6, $6) ON CONFLICT DO NOTHING`,
+        [`skl_${slug}`, skill.name, slug, skill.category, skill.description, now],
+      );
+      await client.query(
+        `INSERT INTO assessment_configs (id, skill_slug, questions_count, pass_percentage, time_limit_minutes, created_at, updated_at)
+         VALUES ($1, $2, 10, 70, 20, $3, $3) ON CONFLICT (skill_slug) DO NOTHING`,
+        [`cfg_${slug}`, slug, now],
+      );
     }
 
-    {
-      const now = new Date().toISOString();
-      for (const c of SEED_COURSES) {
-        await client.query(
-          `INSERT INTO courses (id, slug, title, category, description, total_lessons, duration_minutes, level, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,
-          [c.id, c.slug, c.title, c.category, c.description, c.totalLessons, c.durationMinutes, c.level, now]
-        );
-      }
-      console.log(`✓ Default career courses seeded (${SEED_COURSES.length} courses).`);
+    const questions = INITIAL_ASSESSMENT_QUESTIONS.map((question, index) => {
+      const slug = skillSlug(question.skill);
+      return {
+        ...question,
+        id: `qst_${slug}_${index + 1}`,
+        skill_slug: slug,
+        options_json: JSON.stringify(question.options),
+        correct_answer: `Option ${String.fromCharCode(65 + question.correct_answer_index)}`,
+      };
+    });
+    await client.query(
+      `INSERT INTO assessment_questions (
+         id, skill_slug, skill_name, question_text, question_type, difficulty, options_json,
+         correct_answer, explanation, time_limit_seconds, is_active, is_deleted, created_at, updated_at
+       )
+       SELECT id, skill_slug, skill, question_text, question_type, difficulty, options_json,
+              correct_answer, explanation, 120, 1, 0, $2, $2
+       FROM json_to_recordset($1::json) AS q(
+         id text, skill_slug text, skill text, question_text text, question_type text,
+         difficulty text, options_json text, correct_answer text, explanation text
+       )
+       WHERE NOT EXISTS (SELECT 1 FROM assessment_questions)
+       ON CONFLICT (id) DO NOTHING`,
+      [JSON.stringify(questions), now],
+    );
+
+    for (const c of SEED_COURSES) {
+      await client.query(
+        `INSERT INTO courses (id, slug, title, category, description, total_lessons, duration_minutes, level, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,
+        [c.id, c.slug, c.title, c.category, c.description, c.totalLessons, c.durationMinutes, c.level, now]
+      );
     }
 
-    const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-    const adminPass = process.env.ADMIN_PASSWORD;
-    if (adminEmail && adminPass) {
-      const adminCheck = await client.query('SELECT id FROM admin_users WHERE LOWER(email) = $1', [adminEmail]);
-      if (adminCheck.rows.length === 0) {
-        const salt = crypto.randomBytes(16).toString('hex');
-        const hash = crypto.scryptSync(adminPass, salt, 64).toString('hex');
-        const storedHash = `${salt}:${hash}`;
-        const now = new Date().toISOString();
-        await client.query(
-          `INSERT INTO admin_users (id, email, password_hash, role, created_at, updated_at, is_active)
-           VALUES ($1, $2, $3, 'ADMIN', $4, $5, 1) ON CONFLICT (email) DO NOTHING`,
-          [`adm_${Date.now()}`, adminEmail, storedHash, now, now]
-        );
-        console.log(`✓ Default admin account seeded for ${adminEmail}.`);
-      }
+    const email = adminEmail.trim().toLowerCase();
+    if (email && adminPassword) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = crypto.scryptSync(adminPassword, salt, 64).toString('hex');
+      await client.query(
+        `INSERT INTO admin_users (id, email, password_hash, role, created_at, updated_at, is_active)
+         SELECT $1, $2, $3, 'ADMIN', $4, $4, 1
+         WHERE NOT EXISTS (SELECT 1 FROM admin_users WHERE LOWER(email) = $2)
+         ON CONFLICT (email) DO NOTHING`,
+        [`adm_${crypto.randomUUID()}`, email, `${salt}:${hash}`, now],
+      );
     }
 
-    console.log(`\n🎉 SUCCESS: All ${TABLE_SCHEMAS.length} tables and schemas initialized in PostgreSQL.`);
-  } catch (err) {
-    console.error('Schema initialization error:', err.message);
-    process.exit(1);
+    await client.query('COMMIT');
+    return tables.length;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
+async function main() {
+  loadEnv();
+  const postgresUrl = getPostgresUrl();
+  const target = assertStagingTargetSafe(postgresUrl, { actionDescription: 'schema initialization' });
+  const client = new Client({
+    connectionString: postgresUrl,
+    ssl: !target.isLocal,
+    connectionTimeoutMillis: 10_000,
+  });
+  try {
+    await client.connect();
+    const identity = await verifyDatabaseIdentity(client);
+    console.log(`Initializing PostgreSQL database "${identity.database}" at ${target.maskedUrl}`);
+    const count = await initializePostgresSchema(client, {
+      adminEmail: process.env.ADMIN_EMAIL,
+      adminPassword: process.env.ADMIN_PASSWORD,
+      report: console.log,
+    });
+    console.log(`Initialized ${count} PostgreSQL tables and their indexes.`);
   } finally {
     await client.end();
   }
 }
 
-initSchema();
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch(error => {
+    console.error('Schema initialization failed:', error.message);
+    process.exitCode = 1;
+  });
+}

@@ -1,31 +1,12 @@
+import { setupTestDb } from './testDbIsolation.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { createServer } from 'node:http';
 import Module from 'node:module';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
-const projectRoot = path.resolve(scriptDirectory, '..');
-const sandboxRoot = path.join(projectRoot, 'data', 'test_sandboxes');
-const databasePath = path.join(
-  sandboxRoot,
-  `account-deletion-session-${process.pid}-${Date.now()}.sqlite`
-);
-
-fs.mkdirSync(sandboxRoot, { recursive: true });
-
+const { cleanup } = await setupTestDb();
+process.env.NODE_ENV = 'production';
 process.env.ADMIN_SESSION_SECRET = 'account-deletion-session-test-secret-at-least-32-characters';
 process.env.SESSION_SECRET = process.env.ADMIN_SESSION_SECRET;
-process.env.DB_PROVIDER = 'sqlite';
-process.env.PLAYWRIGHT_TEST = '1';
-process.env.PLAYWRIGHT_TEST_DB_PATH = databasePath;
-process.env.SQLITE_PATH = databasePath;
-process.env.STAGING_DB_PATH = databasePath;
-process.env.DATABASE_URL = '';
-process.env.POSTGRES_URL = '';
-process.env.FORCE_POSTGRES = '';
-process.env.NODE_ENV = 'production';
 process.env.NEXT_TELEMETRY_DISABLED = '1';
 
 const originalLoad = Module._load;
@@ -36,37 +17,6 @@ Module._load = function loadForAccountDeletionSessionTest(id, ...args) {
   }
   return originalLoad.apply(this, [id, ...args]);
 };
-
-Module.registerHooks({
-  resolve(specifier, context, nextResolve) {
-    let candidateUrl;
-    if (specifier.startsWith('@/')) {
-      candidateUrl = pathToFileURL(path.join(projectRoot, 'src', specifier.slice(2)));
-    } else if (
-      (specifier.startsWith('./') || specifier.startsWith('../')) &&
-      context.parentURL?.startsWith(pathToFileURL(projectRoot).href)
-    ) {
-      candidateUrl = new URL(specifier, context.parentURL);
-    }
-
-    if (candidateUrl) {
-      const candidatePath = fileURLToPath(candidateUrl);
-      if (!path.extname(candidatePath)) {
-        for (const extension of ['.ts', '.tsx', '.js', '.mjs']) {
-          const resolvedPath = `${candidatePath}${extension}`;
-          if (fs.existsSync(resolvedPath)) {
-            return { shortCircuit: true, url: pathToFileURL(resolvedPath).href };
-          }
-          const indexPath = path.join(candidatePath, `index${extension}`);
-          if (fs.existsSync(indexPath)) {
-            return { shortCircuit: true, url: pathToFileURL(indexPath).href };
-          }
-        }
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
 
 async function reservePort() {
   const probe = createServer();
@@ -161,23 +111,5 @@ try {
     await closeDb();
   }
 
-  for (const filePath of [
-    databasePath,
-    `${databasePath}-wal`,
-    `${databasePath}-shm`,
-    `${databasePath}-journal`,
-  ]) {
-    const resolvedPath = path.resolve(filePath);
-    if (!resolvedPath.startsWith(`${path.resolve(sandboxRoot)}${path.sep}`)) {
-      throw new Error(`Unsafe account deletion session test cleanup path: ${resolvedPath}`);
-    }
-    if (fs.existsSync(resolvedPath)) {
-      try {
-        fs.rmSync(resolvedPath, { force: true });
-      } catch (error) {
-        if (error?.code !== 'EPERM') throw error;
-        console.log(`[INFO] Deferred sandbox cleanup until process exit: ${resolvedPath}`);
-      }
-    }
-  }
+  await cleanup();
 }

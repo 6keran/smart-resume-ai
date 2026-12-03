@@ -18,7 +18,7 @@ import assert from 'node:assert';
 import { setupTestDb } from './testDbIsolation.mjs';
 
 // Setup isolated test database sandbox
-setupTestDb('unified_student_context');
+await setupTestDb();
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -73,7 +73,7 @@ async function run() {
   // --- 1. Fixture Creation for Student A ---
   const userAId = `usr_test_usc_${Date.now()}_a`;
   const userAEmail = `alex_${Date.now()}@example.com`;
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO users (id, name, email, session_token, created_at, updated_at, last_active_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(userAId, 'Alex Rivera', userAEmail, `tok_a_${Date.now()}`, now, now, now);
@@ -186,7 +186,7 @@ async function run() {
   });
 
   // Assessments in database
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO assessments (id, user_id, visitor_id, skill, score, total_questions, passed, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
@@ -317,7 +317,7 @@ async function run() {
   console.log('\n--- 5. Verifying Multi-Tenant Student Data Isolation ---');
   const userBId = `usr_test_usc_${Date.now()}_b`;
   const userBEmail = `jordan_${Date.now()}@example.com`;
-  db.prepare(`
+  await db.prepare(`
     INSERT INTO users (id, name, email, session_token, created_at, updated_at, last_active_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(userBId, 'Jordan Lee', userBEmail, `tok_b_${Date.now()}`, now, now, now);
@@ -337,11 +337,11 @@ async function run() {
   console.log('======================================================\n');
 
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 run().catch((err) => {
   console.error('\n❌ Fatal error during test execution:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

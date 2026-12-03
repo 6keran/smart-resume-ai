@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import Module from 'node:module';
+import { randomUUID } from 'node:crypto';
+import { TAB_ID_HEADER, getUserTabCookieName } from '../src/lib/sessionAuth.ts';
 import { setupTestDb } from './testDbIsolation.mjs';
 
 // Intercept Next server-only marker so App Router route handlers can be imported under tsx
@@ -10,8 +12,8 @@ Module._load = function patchedLoad(request, parent, isMain) {
 };
 
 async function run() {
-  const { isolatedDbPath, cleanup } = setupTestDb('career_path_security');
-  console.log(`[Security Test] Using isolated SQLite DB: ${isolatedDbPath}`);
+  const { schema, cleanup } = await setupTestDb();
+  console.log(`[Security Test] Using isolated PostgreSQL schema: ${schema}`);
 
   let passed = 0;
   let failed = 0;
@@ -38,21 +40,29 @@ async function run() {
     const onboardingSkipRoute = await import('../src/app/api/onboarding/skip/route.ts');
     const parseResumeRoute = await import('../src/app/api/onboarding/parse-resume/route.ts');
 
+    const tabA = randomUUID();
+    const tabB = randomUUID();
     const regA = await dbMod.registerUser({
       name: 'Security User A',
       email: `sec-user-a-${Date.now()}@example.invalid`,
       password: 'PasswordA123!',
+      tabId: tabA,
     });
     const regB = await dbMod.registerUser({
       name: 'Security User B',
       email: `sec-user-b-${Date.now()}@example.invalid`,
       password: 'PasswordB123!',
+      tabId: tabB,
     });
     const userA = { ...regA.user, sessionToken: regA.sessionToken };
     const userB = { ...regB.user, sessionToken: regB.sessionToken };
 
-    const cookieA = `sra_user_session=${encodeURIComponent(userA.sessionToken)}`;
-    const cookieB = `sra_user_session=${encodeURIComponent(userB.sessionToken)}`;
+    const authHeaders = (tabId, token) => ({
+      [TAB_ID_HEADER]: tabId,
+      cookie: `${getUserTabCookieName(tabId)}=${encodeURIComponent(token)}`,
+    });
+    const headersA = authHeaders(tabA, userA.sessionToken);
+    const headersB = authHeaders(tabB, userB.sessionToken);
 
     // Seed private data on User B
     await dbMod.upsertStudentProfile(userB.id, {
@@ -117,7 +127,7 @@ async function run() {
     await check('User A cannot read or export User B profile, targetRole, or skills', async () => {
       const readRes = await myDataRoute.GET(
         new Request(`http://localhost/api/user/my-data?userId=${userB.id}`, {
-          headers: { cookie: cookieA },
+          headers: headersA,
         })
       );
       assert.equal(readRes.status, 200);
@@ -129,7 +139,7 @@ async function run() {
 
       const exportRes = await exportRoute.GET(
         new Request(`http://localhost/api/user/my-data/export?userId=${userB.id}`, {
-          headers: { cookie: cookieA },
+          headers: headersA,
         })
       );
       assert.equal(exportRes.status, 200);
@@ -143,7 +153,7 @@ async function run() {
       // User A checks User B's roleSlug progress — must see empty array
       const progResA = await roadmapProgressRoute.GET(
         new Request(`http://localhost/api/career/roadmap/progress?roleSlug=data-analyst&userId=${userB.id}`, {
-          headers: { cookie: cookieA },
+          headers: headersA,
         })
       );
       assert.equal(progResA.status, 200);
@@ -154,7 +164,7 @@ async function run() {
       const postProgA = await roadmapProgressRoute.POST(
         new Request('http://localhost/api/career/roadmap/progress', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', cookie: cookieA },
+          headers: { 'Content-Type': 'application/json', ...headersA },
           body: JSON.stringify({
             userId: userB.id,
             roleSlug: 'data-analyst',
@@ -171,7 +181,7 @@ async function run() {
       const delResA = await myDataRoute.DELETE(
         new Request(`http://localhost/api/user/my-data?userId=${userB.id}`, {
           method: 'DELETE',
-          headers: { 'Content-Type': 'application/json', cookie: cookieA },
+          headers: { 'Content-Type': 'application/json', ...headersA },
           body: JSON.stringify({ confirm: 'CLEAR', userId: userB.id }),
         })
       );
@@ -179,7 +189,7 @@ async function run() {
 
       // Verify User B's data and roadmap progress remain completely intact
       const readResB = await myDataRoute.GET(
-        new Request('http://localhost/api/user/my-data', { headers: { cookie: cookieB } })
+        new Request('http://localhost/api/user/my-data', { headers: headersB })
       );
       const jsonB = await readResB.json();
       assert.equal(jsonB.goalSet, true);
@@ -189,7 +199,7 @@ async function run() {
 
       const progResB = await roadmapProgressRoute.GET(
         new Request('http://localhost/api/career/roadmap/progress?roleSlug=data-analyst', {
-          headers: { cookie: cookieB },
+          headers: headersB,
         })
       );
       const progJsonB = await progResB.json();
@@ -201,14 +211,14 @@ async function run() {
     // 4. Null vs empty-string targetRole consistency when cleared
     await check('Cleared targetRole returns null in /api/user/my-data and /api/onboarding with goalSet: false', async () => {
       const resMyData = await myDataRoute.GET(
-        new Request('http://localhost/api/user/my-data', { headers: { cookie: cookieA } })
+        new Request('http://localhost/api/user/my-data', { headers: headersA })
       );
       const d1 = await resMyData.json();
       assert.equal(d1.goalSet, false);
       assert.equal(d1.targetRole, null);
 
       const resOnboarding = await onboardingRoute.GET(
-        new Request('http://localhost/api/onboarding', { headers: { cookie: cookieA } })
+        new Request('http://localhost/api/onboarding', { headers: headersA })
       );
       const d2 = await resOnboarding.json();
       assert.equal(d2.goalSet, false);
@@ -226,7 +236,7 @@ async function run() {
       const resTooBig = await parseResumeRoute.POST(
         new Request('http://localhost/api/onboarding/parse-resume', {
           method: 'POST',
-          headers: { cookie: cookieA, 'x-forwarded-for': '203.0.113.10' },
+          headers: { ...headersA, 'x-forwarded-for': '203.0.113.10' },
           body: formTooBig,
         })
       );
@@ -240,7 +250,7 @@ async function run() {
       const resExe = await parseResumeRoute.POST(
         new Request('http://localhost/api/onboarding/parse-resume', {
           method: 'POST',
-          headers: { cookie: cookieA, 'x-forwarded-for': '203.0.113.10' },
+          headers: { ...headersA, 'x-forwarded-for': '203.0.113.10' },
           body: formExe,
         })
       );
@@ -252,7 +262,7 @@ async function run() {
       const resFakePdf = await parseResumeRoute.POST(
         new Request('http://localhost/api/onboarding/parse-resume', {
           method: 'POST',
-          headers: { cookie: cookieA, 'x-forwarded-for': '203.0.113.10' },
+          headers: { ...headersA, 'x-forwarded-for': '203.0.113.10' },
           body: formFakePdf,
         })
       );
@@ -272,7 +282,7 @@ async function run() {
         const okRes = await parseResumeRoute.POST(
           new Request('http://localhost/api/onboarding/parse-resume', {
             method: 'POST',
-            headers: { cookie: cookieA, 'x-forwarded-for': '203.0.113.10' },
+            headers: { ...headersA, 'x-forwarded-for': '203.0.113.10' },
             body: formOk,
           })
         );
@@ -287,7 +297,7 @@ async function run() {
       const limitedRes = await parseResumeRoute.POST(
         new Request('http://localhost/api/onboarding/parse-resume', {
           method: 'POST',
-          headers: { cookie: cookieA, 'x-forwarded-for': '203.0.113.10' },
+          headers: { ...headersA, 'x-forwarded-for': '203.0.113.10' },
           body: formLimited,
         })
       );
@@ -304,5 +314,5 @@ async function run() {
 
 run().catch((err) => {
   console.error(err);
-  process.exit(1);
+  process.exitCode = 1;
 });

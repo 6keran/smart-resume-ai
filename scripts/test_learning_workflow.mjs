@@ -1,9 +1,8 @@
-// Uses an empty local SQLite file or the disposable, loopback-only discovery_fixture database.
+// Uses a disposable PostgreSQL schema for the workflow fixtures.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync } from 'node:fs';
 import { mock } from 'node:test';
+import { setupTestDb } from './testDbIsolation.mjs';
 import snapshot from '../src/server/services/learning/providers/pilot.json' with { type:'json' };
 import catalogs from '../src/server/services/learning/providers/catalogSources.json' with {type:'json'};
 import catalogSnapshot from '../src/server/services/learning/providers/catalogSnapshot.json' with {type:'json'};
@@ -14,17 +13,8 @@ const additions=Object.values(catalogSnapshot).flat().filter(item=>item.state===
 // Exercise the bundled observations as of their review. Real expiry remains enforced by the application.
 const reviewTime=Math.max(...[...original.flatMap(s=>s.items),...additions].map(item=>Date.parse(item.checkedAt)));
 mock.timers.enable({apis:['Date'],now:reviewTime+1000});
-const port=process.argv[2]==='--postgres-port'?Number(process.argv[3]):null;
-if(port!==null){
-  assert.ok(Number.isInteger(port)&&port>0&&port<65536);
-  process.env.POSTGRES_URL='postgresql://discovery_fixture:synthetic_fixture@127.0.0.1:'+port+'/discovery_fixture';
-  process.env.DB_PROVIDER='postgres';process.env.PLAYWRIGHT_TEST='0';
-}else{
-  assert.equal(process.argv.length,2);
-  const root=path.resolve('data/test_sandboxes');mkdirSync(root,{recursive:true});
-  const dbPath=path.join(mkdtempSync(path.join(root,'workflow-')),'fixture.sqlite');
-  Object.assign(process.env,{PLAYWRIGHT_TEST:'1',DB_PROVIDER:'sqlite',PLAYWRIGHT_TEST_DB_PATH:dbPath,SQLITE_PATH:dbPath,STAGING_DB_PATH:dbPath});
-}
+const { schema, cleanup } = await setupTestDb();
+
 const {getDb,closeDb,createJobApplication,getUserCareerDataSnapshot,saveResumeVersion,submitAssessmentAttempt,updateUserCourseProgress}=await import('../src/server/db/index.ts');
 const {searchLearning}=await import('../src/server/services/learning/recommendations.ts');
 const {personalLibrary,changeTracking,recordCredential,resumeCredential}=await import('../src/server/services/learning/personal.ts');
@@ -36,8 +26,7 @@ let passed=0,item,credential,resume;
 async function test(label,fn){await fn();console.log('PASS',++passed,label);}
 async function searchAll(u,p){const out=[];let after=null;do{const sp=new URLSearchParams(p);if(after)sp.set('after',after);const res=await searchLearning(u,sp);out.push(...res.items);after=res.next;}while(after);return out;}
 try{
-  if(port)assert.equal((await one('SELECT current_database() AS n')).n,'discovery_fixture');
-  else assert.equal((await one('PRAGMA database_list')).file,process.env.SQLITE_PATH);
+  assert.equal((await one('SELECT current_schema() AS name')).name, schema);
   for(const id of [owner,other]) await run('INSERT INTO users (id,name,session_token,created_at,updated_at,last_active_at) VALUES (?,?,?,?,?,?)',id,'Synthetic learning test',id,stamp,stamp,stamp);
   await test('the same six study checklists are available and progress is bounded',async()=>{
     const rows=await db.prepare('SELECT id,slug,total_lessons FROM courses ORDER BY id').all();
@@ -217,5 +206,5 @@ try{
     const st=await catalogStatus(db,{now:new Date().toISOString()});
     assert.equal(st.totals.verifiedItems,original.flatMap(s=>s.items).length+additions.length);
   });
-  console.log((port?'PostgreSQL':'SQLite')+' learning workflow: '+passed+' groups passed.');
-}finally{await closeDb();mock.timers.reset();}
+  console.log('PostgreSQL learning workflow: '+passed+' groups passed.');
+}finally{await closeDb();mock.timers.reset();await cleanup();}

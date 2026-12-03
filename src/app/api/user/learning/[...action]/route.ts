@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '@/server/db';
 import { learningRequest,learningBody } from '@/server/services/learning/http';
-import { changeTracking,recordCredential,resumeCredential,personalLibrary,LearningError,field } from '@/server/services/learning/personal';
+import { changeLearningActivity,changeTracking,recordCredential,resumeCredential,personalLibrary,LearningError,field } from '@/server/services/learning/personal';
 import { searchLearning } from '@/server/services/learning/recommendations';
 import { generateCareerLearningPlan } from '@/server/services/learning/careerEngine';
 import { readVerifiedItem } from '@/server/services/learning/catalog';
@@ -13,12 +13,13 @@ export function GET(req:Request,ctx:Context){return learningRequest(req,async us
     if(params.get('mode')==='career')return generateCareerLearningPlan(user,{market:params.get('market')||'GLOBAL',includeCompleted:params.get('includeCompleted')==='1'});
     return searchLearning(user,params,true);
   }
-  if(action.length===1 && ['tracking','credentials','library'].includes(action[0]))return personalLibrary(getDb(),user);
+  if(action.length===1 && ['tracking','credentials','library'].includes(action[0]))return personalLibrary(getDb(),user,{includeActivity:action[0]==='library'});
   throw new LearningError('Unknown learning resource.',404);
 });}
 export function POST(req:Request,ctx:Context){return learningRequest(req,async user=>{
   const path=(await ctx.params).action.join('/'),body=await learningBody(req);
   if(path==='tracking')return changeTracking(user,body);
+  if(path==='activity')return changeLearningActivity(user,body);
   if(path==='credentials')return recordCredential(user,body);
   if(path==='credentials/resume')return resumeCredential(user,body);
   if(path==='reports'){

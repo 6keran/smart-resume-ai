@@ -34,7 +34,7 @@ async function review(form:FormData) {
       const expiry=new Date(String(form.get('expiresOn'))+'T00:00:00Z').toISOString();
       if(!await approveSource(tx,id,version,policy,expiry,now)) throw Error('Source policy changed. Review again.');
     }else if(action==='publish'){
-      const src=await tx.prepare("SELECT s.*,p.name FROM learning_sources s JOIN learning_providers p ON p.id=s.provider_id WHERE s.id=? AND s.enabled=1 AND s.approval='approved' AND s.expires_at>?"+(tx.isPostgres?' FOR UPDATE':'' )).get(id,now);
+      const src=await tx.prepare("SELECT s.*,p.name FROM learning_sources s JOIN learning_providers p ON p.id=s.provider_id WHERE s.id=? AND s.enabled=1 AND s.approval='approved' AND s.expires_at>? FOR UPDATE").get(id,now);
       if(!src)throw Error('Source review unavailable or expired.');
       const json=form.get('observation');
       if(typeof json!=='string' || json.length>16000) throw Error('Invalid observation.');

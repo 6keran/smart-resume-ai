@@ -1,7 +1,6 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
 import {
-  verifyAdminToken,
   verifyAdminTokenAsync,
   revokeAdminSession,
   createSessionToken,
@@ -14,25 +13,6 @@ import {
   extractTabIdFromHeaders,
   getAdminTabCookieName,
 } from '@/lib/sessionAuth';
-
-/**
- * Extracts and verifies the admin session from request cookies using the tab-scoped cookie.
- */
-export function getAdminFromRequest(req: Request): { sub: string; email: string; role: string } | null {
-  try {
-    const tabId = extractTabIdFromHeaders(req.headers);
-    if (!tabId) return null;
-
-    const cookieHeader = req.headers.get('cookie') || '';
-    const token = extractCookieValueFromHeader(cookieHeader, getAdminTabCookieName(tabId));
-    if (!token) return null;
-
-    return verifyAdminToken(token, tabId);
-  } catch (err) {
-    console.error('Error extracting admin session from request:', err);
-    return null;
-  }
-}
 
 /**
  * Asynchronously extracts and verifies the admin session from request cookies,
@@ -76,7 +56,6 @@ export async function getAuthenticatedAdmin(): Promise<{ sub: string; email: str
 }
 
 export {
-  verifyAdminToken,
   verifyAdminTokenAsync,
   revokeAdminSession,
   createSessionToken,

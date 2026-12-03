@@ -303,9 +303,7 @@ export async function buildUnifiedStudentContext(userId: string): Promise<Unifie
     fallbackJobMatchRows,
   ] = await Promise.all([
     // Basic user info
-    Promise.resolve(
-      db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(userId) as any
-    ).catch(() => null),
+    db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(userId).catch(() => null),
     // Student profile
     getStudentProfile(userId).catch(() => null),
     // Career goal
@@ -313,51 +311,37 @@ export async function buildUnifiedStudentContext(userId: string): Promise<Unifie
     // Tracked skills
     getUserSkills(userId).catch(() => []),
     // Resumes
-    Promise.resolve(
-      db.prepare('SELECT id, resume_data, created_at FROM resumes WHERE user_id = ? ORDER BY created_at DESC').all(userId) as any[]
-    ).catch(() => []),
+    db.prepare('SELECT id, resume_data, created_at FROM resumes WHERE user_id = ? ORDER BY created_at DESC').all(userId).catch(() => []),
     // Latest ATS Analysis
-    Promise.resolve(
-      db.prepare(
-        'SELECT ats_score, keyword_score, formatting_score, section_score, detected_keywords, missing_keywords, created_at, analyzed_at FROM resume_analyses WHERE user_id = ? ORDER BY analyzed_at DESC LIMIT 1'
-      ).get(userId) as any
-    ).catch(() => null),
+    db.prepare(
+      'SELECT ats_score, keyword_score, formatting_score, section_score, detected_keywords, missing_keywords, created_at, analyzed_at FROM resume_analyses WHERE user_id = ? ORDER BY analyzed_at DESC LIMIT 1'
+    ).get(userId).catch(() => null),
     // Guided projects
     getUserGuidedProjects(userId).catch(() => []),
     // Job applications
-    Promise.resolve(
-      db.prepare(
-        'SELECT id, job_id, job_title, company, location, status, applied_at FROM job_applications WHERE user_id = ? ORDER BY applied_at DESC LIMIT 10'
-      ).all(userId) as any[]
-    ).catch(() => []),
+    db.prepare(
+      'SELECT id, job_id, job_title, company, location, status, applied_at FROM job_applications WHERE user_id = ? ORDER BY applied_at DESC LIMIT 10'
+    ).all(userId).catch(() => []),
     // Interview sessions
     getUserInterviewSessions(userId).catch(() => []),
     // Active Learning Roadmap
     getUserActiveRoadmap(userId).catch(() => null),
     // Assessment attempts
-    Promise.resolve(
-      db.prepare(
-        'SELECT id, skill, score, total_questions, passed, created_at FROM assessments WHERE user_id = ? ORDER BY created_at DESC LIMIT 10'
-      ).all(userId) as any[]
-    ).catch(() => []),
+    db.prepare(
+      'SELECT id, skill, score, total_questions, passed, created_at FROM assessments WHERE user_id = ? ORDER BY created_at DESC LIMIT 10'
+    ).all(userId).catch(() => []),
     // Tracked & Saved jobs from job_applications
-    Promise.resolve(
-      db.prepare(
-        "SELECT id, job_id, job_title, company, location, source, status, description_snippet, salary, created_at FROM job_applications WHERE user_id = ? AND status IN ('Saved', 'Ready to apply', 'Application pending', 'Applied', 'Interview') ORDER BY created_at DESC LIMIT 10"
-      ).all(userId) as any[]
-    ).catch(() => []),
+    db.prepare(
+      "SELECT id, job_id, job_title, company, location, source, status, description_snippet, salary, created_at FROM job_applications WHERE user_id = ? AND status IN ('Saved', 'Ready to apply', 'Application pending', 'Applied', 'Interview') ORDER BY created_at DESC LIMIT 10"
+    ).all(userId).catch(() => []),
     // Real total count of tracked/saved jobs
-    Promise.resolve(
-      db.prepare(
-        "SELECT COUNT(*) as count FROM job_applications WHERE user_id = ? AND status IN ('Saved', 'Ready to apply', 'Application pending', 'Applied', 'Interview')"
-      ).get(userId) as any
-    ).catch(() => ({ count: 0 })),
+    db.prepare(
+      "SELECT COUNT(*) as count FROM job_applications WHERE user_id = ? AND status IN ('Saved', 'Ready to apply', 'Application pending', 'Applied', 'Interview')"
+    ).get(userId).catch(() => ({ count: 0 })),
     // Matched jobs from job_matches (used for matchScore and fallback)
-    Promise.resolve(
-      db.prepare(
-        'SELECT id, job_id, job_title, company, match_score, created_at FROM job_matches WHERE user_id = ? ORDER BY created_at DESC LIMIT 10'
-      ).all(userId) as any[]
-    ).catch(() => []),
+    db.prepare(
+      'SELECT id, job_id, job_title, company, match_score, created_at FROM job_matches WHERE user_id = ? ORDER BY created_at DESC LIMIT 10'
+    ).all(userId).catch(() => []),
   ]);
 
   const userName = userRow?.name || 'Candidate';

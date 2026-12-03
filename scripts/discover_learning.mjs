@@ -1,7 +1,8 @@
+import { getPostgresUrl } from '../src/server/db/connection.mjs';
 // Operator entry point. Snapshot generation contacts publishers only. Scheduled refresh uses the durable database queue.
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import sources from '../src/server/services/learning/providers/catalogSources.json' with { type: 'json' };
 import { liveCatalog } from './learning_catalog_adapters.mjs';
@@ -262,21 +263,20 @@ function options(args) {
       opts.postgres = true;
       continue;
     }
-    if (!['--source', '--sqlite', '--max-pages', '--out'].includes(flag) || !flags[i + 1] || flags[i + 1].startsWith('--')) {
+    if (!['--source', '--max-pages', '--out'].includes(flag) || !flags[i + 1] || flags[i + 1].startsWith('--')) {
       throw new Error('Invalid option ' + flag);
     }
     const v = flags[++i];
     if (flag === '--source') opts.source = v;
-    if (flag === '--sqlite') opts.sqlite = v;
     if (flag === '--out') opts.output = v;
     if (flag === '--max-pages') opts.maxPages = Number(v);
   }
   if (!Number.isInteger(opts.maxPages) || opts.maxPages < 1 || opts.maxPages > 1000) throw new Error('Use a page budget of 1 to 1000.');
-  if (action === 'snapshot' && (opts.sqlite || opts.postgres || used.has('--max-pages'))) {
+  if (action === 'snapshot' && (opts.postgres || used.has('--max-pages'))) {
     throw new Error('Snapshot accepts --source and --out.');
   }
-  if (['refresh', 'status'].includes(action) && (Boolean(opts.sqlite) === Boolean(opts.postgres) || opts.output)) {
-    throw new Error('Select one explicit database (--sqlite or --postgres).');
+  if (['refresh', 'status'].includes(action) && (!opts.postgres || opts.output)) {
+    throw new Error('Select PostgreSQL with --postgres.');
   }
   return opts;
 }
@@ -286,15 +286,8 @@ async function main() {
   const selected = sources.filter((s) => !opts.source || s.id === opts.source);
   if (!selected.length) throw new Error('Unknown catalog source.');
   if (opts.action === 'snapshot') return writeSnapshot(selected, opts.output ? path.resolve(opts.output) : snapshotFile);
-  if (opts.sqlite) {
-    const file = path.resolve(opts.sqlite);
-    if (!(await stat(file)).isFile()) throw new Error('Select an initialized SQLite database file.');
-    Object.assign(process.env, { PLAYWRIGHT_TEST: '1', PLAYWRIGHT_TEST_DB_PATH: file, DB_PROVIDER: 'sqlite' });
-  } else {
-    if (!process.env.POSTGRES_URL) throw new Error('Explicit POSTGRES_URL required.');
-    Object.assign(process.env, { PLAYWRIGHT_TEST: '0', DB_PROVIDER: 'postgres' });
-  }
-  const { getDb } = await import('../src/server/db/adapter.ts');
+  if (!getPostgresUrl()) throw new Error('A PostgreSQL connection URL is required.');
+  const { closeDb, getDb } = await import('../src/server/db/adapter.ts');
   const db = getDb();
   try {
     if (opts.action === 'status') {
@@ -306,7 +299,7 @@ async function main() {
     console.log(JSON.stringify(result));
     if (result.failed || Object.values(result.sources).includes('failed')) process.exitCode = 1;
   } finally {
-    await db.close();
+    await closeDb();
   }
 }
 

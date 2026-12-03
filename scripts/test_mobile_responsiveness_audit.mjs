@@ -1,3 +1,4 @@
+import { provisionTestDatabase } from './testDbIsolation.mjs';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,7 +67,7 @@ async function runMobileAudit() {
   const { chromium } = playwright;
   let browser;
   let serverProcess = null;
-  let testDbPath = null;
+  let fixture;
 
   try {
     // 1. Ensure server is running on port 3188
@@ -81,20 +82,12 @@ async function runMobileAudit() {
 
     if (!serverRunning) {
       console.log(`[Test Server] Booting Next.js on port ${PORT}...`);
-      const testDbDir = path.join(rootDir, 'data', 'test_sandboxes');
-      if (!fs.existsSync(testDbDir)) fs.mkdirSync(testDbDir, { recursive: true });
-      testDbPath = path.join(testDbDir, `mobile_audit_${Date.now()}.db`);
-      const baseDb = path.join(rootDir, 'data', 'smart_resume.db');
-      if (fs.existsSync(baseDb)) {
-        try { fs.copyFileSync(baseDb, testDbPath); } catch { }
-      }
+      fixture = await provisionTestDatabase();
 
       const serverEnv = {
         PORT: String(PORT),
         NODE_ENV: 'production',
-        DB_PROVIDER: 'sqlite',
-        SQLITE_PATH: testDbPath,
-        STAGING_DB_PATH: testDbPath,
+        ...fixture.env,
         ADMIN_SESSION_SECRET: 'a_very_secure_long_staging_session_secret_32_characters_min',
         SESSION_SECRET: 'a_very_secure_long_staging_session_secret_32_characters_min',
       };
@@ -572,6 +565,7 @@ async function runMobileAudit() {
       serverProcess.kill('SIGINT');
       try { process.kill(-serverProcess.pid); } catch { }
     }
+    await fixture?.cleanup();
   }
 }
 

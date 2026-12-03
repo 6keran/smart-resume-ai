@@ -2,8 +2,7 @@ import assert from 'node:assert';
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('student_full_journey_e2e');
+await setupTestDb();
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -51,7 +50,8 @@ async function runStudentJourney() {
     console.error(`\n❌ [PRE-FLIGHT ERROR] HTTP server at ${BASE_URL} is not reachable.`);
     console.error(`   To run this live HTTP student journey, ensure the Next.js server is running`);
     console.error(`   or execute the automated isolated runner: node scripts/run_live_e2e_isolated.mjs\n`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   // --------------------------------------------------------------------------
@@ -740,11 +740,11 @@ Projects:
   console.log(`TOTAL STUDENT JOURNEY STEPS: 17 | PASSED: ${passed} | FAILED: ${failed}`);
   console.log('================================================================');
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 runStudentJourney().catch((err) => {
   console.error('Fatal test error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

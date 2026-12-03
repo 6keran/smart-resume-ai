@@ -1478,7 +1478,7 @@ export function generateProjectArchitectureGuidance(
     componentArchitecture: {
       clientLayers: ['Next.js React UI (App Router)', 'Tailwind CSS Component System', 'Client-side State Store'],
       serverLayers: ['Next.js API Route Handlers / Server Actions', 'Validation Layer (Zod)', 'Service Logic Layer'],
-      dataLayers: ['Relational Database (PostgreSQL / SQLite)', ...(hasRedis ? ['In-Memory Redis Cache'] : []), 'Connection Pool'],
+      dataLayers: ['Relational Database (PostgreSQL)', ...(hasRedis ? ['In-Memory Redis Cache'] : []), 'Connection Pool'],
     },
     databaseDesign: {
       overview: 'Normalized relational schema with foreign key constraints, composite indexes, and audit timestamps.',

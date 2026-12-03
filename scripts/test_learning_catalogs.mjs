@@ -1,14 +1,14 @@
 // Offline synthetic source fixtures. Only the separately identified bootstrap check uses shipped publisher data.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import pg from 'pg';
+import { provisionTestDatabase } from './testDbIsolation.mjs';
 import manifest from '../src/server/services/learning/providers/catalogSources.json' with {type:'json'};
 import snapshot from '../src/server/services/learning/providers/catalogSnapshot.json' with {type:'json'};
 import { readLearningSchema } from '../src/server/db/learningSchema.mjs';
-import { getDb } from '../src/server/db/adapter.ts';
+import { closeDb, getDb } from '../src/server/db/adapter.ts';
 import { readVerifiedItem } from '../src/server/services/learning/catalog.ts';
 import { installCatalogSources } from '../src/server/services/learning/providers/catalogRegistry.ts';
 import { registerSource, approveSource } from '../src/server/services/learning/sourcePolicy.ts';
@@ -307,21 +307,9 @@ await check('an incomplete snapshot leaves the previous file intact and releases
   }finally{await rm(file,{force:true});await rmdir(dir);}
 });
 
-const args=process.argv.slice(2), port=Number(args[1]);
-assert.ok(!args.length || (args.length===2 && args[0]==='--postgres-port' && Number.isInteger(port) && port>0 && port<65536));
-const schema='catalog_fixture_'+randomUUID().replaceAll('-','');
-let pgAdmin, sqliteFile;
-if(args.length){
-  const connection=new URL('postgresql://discovery_fixture:synthetic_fixture@127.0.0.1:'+port+'/discovery_fixture');
-  pgAdmin=new pg.Client({connectionString:connection.href,ssl:false,connectionTimeoutMillis:3000});
-  await pgAdmin.connect();await pgAdmin.query('CREATE SCHEMA '+schema);
-  connection.searchParams.set('options','-c search_path='+schema);
-  Object.assign(process.env,{POSTGRES_URL:connection.href,DB_PROVIDER:'postgres',PLAYWRIGHT_TEST:'0'});
-}else{
-  const root=path.resolve('data/test_sandboxes');await mkdir(root,{recursive:true});
-  sqliteFile=path.join(await mkdtemp(path.join(root,'catalog-fixture-')),'fixture.sqlite');
-  Object.assign(process.env,{PLAYWRIGHT_TEST:'1',DB_PROVIDER:'sqlite',PLAYWRIGHT_TEST_DB_PATH:sqliteFile});
-}
+const fixture = await provisionTestDatabase({ initialize: false });
+const { schema } = fixture;
+Object.assign(process.env, fixture.env);
 const db=getDb(), one=(sql,...values)=>db.prepare(sql).get(...values), run=(sql,...values)=>db.prepare(sql).run(...values);
 const now=new Date(Math.max(Date.parse(stamp),...Object.values(snapshot).flat().map(item=>Date.parse(item.checkedAt)))+1000);
 const dbClock=()=>now.toISOString();
@@ -343,8 +331,7 @@ const job=()=>one('SELECT status,attempts,page_count,last_outcome,due_at FROM le
 const course=key=>one('SELECT id,state FROM external_learning_items WHERE source_id=? AND provider_key=?',src.id,key);
 let alphaId;
 try{
-  if(pgAdmin)assert.equal((await one('SELECT current_schema() AS n')).n,schema);
-  else assert.equal((await one('PRAGMA database_list')).file,sqliteFile);
+  assert.equal((await one('SELECT current_schema() AS n')).n,schema);
   await db.exec("CREATE TABLE users(id TEXT PRIMARY KEY); INSERT INTO users VALUES ('synthetic-owner')");
   await db.exec(readLearningSchema());
   await check('shipped source bootstrap is selective, idempotent and preserves a reviewer suspension',async()=>{
@@ -414,12 +401,8 @@ try{
     assert.equal((await refresh()).sources[src.id],'review_required');
     assert.equal(await readVerifiedItem(db,alphaId,'GLOBAL',dbClock()),null);
   });
-  console.log((pgAdmin?'PostgreSQL':'SQLite')+' R1 catalog suite: '+passed+'/'+passed+' passed.');
+  console.log('PostgreSQL R1 catalog suite: '+passed+'/'+passed+' passed.');
 }finally{
-  await db.close();
-  if(pgAdmin){await pgAdmin.query('DROP SCHEMA '+schema+' CASCADE');await pgAdmin.end();}
-  if(sqliteFile){
-    for(const ext of ['','-wal','-shm','-journal'])await rm(sqliteFile+ext,{force:true});
-    await rmdir(path.dirname(sqliteFile));
-  }
+  await closeDb();
+  await fixture.cleanup();
 }

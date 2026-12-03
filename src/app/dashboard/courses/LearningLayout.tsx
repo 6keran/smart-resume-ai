@@ -2,15 +2,13 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAuthenticatedUser } from '@/lib/userSession';
 import type { OfferObservation } from '@/server/services/learning/verification';
+import { base, hub, link } from './learningUi';
 
-export const base = '/dashboard/courses';
-export const panel = 'reference-panel rounded-xl border border-[var(--border-color)] bg-[var(--bg-elevated)] p-5 space-y-3';
-export const input = 'block mt-1 min-h-11 w-full min-w-0 rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] px-3 text-sm';
-export const link = 'inline-flex min-h-11 items-center font-semibold text-[var(--accent)] underline-offset-4 hover:underline';
+export { base, input, link, panel } from './learningUi';
 
-export async function learningUser() {
+export async function learningUser(from = base) {
   const user = await getAuthenticatedUser();
-  if (!user) redirect('/login?from=/dashboard/courses');
+  if (!user) redirect('/login?from=' + from);
   return user.id;
 }
 
@@ -19,7 +17,7 @@ export function LearningNav() {
     <nav aria-label="Learning" className="flex flex-wrap gap-x-5 border-b border-[var(--border-color)]">
       <Link className={link} href={base}>Course discovery</Link>
       <Link className={link} href={base + '?view=recommended'}>For my career</Link>
-      <Link className={link} href={base + '?kind=credential'}>Certifications</Link>
+      <Link className={link} href={hub}>Certifications &amp; Learning</Link>
       <Link className={link} href={base + '/my-learning'}>My Learning</Link>
       <Link className={link} href={base + '?view=resources'}>Study checklists</Link>
     </nav>

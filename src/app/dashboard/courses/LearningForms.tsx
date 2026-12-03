@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
+import type { HubCourseProgress } from '@/lib/learning/hubCatalog';
 
 type Fields = Record<string,unknown>;
 export type Tracking = {item_id:string; saved:number; revision:number; status:string|null; completed_on:string|null; notes?:string|null};
 export type Credential = {id:string;name:string;issuer:string;completed_on:string;withdrawn_at:string|null;revision:number;credential_url?:string|null;credential_id?:string|null};
 export type ResumeChoice = {id:string;filename:string};
 const control='block min-h-11 mt-1 w-full min-w-0 rounded-lg border border-[var(--border-color)] bg-[var(--bg-primary)] px-3';
-async function post(path:string, body:Fields) {
-  const res=await fetch('/api/user/learning/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+async function post(path:string, body:Fields, keepalive = false) {
+  const res=await fetch('/api/user/learning/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive});
   const result=await res.json();
   if(!res.ok) throw Error(result.message || 'Request failed.');
   return result;
@@ -37,13 +38,57 @@ function Form({path,body,children,label,onSuccess}:{path:string;body:Fields;chil
 }
 const dateInput=<label className="block">Completion date<input name="completedOn" type="date" className={control} required/></label>;
 function Check({name,children}:{name:string;children:ReactNode}){return <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name={name} required/>{children}</label>;}
+
+export function WishlistAction({id, wishlisted}: {id: string; wishlisted: boolean}) {
+  return <Form path="activity" label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+    body={{itemId: id, action: 'wishlist', wishlisted: !wishlisted}}/>;
+}
+
+export function QuickLearningActions({id, progress, wishlisted}: {id: string; progress?: HubCourseProgress; wishlisted: boolean}) {
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        <Form path="tracking" label={progress?.saved ? 'Unsave' : 'Save course'}
+          body={{itemId: id, action: progress?.saved ? 'unsave' : 'save', revision: progress?.revision}}/>
+        <WishlistAction id={id} wishlisted={wishlisted}/>
+      </div>
+      {progress?.status === 'completed'
+        ? <p className="mt-2 text-sm text-[var(--text-secondary)]">Completed (self-reported)</p>
+        : <MarkCompleted id={id} revision={progress?.revision}/>}
+    </div>
+  );
+}
+
+function MarkCompleted({id, revision}: {id: string; revision?: number}) {
+  return <details>
+    <summary className="min-h-11 cursor-pointer py-3 text-sm">Mark completed</summary>
+    <Form path="tracking" label="Record completion" body={{itemId: id, revision, action: 'complete'}}>
+      {dateInput}<Check name="attested">I completed this learning activity.</Check>
+    </Form>
+  </details>;
+}
+
+function recordVisit(id: string) {
+  // A history failure should never prevent access to the course.
+  void post('activity', {itemId: id, action: 'view'}, true).catch(() => {});
+}
+
+export function RecordCourseView({id}: {id: string}) {
+  useEffect(() => { recordVisit(id); }, [id]);
+  return null;
+}
+
+export function CourseProviderLink({id, href, className, children}: {id: string; href: string; className?: string; children: ReactNode}) {
+  return <a href={href} className={className} target="_blank" rel="noopener noreferrer"
+    onClick={() => recordVisit(id)} onAuxClick={event => { if (event.button === 1) recordVisit(id); }}>{children}</a>;
+}
+
 export function TrackActions({id,track}:{id:string;track?:Tracking}) {
   const body={itemId:id,revision:track?.revision};
   return <div className="space-y-4">
     <div className="flex flex-wrap gap-3"><Form path="tracking" label={track?.saved?'Unsave':'Save course'} body={{...body,action:track?.saved?'unsave':'save'}}/>
     {!track?.status&&<Form path="tracking" label="Start learning" body={{...body,action:'start'}}/>}</div>
-    {track?.status!=='completed' && <details><summary className="cursor-pointer py-3">Mark completed</summary><Form path="tracking" label="Record completion" body={{...body,action:'complete'}}>
-      {dateInput}<Check name="attested">I completed this learning activity.</Check></Form></details>}
+    {track?.status!=='completed' && <MarkCompleted id={id} revision={track?.revision}/>}
     {track&&<><details><summary className="cursor-pointer py-3">Learning notes</summary><Form path="tracking" label="Save notes" body={{...body,action:'notes'}}><label>Private note<textarea className={control} name="notes" maxLength={500} defaultValue={track.notes??''}/></label></Form></details>
     <details><summary className="cursor-pointer py-3">Correct or remove tracking</summary>
       {['remove',...(track.status==='completed'?['reopen']:[])].map(action=><Form key={action} path="tracking" body={{...body,action}} label={action==='remove'?'Remove course':'Reopen course'}>

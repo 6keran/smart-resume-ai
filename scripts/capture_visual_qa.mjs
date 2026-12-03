@@ -1,8 +1,8 @@
+import { provisionTestDatabase } from './testDbIsolation.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import crypto from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
 import { chromium } from '@playwright/test';
 
 const PORT = 3192;
@@ -11,12 +11,6 @@ const SCREENSHOT_DIR = 'C:/Users/kiran/.gemini/antigravity/brain/fa17ef86-118a-4
 
 if (!fs.existsSync(SCREENSHOT_DIR)) {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
-}
-
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${hash}`;
 }
 
 async function waitForServer(url, timeoutMs = 35000) {
@@ -38,29 +32,20 @@ async function main() {
   console.log('📸 SMART RESUME AI: VISUAL QA & PLAYWRIGHT SCREENSHOT CAPTURE');
   console.log('===============================================================\n');
 
-  const testDbDir = path.join(process.cwd(), 'data', 'test_sandboxes');
-  if (!fs.existsSync(testDbDir)) {
-    fs.mkdirSync(testDbDir, { recursive: true });
-  }
-
-  const baseDb = path.join(process.cwd(), 'data', 'smart_resume.db');
-  const testDbPath = path.join(testDbDir, `visual_qa_${Date.now()}.db`);
-  if (fs.existsSync(baseDb)) {
-    try { fs.copyFileSync(baseDb, testDbPath); } catch {}
-  }
+  const adminEmail = `admin.visualqa.${Date.now()}@smartresume.ai`;
+  const adminPassword = 'AdminPassword@123';
+  const fixture = await provisionTestDatabase({ adminEmail, adminPassword });
 
   const serverEnv = {
     PORT: String(PORT),
     NODE_ENV: 'test',
-    DB_PROVIDER: 'sqlite',
-    SQLITE_PATH: testDbPath,
-    STAGING_DB_PATH: testDbPath,
+    ...fixture.env,
     ADMIN_SESSION_SECRET: 'a_very_secure_long_staging_session_secret_32_characters_min',
     SESSION_SECRET: 'a_very_secure_long_staging_session_secret_32_characters_min',
   };
 
   console.log(`[Server] Starting isolated Next.js server on ${BASE_URL}...`);
-  const serverProcess = spawn('npx', ['next', 'start', '-p', String(PORT), '-H', 'localhost'], {
+  const serverProcess = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT), '-H', 'localhost'], {
     cwd: process.cwd(),
     env: { ...process.env, ...serverEnv },
     stdio: 'pipe',
@@ -76,8 +61,14 @@ async function main() {
     if (msg.includes('Error')) console.error(`[Next.js Server Err] ${msg}`);
   });
 
+  const db = new pg.Client({
+    connectionString: fixture.env.TEST_DATABASE_URL,
+    options: `-c search_path=${fixture.schema}`,
+    ssl: false,
+  });
   let browser;
   try {
+    await db.connect();
     console.log('[Server] Waiting for server readiness probe...');
     await waitForServer(`${BASE_URL}/`, 35000);
     console.log(`✓ [Server] Ready at ${BASE_URL}!\n`);
@@ -118,32 +109,7 @@ async function main() {
 
     console.log(`✓ Student authenticated (ID: ${studentUserId}, token: ${studentToken ? 'VALID' : 'MISSING'})`);
 
-    // 2. Insert Admin directly into SQLite and login via HTTP
-    const db = new DatabaseSync(testDbPath);
-    const adminEmail = `admin.visualqa.${Date.now()}@smartresume.ai`;
-    const adminPassword = 'AdminPassword@123';
-    const adminId = `adm_${Date.now()}`;
-
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS admin_users (
-        id TEXT PRIMARY KEY,
-        email TEXT UNIQUE NOT NULL,
-        password_hash TEXT NOT NULL,
-        role TEXT DEFAULT 'ADMIN',
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        last_login_at TEXT,
-        session_token TEXT,
-        is_active INTEGER DEFAULT 1
-      )
-    `);
-
-    db.prepare(`
-      INSERT INTO admin_users (id, email, password_hash, role, created_at, updated_at, is_active)
-      VALUES (?, ?, ?, 'ADMIN', datetime('now'), datetime('now'), 1)
-    `).run(adminId, adminEmail, hashPassword(adminPassword));
-
-    // Login admin
+    // 2. Log in with the seeded admin fixture.
     const adminLoginRes = await fetch(`${BASE_URL}/api/admin/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -431,12 +397,9 @@ async function main() {
     for (const tmpl of templates) {
       console.log(`Capturing A4 document for: ${tmpl.id}...`);
 
-      // Update resume template in SQLite directly
+      // Update the fixture resume in PostgreSQL
       const updatedResumeData = { ...sampleResumeData, templateId: tmpl.id, id: resumeId };
-      db.prepare(`UPDATE resumes SET resume_data = ? WHERE id = ?`).run(
-        JSON.stringify(updatedResumeData),
-        resumeId
-      );
+      await db.query('UPDATE resumes SET resume_data = $1 WHERE id = $2', [JSON.stringify(updatedResumeData), resumeId]);
 
       const context = await browser.newContext({
         viewport: { width: 1440, height: 1150 },
@@ -490,18 +453,8 @@ async function main() {
       }
     } catch {}
 
-    // Cleanup test db
-    for (let i = 0; i < 5; i++) {
-      try {
-        if (fs.existsSync(testDbPath)) fs.unlinkSync(testDbPath);
-        for (const ext of ['-shm', '-wal', '-journal']) {
-          if (fs.existsSync(testDbPath + ext)) fs.unlinkSync(testDbPath + ext);
-        }
-        break;
-      } catch {
-        await new Promise((r) => setTimeout(r, 200));
-      }
-    }
+    await db.end();
+    await fixture.cleanup();
   }
 }
 

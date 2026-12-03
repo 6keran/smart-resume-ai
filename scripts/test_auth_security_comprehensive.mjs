@@ -5,8 +5,7 @@ import fs from 'node:fs';
 import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
-// Initialize isolated SQLite sandbox to protect data/smart_resume.db
-setupTestDb('auth_security_comprehensive');
+await setupTestDb();
 
 // Intercept server-only for standalone Node execution
 const origLoad = Module._load;
@@ -76,7 +75,6 @@ async function runSuite() {
   const {
     getDb,
     verifySessionToken: verifySessionTokenNode,
-    verifyAdminToken: verifyAdminTokenNode,
     createSessionToken,
     recordAdminLogin,
     registerUser,
@@ -589,11 +587,11 @@ async function runSuite() {
   if (passedTests === totalTests) {
     console.log('🎉 ALL COMPREHENSIVE AUTH & SECURITY REGRESSION TESTS PASSED (100%)');
   } else {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 runSuite().catch((err) => {
   console.error('Fatal test error:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     const db = getDb();
 
     if (action === 'terminate') {
-      db.prepare(`
+      await db.prepare(`
         UPDATE assessments
         SET status = 'terminated', passed = 0
         WHERE id = ?

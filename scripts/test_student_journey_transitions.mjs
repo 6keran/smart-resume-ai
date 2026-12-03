@@ -3,7 +3,7 @@ import Module from 'node:module';
 import { setupTestDb } from './testDbIsolation.mjs';
 
 // Setup isolated database sandbox to protect data/smart_resume.db
-setupTestDb('student_journey_transitions');
+await setupTestDb();
 
 // Intercept server-only for standalone script execution
 const origLoad = Module._load;
@@ -467,11 +467,11 @@ Skills: TypeScript, React, Node.js, PostgreSQL, Docker, Redis, REST APIs, Git, L
   console.log('================================================================');
 
   if (failed > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
 runTransitionsAudit().catch((err) => {
   console.error('Fatal test error in student journey transitions audit:', err);
-  process.exit(1);
+  process.exitCode = 1;
 });

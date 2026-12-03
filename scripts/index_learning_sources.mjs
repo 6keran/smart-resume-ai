@@ -1,17 +1,9 @@
 // Run the reviewed import queue from a scheduler or terminal, without an HTTP request.
-import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { mkdir } from 'node:fs/promises';
+import { getPostgresUrl } from '../src/server/db/connection.mjs';
 
-const [backend,file]=process.argv.slice(2);
-if(backend==='--sqlite' && file) {
-  const filename=path.resolve(file);
-  await mkdir(path.dirname(filename),{recursive:true});
-  Object.assign(process.env,{SQLITE_PATH:filename,STAGING_DB_PATH:filename,DB_PROVIDER:'sqlite',PLAYWRIGHT_TEST:'0',FORCE_POSTGRES:'',POSTGRES_URL:'',DATABASE_URL:''});
-}else if(backend==='--postgres' && !file && process.env.POSTGRES_URL){
-  Object.assign(process.env,{DB_PROVIDER:'postgres',PLAYWRIGHT_TEST:'0'});
-}else{
-  throw Error('Specify --sqlite <database file> or --postgres with an explicitly configured POSTGRES_URL.');
+if (process.argv.slice(2).join(' ') !== '--postgres' || !getPostgresUrl()) {
+  throw new Error('Specify --postgres with a configured PostgreSQL connection URL.');
 }
 const {getDb,closeDb}=await import('../src/server/db/index.ts');
 const {importPilot}=await import('../src/server/services/learning/providers/pilot.ts');

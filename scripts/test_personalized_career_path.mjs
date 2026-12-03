@@ -1,15 +1,10 @@
+import { provisionTestDatabase } from './testDbIsolation.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
 
 const PORT = 3189;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-
-const testDbDir = path.join(process.cwd(), 'data', 'test_sandboxes');
-fs.mkdirSync(testDbDir, { recursive: true });
-const testDbPath = path.join(testDbDir, `pcp_e2e_${Date.now()}.db`);
 
 async function waitForServer(url, timeoutMs = 30000) {
   const start = Date.now();
@@ -34,16 +29,12 @@ async function runTests() {
   console.log('PERSONALIZED CAREER PATH: API + BROWSER E2E VERIFICATION');
   console.log('================================================================\n');
 
+  const fixture = await provisionTestDatabase();
   const serverEnv = {
     ...process.env,
     PORT: String(PORT),
     NODE_ENV: 'production',
-    DB_PROVIDER: 'sqlite',
-    DATABASE_URL: '',
-    POSTGRES_URL: '',
-    FORCE_POSTGRES: '',
-    SQLITE_PATH: testDbPath,
-    STAGING_DB_PATH: testDbPath,
+    ...fixture.env,
     GEMINI_API_KEY: '',
     GOOGLE_API_KEY: '',
     ADMIN_SESSION_SECRET: 'pcp_test_secret_32_characters_minimum_length_1234',
@@ -64,11 +55,11 @@ async function runTests() {
     }
   });
 
-  const browser = await chromium.launch({ headless: true });
-
+  let browser;
   try {
+    browser = await chromium.launch({ headless: true });
     await waitForServer(`${BASE_URL}/`, 30000);
-    pass('Boot isolated Next.js server on clean SQLite DB');
+    pass('Boot isolated Next.js server with an isolated PostgreSQL schema');
 
     // 1. Skip Onboarding Flow
     const skipContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -186,7 +177,7 @@ async function runTests() {
     });
     assert.ok(
       progJson.progress.some((p) => p.itemKey.includes('CAD Modeling') && p.status === 'completed'),
-      'Roadmap checklist status must persist in SQLite across reload'
+      'Roadmap checklist status must persist across reload'
     );
     pass('Guidance Goal-Based Roadmap & Persistent Checklist verified across reload');
 
@@ -248,7 +239,7 @@ async function runTests() {
     console.log(`ALL ${passed} PERSONALIZED CAREER PATH E2E CHECKS PASSED!`);
     console.log(`================================================================`);
   } finally {
-    await browser.close().catch(() => {});
+    await browser?.close().catch(() => {});
     try {
       if (process.platform === 'win32' && serverProcess.pid) {
         spawnSync('taskkill', ['/pid', String(serverProcess.pid), '/T', '/F']);
@@ -257,11 +248,7 @@ async function runTests() {
       }
     } catch {}
     await new Promise((r) => setTimeout(r, 500));
-    for (const suffix of ['', '-shm', '-wal', '-journal']) {
-      try {
-        if (fs.existsSync(testDbPath + suffix)) fs.unlinkSync(testDbPath + suffix);
-      } catch {}
-    }
+    await fixture.cleanup();
   }
 }
 

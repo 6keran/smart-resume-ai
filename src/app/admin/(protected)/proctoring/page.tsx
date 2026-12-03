@@ -351,7 +351,7 @@ export default function AdminProctoringPage() {
           <span className="text-2xl font-black text-[var(--text-primary)]">
             {data?.totalEvents || 0}
           </span>
-          <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">Recorded in SQLite database</p>
+          <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">Recorded in PostgreSQL</p>
         </div>
 
         <div className="reference-panel p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]">
