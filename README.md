@@ -69,7 +69,7 @@ The score is guidance, not a guarantee of how any employer's system reads a resu
 |---|---|
 | Framework | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS 4 |
-| Database | PostgreSQL via `pg`, with Neon on Vercel |
+| Database | `node:sqlite` for local development, Neon PostgreSQL on Vercel |
 | AI | Google Gemini via `@google/genai` |
 | Document processing | `pdf-parse`, `mammoth` |
 | Testing | Playwright, plus Node and `tsx` test scripts |
@@ -101,9 +101,8 @@ There is no separate backend server: the API lives in the Next.js app.
 
 ### Prerequisites
 
-- Node.js 20.9 or newer (Node 22 recommended) and npm
+- Node.js 22.13 or newer for local SQLite development, and npm
 - Git
-- A PostgreSQL database for development
 
 ### Install and run
 
@@ -111,12 +110,14 @@ There is no separate backend server: the API lives in the Next.js app.
 git clone https://github.com/6keran/smart-resume-ai.git
 cd smart-resume-ai
 npm install
-cp .env.example .env.local      # set DATABASE_URL to your local PostgreSQL database
-npm run db:init:postgres
+cp .env.example .env.local
+npm run db:init:sqlite
 npm run dev
 ```
 
-Open [the local app](http://localhost:3000). The initializer creates missing tables, indexes, and seed records.
+`npm run dev` uses the local SQLite file at `data/smart_resume.local.db` by default. The initializer adds missing tables and columns to an existing file and loads the built-in catalog for a fresh database. Configure Firebase in `.env.local` to enable Google sign-in. [Open the local app](http://localhost:3000).
+
+To develop against PostgreSQL, set `DB_PROVIDER=postgres` and point `DATABASE_URL` at a local PostgreSQL database. Run `npm run db:init:postgres` before starting development.
 
 ### Neon PostgreSQL on Vercel
 
@@ -132,12 +133,16 @@ Copy `.env.example` to `.env.local`. **Never commit real values.** The file list
 
 | Name | Purpose |
 |---|---|
+| `DB_PROVIDER` | Defaults to `sqlite` for `npm run dev`. Set to `postgres` to develop against PostgreSQL. Production and `npm start` use PostgreSQL. |
+| `SQLITE_PATH` | Local SQLite file path. Defaults to `data/smart_resume.local.db`. |
 | `DATABASE_URL` | PostgreSQL connection string. `POSTGRES_URL` takes precedence, and `NEON_DATABASE_URL` is also accepted |
 | `TEST_DATABASE_URL` | Loopback PostgreSQL URL for database tests, exported in the test runner's environment |
 | `ADMIN_SESSION_SECRET` | Secret used to sign sessions; at least 32 characters in production |
 | `GEMINI_API_KEY` | Google Gemini API key. Without it, AI features fall back to deterministic answers where available |
 
 Job and learning provider credentials, if used, are also environment variables.
+
+For Google sign-in and Firebase email registration, follow the [Firebase Authentication rollout guide](docs/FIREBASE_AUTH_MIGRATION.md).
 
 ---
 

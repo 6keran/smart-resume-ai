@@ -102,7 +102,7 @@ async function computeCatalogFingerprint(db: DatabaseClient, market: string, now
     db
       .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(policy_version),0) AS pv FROM learning_sources WHERE enabled=1 AND approval='approved' AND expires_at>?")
       .get(now) as Promise<{ n: number | string; pv: number | string }>,
-    db.prepare('SELECT current_schema() AS s').get() as Promise<{ s: string }>,
+    db.dialect === 'postgres' ? db.prepare('SELECT current_schema() AS s').get() as Promise<{ s: string }> : { s: 'main' },
   ]);
   return `${getDatabaseCacheKey()}|${schemaRow?.s ?? 'main'}|${market}|${itemAgg?.n ?? 0}|${itemAgg?.ts ?? ''}|${srcAgg?.n ?? 0}|${srcAgg?.pv ?? 0}`;
 }

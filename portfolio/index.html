@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <meta name="description" content="Sai Kiran's portfolio covering full-stack development, UI design, data analysis, and DevOps.">
+    <title>Sai Kiran | Developer &amp; UI Designer</title>
+    <script>
+      // Apply a saved theme before the first paint. File URLs can restrict storage.
+      try {
+        const savedTheme = localStorage.getItem('sai-kiran-theme');
+        if (savedTheme === 'light' || savedTheme === 'dark') {
+          document.documentElement.dataset.theme = savedTheme;
+        }
+      } catch {
+        // The default dark theme still works without storage.
+      }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&amp;family=Inter:wght@400..800&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="styles.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="#home" aria-label="Sai Kiran, home">
+          <span class="brand-mark" aria-hidden="true">SK<span>.</span></span>
+          <span>Sai Kiran</span>
+        </a>
+
+        <nav class="site-nav" id="site-navigation" aria-label="Main navigation">
+          <a href="#home" data-nav-link aria-current="location">Home</a>
+          <a href="#projects" data-nav-link>Work</a>
+          <a href="#about" data-nav-link>About</a>
+          <a href="#skills" data-nav-link>Skills</a>
+          <a href="#experience" data-nav-link>Experience</a>
+          <a href="#contact" data-nav-link>Contact</a>
+        </nav>
+
+        <div class="header-controls">
+          <button class="theme-toggle icon-button" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+            <span class="theme-icon" aria-hidden="true">☼</span>
+          </button>
+          <button class="menu-toggle icon-button" type="button" aria-label="Menu" aria-controls="site-navigation" aria-expanded="false">
+            <span class="menu-icon" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <section id="home" class="hero" aria-labelledby="hero-title">
+        <div class="hero-visual">
+          <div class="scene-orbit" aria-hidden="true"></div>
+          <div class="scene-fallback" aria-hidden="true">
+            <img src="assets/hero-sculpture.webp" alt="" width="960" height="960" fetchpriority="high" decoding="async">
+          </div>
+          <canvas id="hero-canvas" aria-hidden="true"></canvas>
+          <button class="scene-toggle icon-button" type="button" data-scene-toggle aria-label="Pause hero animation" aria-pressed="false" title="Pause hero animation">
+            <span aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="shell hero-inner">
+          <div class="hero-copy">
+            <p class="hero-location"><span aria-hidden="true"></span>Ballari, India</p>
+            <h1 id="hero-title"><span>SAI</span> <span>KIRAN<span class="hero-period">.</span></span></h1>
+            <p class="hero-intro">I build web apps from the first screen to the systems that run them.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#projects">Explore my work <span aria-hidden="true">↓</span></a>
+              <a class="button button-secondary" href="#contact">Get in touch <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+          <ul class="hero-fields" aria-label="Roles" role="list">
+            <li>Full-Stack Developer</li>
+            <li>UI Designer</li>
+            <li>Data Analyst</li>
+            <li>DevOps Engineer</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="projects" class="section work-section" aria-labelledby="projects-title">
+        <div class="shell">
+          <div class="section-heading" data-reveal>
+            <h2 id="projects-title">Selected work<span>.</span></h2>
+          </div>
+          <article class="case-study" data-reveal>
+            <div class="case-copy">
+              <p class="eyebrow">Featured project</p>
+              <h3>Resume AI</h3>
+              <p class="case-summary">A web app that helps job seekers tailor a résumé to a specific role.</p>
+              <ul class="case-features">
+                <li>Role-specific résumé builder</li>
+                <li>ATS score with a criteria breakdown</li>
+                <li>AI editing suggestions you can review</li>
+              </ul>
+              <ul class="tag-list" aria-label="Technologies"><li>Next.js</li><li>React</li><li>TypeScript</li><li>CSS</li></ul>
+              <a class="button button-primary" href="https://smart-resume-hub.vercel.app/" aria-label="Open the live Resume AI app">Open live app <span aria-hidden="true">↗</span></a>
+            </div>
+            <figure class="case-media project-image" data-tilt>
+              <img src="assets/resume-ai.webp" alt="Illustration of the Smart Resume AI editor with a résumé preview and ATS analysis" width="1120" height="720" loading="lazy" decoding="async">
+            </figure>
+          </article>
+
+          <div class="project-grid">
+            <!-- Replace the concept cards as more completed projects become available. -->
+            <article class="project-entry" data-reveal>
+              <div class="project-card" data-tilt>
+                <div class="project-image">
+                  <img src="assets/data-cleaning.webp" alt="Mockup of a data quality dashboard with metrics and a table" width="760" height="470" loading="lazy" decoding="async">
+                </div>
+                <div class="project-content">
+                  <div class="project-heading">
+                    <h3>Data Cleaning Toolkit</h3>
+                    <span class="project-type">Concept</span>
+                  </div>
+                  <p>A workflow concept for finding duplicates, standardizing columns, and checking a dataset before analysis.</p>
+                  <ul class="tag-list" aria-label="Proposed technologies"><li>Python</li><li>SQL</li><li>Pandas</li></ul>
+                </div>
+              </div>
+            </article>
+
+            <article class="project-entry" data-reveal>
+              <div class="project-card" data-tilt>
+                <div class="project-image">
+                  <img src="assets/deployment-dashboard.webp" alt="Mockup of a deployment dashboard with pipeline stages and build logs" width="760" height="470" loading="lazy" decoding="async">
+                </div>
+                <div class="project-content">
+                  <div class="project-heading">
+                    <h3>Deployment Dashboard</h3>
+                    <span class="project-type">Concept</span>
+                  </div>
+                  <p>A DevOps dashboard concept for tracking pipeline runs, release status, and deployment history.</p>
+                  <ul class="tag-list" aria-label="Proposed technologies"><li>React</li><li>TypeScript</li><li>GitHub Actions</li></ul>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="about" class="section section-tinted" aria-labelledby="about-title">
+        <div class="shell about-layout" data-reveal>
+          <h2 id="about-title">About me<span>.</span></h2>
+          <div class="about-copy">
+            <p>I’m Sai Kiran, a fourth-year B.Tech student based in Ballari.</p>
+            <p>I’m drawn to projects where the interface, the data, and the deployment all matter. Resume AI brings those interests together in a tool for people applying for jobs.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="skills" class="section shell" aria-labelledby="skills-title">
+        <div class="section-heading" data-reveal>
+          <h2 id="skills-title">Skills<span>.</span></h2>
+        </div>
+        <div class="skills-list" data-reveal>
+          <div class="skill-group">
+            <h3>Frontend &amp; design</h3>
+            <ul><li>React</li><li>TypeScript</li><li>Figma</li></ul>
+          </div>
+          <div class="skill-group">
+            <h3>Backend &amp; data</h3>
+            <ul><li>Node.js</li><li>Python</li><li>SQL</li><li>Data cleaning</li></ul>
+          </div>
+          <div class="skill-group">
+            <h3>Operations</h3>
+            <ul><li>DevOps</li></ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="experience" class="section shell experience-layout" aria-labelledby="experience-title" data-reveal>
+        <h2 id="experience-title">Experience &amp; education<span>.</span></h2>
+        <ol class="timeline">
+          <li>
+            <p class="timeline-category">Education</p>
+            <h3>Bachelor of Technology</h3>
+            <p>Fourth year · In progress</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="contact" class="section section-tinted" aria-labelledby="contact-title">
+        <div class="shell contact-layout" data-reveal>
+          <div>
+            <h2 id="contact-title">Get in touch<span>.</span></h2>
+            <address class="contact-links">
+              <a href="mailto:kiran81232@gmail.com">kiran81232@gmail.com <span aria-hidden="true">↗</span></a>
+              <a href="https://github.com/6keran">GitHub <span aria-hidden="true">↗</span></a>
+            </address>
+          </div>
+
+          <form id="contact-form" class="contact-form" method="post" aria-describedby="form-note">
+            <p id="form-note">This demo checks your message in the browser. To send it, use the email link.</p>
+            <div class="form-row">
+              <div class="field">
+                <label for="contact-name">Name</label>
+                <input id="contact-name" name="name" type="text" autocomplete="name" maxlength="100" required>
+              </div>
+              <div class="field">
+                <label for="contact-email">Email</label>
+                <input id="contact-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="contact-message">Message</label>
+              <textarea id="contact-message" name="message" rows="4" maxlength="3000" required></textarea>
+            </div>
+            <button class="button button-primary form-submit" type="submit" disabled>Validate message <span aria-hidden="true">↗</span></button>
+            <p id="form-status" class="form-status" role="status"></p>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <p>© Sai Kiran</p>
+        <a href="#home">Back to top <span aria-hidden="true">↑</span></a>
+      </div>
+    </footer>
+  </body>
+</html>

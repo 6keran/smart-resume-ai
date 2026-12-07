@@ -211,6 +211,9 @@ const CRITICAL_COLUMNS = {
     'created_at',
     'updated_at',
     'last_active_at',
+    'firebase_uid',
+    'auth_provider',
+    'photo_url',
   ],
   admin_users: [
     'id',
@@ -240,6 +243,7 @@ const CRITICAL_INDEXES = {
   users: [
     'idx_users_token',
     'idx_users_lower_email',
+    'idx_users_firebase_uid',
   ],
   job_applications: [
     'idx_job_app_user',

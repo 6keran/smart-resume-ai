@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   FileText,
   Eye,
@@ -20,6 +20,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useUserProfile } from '@/components/user/UserContext';
+import { firebaseWebConfigured } from '@/lib/firebaseConfig';
+import { getUserAuthDestination } from '@/lib/userAuthDestination';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { motion } from 'framer-motion';
 
@@ -51,18 +53,8 @@ const PLATFORM_HIGHLIGHTS = [
 ];
 
 function RegisterForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const rawFrom = searchParams.get('from');
-  const safeFrom =
-    rawFrom &&
-    rawFrom.startsWith('/') &&
-    !rawFrom.startsWith('//') &&
-    rawFrom !== '/login' &&
-    rawFrom !== '/register' &&
-    !rawFrom.startsWith('/admin')
-      ? rawFrom
-      : '/dashboard';
+  const safeFrom = getUserAuthDestination(searchParams.get('from'));
 
   const { user, loading: userLoading, refreshUser } = useUserProfile();
 
@@ -74,6 +66,7 @@ function RegisterForm() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState('');
   const [mounted, setMounted] = useState(false);
   const justRegisteredRef = useRef(false);
 
@@ -100,6 +93,10 @@ function RegisterForm() {
       setError('Please provide your real full name (at least 2 characters).');
       return;
     }
+    if (cleanName.length > 70) {
+      setError('Full name cannot exceed 70 characters.');
+      return;
+    }
 
     if (!cleanEmail) {
       setError('Please enter your email address.');
@@ -123,8 +120,24 @@ function RegisterForm() {
     }
 
     setIsLoading(true);
+    setVerificationEmail('');
 
     try {
+      if (firebaseWebConfigured) {
+        const firebase = await import('@/lib/firebaseClient');
+        try {
+          await firebase.registerFirebasePassword(cleanEmail, password, cleanName);
+          setVerificationEmail(cleanEmail);
+          setPassword('');
+          setConfirmPassword('');
+        } catch (err) {
+          setError(firebase.firebaseErrorMessage(err));
+        } finally {
+          setIsLoading(false);
+        }
+        return;
+      }
+
       const tabId =
         window.__sraTabSession?.getTabId?.() ||
         window.sessionStorage.getItem('sra_tab_id') ||
@@ -174,6 +187,21 @@ function RegisterForm() {
           Already signed in. Redirecting to your dashboard...
         </p>
       </div>
+    );
+  }
+
+  if (verificationEmail) {
+    return (
+      <section className="reference-panel mx-auto w-full max-w-md rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-7 sm:p-9">
+        <Mail className="mb-4 h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
+        <h1 className="mb-2 text-2xl font-bold text-[var(--text-primary)]">Check your email</h1>
+        <p role="status" className="mb-6 break-words text-sm leading-relaxed text-[var(--text-secondary)]">
+          We sent a verification link to <strong>{verificationEmail}</strong>. Open the link, then sign in to finish setting up your account.
+        </p>
+        <Link href={`/login${safeFrom !== '/dashboard' ? `?from=${encodeURIComponent(safeFrom)}` : ''}`} className="btn-primary flex min-h-11 items-center justify-center">
+          Go to sign in
+        </Link>
+      </section>
     );
   }
 

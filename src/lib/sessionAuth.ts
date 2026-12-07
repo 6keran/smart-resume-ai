@@ -5,6 +5,7 @@ export const TAB_ID_HEADER = 'x-tab-id';
 export const USER_TAB_COOKIE_PREFIX = 'sra_user_tab_';
 export const ADMIN_TAB_COOKIE_PREFIX = 'sra_admin_tab_';
 export const TAB_ID_PATTERN = /^[a-zA-Z0-9_-]{12,64}$/;
+export const TAB_SESSION_TTL_SECONDS = 12 * 60 * 60;
 
 export interface SessionPayload {
   sub: string;

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   User,
   Mail,
@@ -26,6 +27,7 @@ import {
   Briefcase,
   Layers,
   ArrowRight,
+  LogOut,
 } from 'lucide-react';
 import { useUserProfile } from '@/components/user/UserContext';
 import { ThemeSelector } from '@/components/theme/ThemeSelector';
@@ -42,7 +44,7 @@ interface StudentProjectItem {
 }
 
 export default function UserProfilePage() {
-  const { user, refreshUser } = useUserProfile();
+  const { user, refreshUser, logout } = useUserProfile();
   const [activeTab, setActiveTab] = useState<'student' | 'account'>('student');
 
   // Account / User profile state
@@ -156,7 +158,7 @@ export default function UserProfilePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: trimmedName,
-          email: email.trim() || undefined,
+          email: user?.authProvider ? undefined : email.trim() || undefined,
         }),
       });
 
@@ -199,21 +201,25 @@ export default function UserProfilePage() {
     setIsChangingPass(true);
 
     try {
-      const res = await fetch('/api/user/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'change-password',
-          currentPassword,
-          newPassword,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setPassError(data.message || 'Failed to change password.');
-        setIsChangingPass(false);
-        return;
+      if (user?.authProvider === 'password' && user.hasLocalPassword === false && user.email) {
+        const firebase = await import('@/lib/firebaseClient');
+        try {
+          await firebase.changeFirebasePassword(user.email, currentPassword, newPassword);
+        } catch (error) {
+          setPassError(firebase.firebaseErrorMessage(error));
+          return;
+        }
+      } else {
+        const res = await fetch('/api/user/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'change-password', currentPassword, newPassword }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setPassError(data.message || 'Failed to change password.');
+          return;
+        }
       }
 
       setPassSuccess('Password changed successfully.');
@@ -896,8 +902,21 @@ export default function UserProfilePage() {
           {/* Left Column: Account Overview Card */}
           <div className="reference-panel bg-white rounded-2xl border border-[var(--border-color)] p-6 space-y-6 h-fit shadow-sm">
             <div className="text-center space-y-3">
-              <div className="w-16 h-16 rounded-2xl bg-[var(--accent)] text-white font-bold text-xl flex items-center justify-center mx-auto shadow-sm">
+              <div className="relative w-16 h-16 overflow-hidden rounded-2xl bg-[var(--accent)] text-white font-bold text-xl flex items-center justify-center mx-auto shadow-sm">
                 {name ? name.charAt(0).toUpperCase() : 'U'}
+                {user?.photoUrl && (
+                  <Image
+                    key={user.photoUrl}
+                    src={user.photoUrl}
+                    alt=""
+                    width={64}
+                    height={64}
+                    unoptimized
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 h-full w-full object-cover"
+                    onError={event => { event.currentTarget.hidden = true; }}
+                  />
+                )}
               </div>
               <div>
                 <h2 className="text-base font-bold text-[var(--text-primary)] truncate">
@@ -909,7 +928,7 @@ export default function UserProfilePage() {
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20 text-xs font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Student / Fresher Account</span>
+                <span>{user?.role === 'ADMIN' ? 'Administrator' : 'Student / Fresher Account'}</span>
               </div>
             </div>
 
@@ -937,6 +956,10 @@ export default function UserProfilePage() {
             <div className="pt-4 border-t border-[var(--border-color)]">
               <ThemeSelector />
             </div>
+            <button type="button" onClick={logout} className="btn-secondary flex w-full items-center justify-center gap-2 py-2 text-sm">
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign out
+            </button>
           </div>
 
           {/* Right 2 Columns: Forms */}
@@ -991,6 +1014,7 @@ export default function UserProfilePage() {
                       id="profileEmail"
                       type="email"
                       value={email}
+                      readOnly={Boolean(user?.authProvider)}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="alex.rivera@university.edu"
                       className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -1032,6 +1056,9 @@ export default function UserProfilePage() {
                 </div>
               )}
 
+              {user?.authProvider === 'google.com' && user.hasLocalPassword === false ? (
+                <p className="text-sm text-[var(--text-secondary)]">Manage your password in your Google Account.</p>
+              ) : (
               <form onSubmit={handleChangePassword} className="space-y-4 text-xs">
                 <div>
                   <label className="block font-semibold text-[var(--text-primary)] mb-1.5">
@@ -1132,6 +1159,7 @@ export default function UserProfilePage() {
                   </button>
                 </div>
               </form>
+              )}
             </div>
           </div>
         </div>

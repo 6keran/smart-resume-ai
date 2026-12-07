@@ -1,8 +1,10 @@
 import 'server-only';
 import crypto from 'node:crypto';
-import { closeDb as closePool, getDb, type DatabaseClient } from './adapter';
+import { closeDb as closeAdapter, getDb, type DatabaseClient } from './adapter';
 import { readLearningSchema } from './learningSchema.mjs';
 import { isClientDraftResumeId } from '@/types/resume';
+import { TAB_SESSION_TTL_SECONDS } from '@/lib/sessionAuth';
+import type { FirebaseIdentity, FirebaseProvider } from '@/server/auth/firebaseIdentity';
 
 function skillSlug(name: string): string {
   const normalizedName = name.trim().toLowerCase();
@@ -60,7 +62,7 @@ export const getValidatedSessionSecret = getAdminSessionSecret;
 
 export async function closeDb(): Promise<void> {
   authSessionsSchemaEnsured = false;
-  await closePool();
+  await closeAdapter();
 }
 
 // ==========================================
@@ -152,7 +154,7 @@ export function createSessionToken(
 
   const opts = typeof options === 'string' ? { expiresInMs: parseExpiresInMs(options) } : (options || {});
   const jti = opts.jti || crypto.randomUUID();
-  const ttlMs = opts.expiresInMs ?? (opts.tabId ? 12 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000);
+  const ttlMs = opts.expiresInMs ?? (opts.tabId ? TAB_SESSION_TTL_SECONDS * 1000 : 7 * 24 * 60 * 60 * 1000);
   const iat = Date.now();
 
   const payload: Record<string, any> = {
@@ -434,11 +436,67 @@ export interface UserProfile {
   name: string;
   email: string | null;
   role: string;
+  photoUrl?: string | null;
+  authProvider?: FirebaseProvider | null;
+  hasLocalPassword?: boolean;
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;
   lastLoginAt?: string | null;
   lastActiveAt: string;
+}
+
+type UserProfileRow = {
+  id: string;
+  name: string;
+  email: string | null;
+  role: string | null;
+  is_active: number | null;
+  created_at: string;
+  updated_at: string;
+  last_login_at: string | null;
+  last_active_at: string;
+  photo_url: string | null;
+  auth_provider: FirebaseProvider | null;
+  has_local_password: boolean | number;
+};
+
+// A pre-migration release refuses to register over a row with a password hash.
+// This marker keeps that protection for Firebase-only accounts without a local password.
+const FIREBASE_ONLY_PASSWORD_HASH = '!firebase';
+
+const USER_PROFILE_COLUMNS = `
+  id, name, email, role, is_active, created_at, updated_at, last_login_at, last_active_at,
+  photo_url, auth_provider, (COALESCE(password_hash, '') NOT IN ('', '${FIREBASE_ONLY_PASSWORD_HASH}')) AS has_local_password
+`;
+
+function toUserProfile(row: UserProfileRow, lastActiveAt = row.last_active_at): UserProfile {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role || 'USER',
+    photoUrl: row.photo_url,
+    authProvider: row.auth_provider,
+    hasLocalPassword: Boolean(row.has_local_password),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lastLoginAt: row.last_login_at,
+    lastActiveAt,
+  };
+}
+
+// SQLite write transactions already serialize these changes.
+async function lockPostgresTransaction(tx: DatabaseClient, key: string): Promise<void> {
+  if (tx.dialect === 'postgres') {
+    await tx.prepare('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))').get(key);
+  }
+}
+
+// Serialize account creation and email changes without changing legacy duplicate rows.
+async function lockUserEmail(tx: DatabaseClient, email: string): Promise<void> {
+  await lockPostgresTransaction(tx, `sra:user-email:${email}`);
 }
 
 export async function getUserNameById(userId: string | null | undefined): Promise<string | null> {
@@ -465,24 +523,15 @@ async function persistTabAuthSession(
   try {
     await db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').run(now);
   } catch {}
-  await db
-    .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND tab_id = ? AND revoked_at IS NULL')
-    .run(now, params.actorType, params.tabId);
-  await db
-    .prepare(`
+  await db.transaction(async (tx) => {
+    await lockPostgresTransaction(tx, `sra:tab-session:${params.actorType}:${params.tabId}`);
+    await tx.prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND tab_id = ? AND revoked_at IS NULL')
+      .run(now, params.actorType, params.tabId);
+    await tx.prepare(`
       INSERT INTO auth_sessions (id, actor_type, actor_id, tab_id, token_hash, expires_at, revoked_at, created_at, last_active_at)
       VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)
-    `)
-    .run(
-      verified.jti,
-      params.actorType,
-      params.actorId,
-      params.tabId,
-      hashSessionToken(params.token),
-      expiresAt,
-      now,
-      now
-    );
+    `).run(verified.jti, params.actorType, params.actorId, params.tabId, hashSessionToken(params.token), expiresAt, now, now);
+  });
 }
 
 export async function registerUser(data: {
@@ -491,165 +540,91 @@ export async function registerUser(data: {
   password: string;
   visitorId?: string | null;
   tabId?: string | null;
-}): Promise<{
-  user: UserProfile;
-  sessionToken: string;
-}> {
-  const db = getDb();
-  const trimmedName = (data.name || '').trim();
-  if (!trimmedName || trimmedName.length < 2) {
-    throw new Error('Please enter a valid full name (at least 2 characters).');
-  }
-  if (trimmedName.length > 70) {
-    throw new Error('Full name cannot exceed 70 characters.');
-  }
+}): Promise<{ user: UserProfile; sessionToken: string }> {
+  const name = (data.name || '').trim();
+  if (name.length < 2) throw new Error('Please enter a valid full name (at least 2 characters).');
+  if (name.length > 70) throw new Error('Full name cannot exceed 70 characters.');
 
-  const trimmedEmail = (data.email || '').trim().toLowerCase();
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
+  const email = (data.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error('Please provide a valid email address.');
   }
-
   if (!data.password || data.password.length < 6) {
     throw new Error('Password must be at least 6 characters long.');
   }
 
-  // Prevent public registration from claiming or colliding with administrative accounts
-  const existingAdmin = (await db.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').get(trimmedEmail)) as any;
-  if (existingAdmin) {
-    throw new Error('An account with this email already exists. Please sign in instead.');
-  }
+  const db = getDb();
+  const tabId = data.tabId?.trim() || undefined;
+  if (tabId) await ensureAuthSessionsTable(db);
 
-  const existing = (await db.prepare(`
-    SELECT id, email, password_hash, role, is_active, created_at
-    FROM users
-    WHERE LOWER(email) = ?
-    ORDER BY 
-      CASE WHEN password_hash IS NOT NULL AND length(trim(password_hash)) > 0 THEN 1 ELSE 0 END DESC,
-      updated_at DESC
-    LIMIT 1
-  `).get(trimmedEmail)) as any;
-  const now = new Date().toISOString();
-
-  let userId: string;
-  let createdAt = now;
-  if (existing) {
-    if (existing.password_hash || existing.role === 'ADMIN') {
+  const { user, sessionToken, created } = await db.transaction(async (tx) => {
+    await lockUserEmail(tx, email);
+    const existingAdmin = await tx.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').get(email);
+    const existing = await tx.prepare(`
+      SELECT id, password_hash, role, firebase_uid FROM users WHERE LOWER(email) = ?
+      ORDER BY (firebase_uid IS NOT NULL) DESC,
+        CASE WHEN password_hash IS NOT NULL AND length(trim(password_hash)) > 0 THEN 1 ELSE 0 END DESC,
+        updated_at DESC
+      LIMIT 1 FOR UPDATE
+    `).get(email) as { id: string; password_hash: string | null; role: string; firebase_uid: string | null } | undefined;
+    if (existingAdmin || existing?.password_hash || existing?.firebase_uid || existing?.role === 'ADMIN') {
       throw new Error('An account with this email already exists. Please sign in instead.');
     }
-    // Existing user record without password (e.g. from prior name-onboarding)
-    userId = existing.id;
-    createdAt = existing.created_at || now;
+
+    const now = new Date().toISOString();
+    const id = existing?.id ?? `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
     const passwordHash = hashPassword(data.password);
-    const tabId = data.tabId?.trim() || undefined;
-    const sessionToken = createSessionToken({ id: userId, email: trimmedEmail, role: 'USER' }, tabId ? { tabId } : undefined);
-
-    if (tabId) {
-      await db.prepare(`
-        UPDATE users
-        SET name = ?, password_hash = ?, role = 'USER', is_active = 1,
-            updated_at = ?, last_login_at = ?, last_active_at = ?
-        WHERE id = ?
-      `).run(trimmedName, passwordHash, now, now, now, userId);
-      await persistTabAuthSession(db, { actorType: 'USER', actorId: userId, tabId, token: sessionToken });
+    const sessionToken = createSessionToken({ id, email, role: 'USER' }, { tabId });
+    let row: UserProfileRow;
+    if (existing) {
+      row = await tx.prepare(`
+        UPDATE users SET name = ?, password_hash = ?, role = 'USER', is_active = 1,
+          session_token = COALESCE(?, session_token), updated_at = ?, last_login_at = ?, last_active_at = ?
+        WHERE id = ? RETURNING ${USER_PROFILE_COLUMNS}
+      `).get(name, passwordHash, tabId ? null : sessionToken, now, now, now, id);
     } else {
-      await db.prepare(`
-        UPDATE users
-        SET name = ?, password_hash = ?, role = 'USER', is_active = 1,
-            session_token = ?, updated_at = ?, last_login_at = ?, last_active_at = ?
-        WHERE id = ?
-      `).run(trimmedName, passwordHash, sessionToken, now, now, now, userId);
+      const storedToken = tabId ? `tab_scoped_${crypto.randomUUID()}` : sessionToken;
+      row = await tx.prepare(`
+        INSERT INTO users (
+          id, name, email, password_hash, role, is_active, session_token,
+          created_at, updated_at, last_login_at, last_active_at
+        ) VALUES (?, ?, ?, ?, 'USER', 1, ?, ?, ?, ?, ?)
+        RETURNING ${USER_PROFILE_COLUMNS}
+      `).get(id, name, email, passwordHash, storedToken, now, now, now, now);
     }
+    if (tabId) await persistTabAuthSession(tx, { actorType: 'USER', actorId: id, tabId, token: sessionToken });
+    return { user: toUserProfile({ ...row, email }), sessionToken, created: !existing };
+  });
 
-    await logAuditEvent({
-      eventType: 'USER_REGISTERED',
-      actorType: 'USER',
-      actorId: userId,
-      description: `${trimmedName} registered an account`,
-      metadata: { userId, email: trimmedEmail, name: trimmedName },
-    });
-
-    return {
-      user: {
-        id: userId,
-        name: trimmedName,
-        email: trimmedEmail,
-        role: 'USER',
-        isActive: true,
-        createdAt,
-        updatedAt: now,
-        lastLoginAt: now,
-        lastActiveAt: now,
-      },
-      sessionToken,
-    };
-  }
-
-  userId = `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-  const passwordHash = hashPassword(data.password);
-  const tabId = data.tabId?.trim() || undefined;
-  const sessionToken = createSessionToken({ id: userId, email: trimmedEmail, role: 'USER' }, tabId ? { tabId } : undefined);
-
-  await db.prepare(`
-    INSERT INTO users (
-      id, name, email, password_hash, role, is_active, session_token,
-      created_at, updated_at, last_login_at, last_active_at
-    ) VALUES (?, ?, ?, ?, 'USER', 1, ?, ?, ?, ?, ?)
-  `).run(
-    userId,
-    trimmedName,
-    trimmedEmail,
-    passwordHash,
-    tabId ? `tab_scoped_${crypto.randomUUID()}` : sessionToken,
-    now,
-    now,
-    now,
-    now
-  );
-
-  if (tabId) {
-    await persistTabAuthSession(db, { actorType: 'USER', actorId: userId, tabId, token: sessionToken });
-  }
-
-  // Link previous visitor activity if any
-  await linkVisitorActivityToUser(db, userId, data.visitorId);
-
+  if (created) await linkVisitorActivityToUser(db, user.id, data.visitorId);
   await logAuditEvent({
     eventType: 'USER_REGISTERED',
     actorType: 'USER',
-    actorId: userId,
-    description: `${trimmedName} registered an account`,
-    metadata: { userId, email: trimmedEmail, name: trimmedName },
+    actorId: user.id,
+    description: `${name} registered an account`,
+    metadata: { userId: user.id, email, name },
   });
-
-  return {
-    user: {
-      id: userId,
-      name: trimmedName,
-      email: trimmedEmail,
-      role: 'USER',
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-      lastLoginAt: now,
-      lastActiveAt: now,
-    },
-    sessionToken,
-  };
+  return { user, sessionToken };
 }
 
 async function linkVisitorActivityToUser(
   db: ReturnType<typeof getDb>,
   userId: string,
-  visitorId?: string | null
+  visitorId?: string | null,
+  onlyUnclaimed = false,
 ): Promise<void> {
   if (!visitorId || !userId) return;
   try {
-    await db
-      .prepare('UPDATE visitors SET user_id = ? WHERE id = ? OR anonymous_id = ?')
-      .run(userId, visitorId, visitorId);
+    const result = onlyUnclaimed
+      ? await db.prepare(`
+          UPDATE visitors SET user_id = ? WHERE (id = ? OR anonymous_id = ?)
+          AND (user_id IS NULL OR user_id = '' OR user_id = ?)
+        `).run(userId, visitorId, visitorId, userId)
+      : await db.prepare('UPDATE visitors SET user_id = ? WHERE id = ? OR anonymous_id = ?').run(userId, visitorId, visitorId);
+    if (onlyUnclaimed && result.changes === 0) return;
   } catch (e: any) {
     console.log('[visitor migration error - visitors]:', e?.message);
+    if (onlyUnclaimed) return;
   }
   const tables = [
     'resumes',
@@ -763,6 +738,116 @@ export async function loginUser(data: {
   };
 }
 
+type FirebaseAccountRow = {
+  id: string;
+  email: string | null;
+  firebase_uid: string | null;
+  auth_provider: FirebaseProvider | null;
+  password_hash: string | null;
+  is_active: number | null;
+};
+
+export class FirebaseAccountError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: 'link-required' | 'invalid-link-password' | 'account-conflict' | 'account-disabled',
+  ) {
+    super(message);
+  }
+}
+
+function firebaseAccountConflict() {
+  return new FirebaseAccountError('This sign-in could not be matched to an account. Use your existing sign-in method or contact support.', 409, 'account-conflict');
+}
+
+export async function loginWithFirebaseIdentity(
+  identity: FirebaseIdentity,
+  { tabId, legacyPassword, visitorId }: { tabId: string; legacyPassword?: string; visitorId?: string },
+): Promise<{ user: UserProfile; sessionToken: string; created: boolean }> {
+  const db = getDb();
+  await ensureAuthSessionsTable(db);
+
+  const result = await db.transaction(async (tx) => {
+    await lockUserEmail(tx, identity.email);
+    const accountColumns = 'id, email, firebase_uid, auth_provider, password_hash, is_active';
+    let existing = await tx.prepare(`
+      SELECT ${accountColumns} FROM users WHERE firebase_uid = ? FOR UPDATE
+    `).get(identity.uid) as FirebaseAccountRow | undefined;
+
+    if (existing) {
+      if (existing.email?.trim().toLowerCase() !== identity.email ||
+          (existing.auth_provider === 'google.com' && identity.provider !== 'google.com')) {
+        throw firebaseAccountConflict();
+      }
+    } else {
+      const matches = await tx.prepare(`
+        SELECT ${accountColumns} FROM users WHERE LOWER(email) = ? LIMIT 2 FOR UPDATE
+      `).all(identity.email) as FirebaseAccountRow[];
+      if (matches.length > 1 || matches[0]?.firebase_uid) throw firebaseAccountConflict();
+      existing = matches[0];
+
+      if (!existing && await tx.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').get(identity.email)) {
+        throw new FirebaseAccountError('Sign in to the Admin Portal with your administrator credentials.', 409, 'account-conflict');
+      }
+    }
+
+    if (existing) {
+      if (Number(existing.is_active) === 0) {
+        throw new FirebaseAccountError('This account has been deactivated. Please contact support.', 403, 'account-disabled');
+      }
+
+      if (!existing.firebase_uid) {
+        if (!existing.password_hash || existing.password_hash === FIREBASE_ONLY_PASSWORD_HASH) throw firebaseAccountConflict();
+        if (!legacyPassword) {
+          throw new FirebaseAccountError('Confirm your Smart Resume AI password to connect this sign-in to your account.', 409, 'link-required');
+        }
+        if (!verifyPassword(legacyPassword, existing.password_hash)) {
+          throw new FirebaseAccountError('That Smart Resume AI password was incorrect.', 401, 'invalid-link-password');
+        }
+      }
+    }
+
+    const now = new Date().toISOString();
+    let row: UserProfileRow;
+    if (existing) {
+      row = await tx.prepare(`
+        UPDATE users SET firebase_uid = ?, auth_provider = COALESCE(auth_provider, ?),
+          photo_url = CASE WHEN ? = 'google.com' THEN ? ELSE photo_url END,
+          last_login_at = ?, last_active_at = ?, updated_at = ?
+        WHERE id = ? RETURNING ${USER_PROFILE_COLUMNS}
+      `).get(identity.uid, identity.provider, identity.provider, identity.photoUrl, now, now, now, existing.id);
+    } else {
+      const id = `usr_${crypto.randomUUID()}`;
+      const name = identity.name || identity.email.split('@')[0].slice(0, 70);
+      row = await tx.prepare(`
+        INSERT INTO users (
+          id, name, email, password_hash, role, is_active, session_token, created_at, updated_at, last_login_at,
+          last_active_at, firebase_uid, auth_provider, photo_url
+        ) VALUES (?, ?, ?, ?, 'USER', 1, ?, ?, ?, ?, ?, ?, ?, ?)
+        RETURNING ${USER_PROFILE_COLUMNS}
+      `).get(id, name, identity.email, FIREBASE_ONLY_PASSWORD_HASH, `tab_scoped_${crypto.randomUUID()}`, now, now, now, now,
+        identity.uid, identity.provider, identity.photoUrl);
+    }
+
+    const user = toUserProfile(row);
+    if (user.role !== 'USER' && user.role !== 'ADMIN') throw firebaseAccountConflict();
+    const sessionToken = createSessionToken({ id: user.id, email: identity.email, role: user.role }, { tabId });
+    await persistTabAuthSession(tx, { actorType: 'USER', actorId: user.id, tabId, token: sessionToken });
+    return { user, sessionToken, created: !existing };
+  });
+
+  await linkVisitorActivityToUser(db, result.user.id, visitorId, true);
+  await logAuditEvent({
+    eventType: result.created ? 'USER_REGISTERED' : 'USER_LOGGED_IN',
+    actorType: 'USER',
+    actorId: result.user.id,
+    description: result.created ? 'Registered with Firebase' : 'Signed in with Firebase',
+    metadata: { userId: result.user.id, provider: identity.provider },
+  });
+  return result;
+}
+
 export async function getUserBySession(token: string, expectedTabId?: string): Promise<UserProfile | null> {
   if (!token) return null;
   const verified = verifySessionToken(token);
@@ -772,10 +857,10 @@ export async function getUserBySession(token: string, expectedTabId?: string): P
   const db = getDb();
   try {
     const row = await db.prepare(`
-      SELECT id, name, email, role, is_active, session_token, created_at, updated_at, last_login_at, last_active_at
+      SELECT ${USER_PROFILE_COLUMNS}, session_token
       FROM users
       WHERE id = ?
-    `).get(verified.sub) as any;
+    `).get(verified.sub) as (UserProfileRow & { session_token: string }) | undefined;
 
     if (!row || row.is_active === 0) return null;
 
@@ -804,17 +889,7 @@ export async function getUserBySession(token: string, expectedTabId?: string): P
       }
     } catch { }
 
-    return {
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      role: row.role || 'USER',
-      isActive: Boolean(row.is_active),
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      lastLoginAt: row.last_login_at,
-      lastActiveAt: now,
-    };
+    return toUserProfile(row, now);
   } catch (err) {
     console.error('Error fetching user by session:', err);
     return null;
@@ -871,7 +946,7 @@ export async function getUserBySessionToken(sessionToken: string, expectedTabId?
   if (expectedTabId) return null;
   const db = getDb();
   try {
-    const row = await db.prepare('SELECT id, name, email, role, is_active, created_at, updated_at, last_login_at, last_active_at FROM users WHERE session_token = ?').get(sessionToken) as any;
+    const row = await db.prepare(`SELECT ${USER_PROFILE_COLUMNS} FROM users WHERE session_token = ?`).get(sessionToken) as UserProfileRow | undefined;
     if (!row || row.is_active === 0) return null;
 
     const now = new Date().toISOString();
@@ -879,17 +954,7 @@ export async function getUserBySessionToken(sessionToken: string, expectedTabId?
       await db.prepare('UPDATE users SET last_active_at = ? WHERE id = ?').run(now, row.id);
     } catch { }
 
-    return {
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      role: row.role || 'USER',
-      isActive: Boolean(row.is_active),
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      lastLoginAt: row.last_login_at,
-      lastActiveAt: now,
-    };
+    return toUserProfile(row, now);
   } catch (err) {
     console.error('Error fetching user by session token:', err);
     return null;
@@ -900,19 +965,8 @@ export async function getUserById(id: string): Promise<UserProfile | null> {
   if (!id) return null;
   const db = getDb();
   try {
-    const row = await db.prepare('SELECT id, name, email, role, is_active, created_at, updated_at, last_login_at, last_active_at FROM users WHERE id = ?').get(id) as any;
-    if (!row) return null;
-    return {
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      role: row.role || 'USER',
-      isActive: Boolean(row.is_active),
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      lastLoginAt: row.last_login_at,
-      lastActiveAt: row.last_active_at,
-    };
+    const row = await db.prepare(`SELECT ${USER_PROFILE_COLUMNS} FROM users WHERE id = ?`).get(id) as UserProfileRow | undefined;
+    return row ? toUserProfile(row) : null;
   } catch {
     return null;
   }
@@ -928,43 +982,30 @@ export async function updateUserProfile(userId: string, data: { name: string; em
     throw new Error('Name cannot exceed 70 characters.');
   }
 
-  const existingUser = await db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as any;
-  if (!existingUser) {
-    throw new Error('User not found.');
+  const trimmedEmail = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+  if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    throw new Error('Please enter a valid email address.');
   }
 
-  let finalEmail = existingUser.email;
-  if (data.email) {
-    const trimmedEmail = data.email.trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(trimmedEmail)) {
-      throw new Error('Please enter a valid email address.');
-    }
-    const emailCheck = (await db.prepare('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?').get(trimmedEmail, userId)) as any;
-    if (emailCheck) {
-      throw new Error('Email address is already in use by another account.');
-    }
-    finalEmail = trimmedEmail;
-  }
+  return db.transaction(async (tx) => {
+    if (trimmedEmail) await lockUserEmail(tx, trimmedEmail);
+    const existing = await tx.prepare('SELECT email, firebase_uid FROM users WHERE id = ? FOR UPDATE').get(userId) as
+      { email: string | null; firebase_uid: string | null } | undefined;
+    if (!existing) throw new Error('User not found.');
 
-  const now = new Date().toISOString();
-  await db.prepare(`
-    UPDATE users
-    SET name = ?, email = ?, updated_at = ?, last_active_at = ?
-    WHERE id = ?
-  `).run(trimmedName, finalEmail, now, now, userId);
+    if (trimmedEmail && trimmedEmail !== existing.email?.toLowerCase()) {
+      if (existing.firebase_uid) throw new Error('Contact support to update your linked sign-in email.');
+      const duplicate = await tx.prepare('SELECT id FROM users WHERE LOWER(email) = ? AND id != ?').get(trimmedEmail, userId);
+      if (duplicate) throw new Error('Email address is already in use by another account.');
+    }
 
-  return {
-    id: userId,
-    name: trimmedName,
-    email: finalEmail,
-    role: existingUser.role || 'USER',
-    isActive: Boolean(existingUser.is_active),
-    createdAt: existingUser.created_at,
-    updatedAt: now,
-    lastLoginAt: existingUser.last_login_at,
-    lastActiveAt: now,
-  };
+    const now = new Date().toISOString();
+    const updated = await tx.prepare(`
+      UPDATE users SET name = ?, email = ?, updated_at = ?, last_active_at = ?
+      WHERE id = ? RETURNING ${USER_PROFILE_COLUMNS}
+    `).get(trimmedName, existing.firebase_uid ? existing.email : trimmedEmail || existing.email, now, now, userId) as UserProfileRow;
+    return toUserProfile(updated);
+  });
 }
 
 export async function changeUserPassword(userId: string, currentPass: string, newPass: string): Promise<boolean> {
@@ -972,6 +1013,9 @@ export async function changeUserPassword(userId: string, currentPass: string, ne
   const user = await db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as any;
   if (!user || !user.password_hash) {
     throw new Error('User account not found.');
+  }
+  if (user.password_hash === FIREBASE_ONLY_PASSWORD_HASH) {
+    throw new Error('Manage this password with your sign-in provider.');
   }
 
   if (!verifyPassword(currentPass, user.password_hash)) {
@@ -1461,7 +1505,7 @@ export async function getRealAdminStats(): Promise<RealAdminStats> {
 
   const visitorsCount = ((await db.prepare('SELECT COUNT(*) as c FROM visitors').get()) as { c: number }).c;
   const analysesCount = ((await db.prepare('SELECT COUNT(*) as c FROM resume_analyses').get()) as { c: number }).c;
-  const avgAts = ((await db.prepare('SELECT ROUND(AVG(ats_score)::numeric, 1)::double precision as a FROM resume_analyses').get()) as { a: number | null }).a || 0;
+  const avgAts = ((await db.prepare('SELECT CAST(ROUND(CAST(AVG(ats_score) AS NUMERIC), 1) AS DOUBLE PRECISION) as a FROM resume_analyses').get()) as { a: number | null }).a || 0;
   const verifiedCount = ((await db.prepare("SELECT COUNT(*) as c FROM verified_skills WHERE status = 'VERIFIED'").get()) as { c: number }).c;
   const assessmentsCount = ((await db.prepare("SELECT COUNT(*) as c FROM assessments WHERE status IN ('passed', 'completed')").get()) as { c: number }).c;
   const jobSearchesCount = ((await db.prepare('SELECT COUNT(*) as c FROM job_searches').get()) as { c: number }).c;
@@ -1472,9 +1516,9 @@ export async function getRealAdminStats(): Promise<RealAdminStats> {
   const atsHistoryRows = await db.prepare(`
     SELECT
       substr(analyzed_at, 1, 10) as date,
-      ROUND(AVG(ats_score)::numeric, 1)::double precision as "avgScore",
-      ROUND(AVG(formatting_score)::numeric, 1)::double precision as "avgFormatting",
-      ROUND(AVG(keyword_score)::numeric, 1)::double precision as "avgKeywords"
+      CAST(ROUND(CAST(AVG(ats_score) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgScore",
+      CAST(ROUND(CAST(AVG(formatting_score) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgFormatting",
+      CAST(ROUND(CAST(AVG(keyword_score) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgKeywords"
     FROM resume_analyses
     GROUP BY substr(analyzed_at, 1, 10)
     ORDER BY date ASC
@@ -1486,7 +1530,7 @@ export async function getRealAdminStats(): Promise<RealAdminStats> {
     SELECT
       skill,
       COUNT(*) as count,
-      ROUND(AVG(score * 10)::numeric, 1)::double precision as "avgScore"
+      CAST(ROUND(CAST(AVG(score * 10) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgScore"
     FROM assessments
     WHERE passed = 1
     GROUP BY skill
@@ -1965,10 +2009,10 @@ export async function getDetailedAnalytics() {
 
   const scoreStats = await db.prepare(`
     SELECT
-      ROUND(AVG(ats_score)::numeric, 1)::double precision as "avgAts",
-      ROUND(AVG(keyword_score)::numeric, 1)::double precision as "avgKeywords",
-      ROUND(AVG(formatting_score)::numeric, 1)::double precision as "avgFormatting",
-      ROUND(AVG(section_score)::numeric, 1)::double precision as "avgSection"
+      CAST(ROUND(CAST(AVG(ats_score) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgAts",
+      CAST(ROUND(CAST(AVG(keyword_score) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgKeywords",
+      CAST(ROUND(CAST(AVG(formatting_score) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgFormatting",
+      CAST(ROUND(CAST(AVG(section_score) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgSection"
     FROM resume_analyses
   `).get() as { avgAts: number | null; avgKeywords: number | null; avgFormatting: number | null; avgSection: number | null };
 
@@ -2007,7 +2051,7 @@ export async function getDetailedAnalytics() {
     ORDER BY count DESC
   `).all() as Array<{ provider: string; count: number; totalResults: number }>;
 
-  const avgJobsReturned = ((await db.prepare('SELECT ROUND(AVG(results_count)::numeric, 1)::double precision as avg FROM job_searches').get()) as { avg: number | null }).avg || 0;
+  const avgJobsReturned = ((await db.prepare('SELECT CAST(ROUND(CAST(AVG(results_count) AS NUMERIC), 1) AS DOUBLE PRECISION) as avg FROM job_searches').get()) as { avg: number | null }).avg || 0;
 
   // Assessment Analytics
   const totalAssessments = ((await db.prepare('SELECT COUNT(*) as c FROM assessments').get()) as { c: number }).c;
@@ -2018,8 +2062,8 @@ export async function getDetailedAnalytics() {
 
   const assessmentScoreStats = await db.prepare(`
     SELECT
-      ROUND(AVG(score * 10)::numeric, 1)::double precision as "avgScore",
-      ROUND(AVG(duration_seconds)::numeric, 0)::double precision as "avgDuration"
+      CAST(ROUND(CAST(AVG(score * 10) AS NUMERIC), 1) AS DOUBLE PRECISION) as "avgScore",
+      CAST(ROUND(CAST(AVG(duration_seconds) AS NUMERIC), 0) AS DOUBLE PRECISION) as "avgDuration"
     FROM assessments
   `).get() as { avgScore: number | null; avgDuration: number | null };
 
@@ -5580,20 +5624,20 @@ export async function createAdminUserRecord(data: {
   const isActive = data.isActive === 0 ? 0 : 1;
   const now = new Date().toISOString();
 
-  // Duplicate email check across users and admin_users
-  const existingUser = await db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(trimmedEmail);
-  if (existingUser) {
-    throw new Error(`An account with email "${trimmedEmail}" already exists.`);
-  }
-  const existingAdmin = await db.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').get(trimmedEmail);
-  if (existingAdmin) {
-    throw new Error(`An administrator account with email "${trimmedEmail}" already exists.`);
-  }
-
   const userId = `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const sessionToken = createSessionToken({ id: userId, email: trimmedEmail, role });
 
   return await db.transaction(async (tx) => {
+    await lockUserEmail(tx, trimmedEmail);
+    const existingUser = await tx.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(trimmedEmail);
+    if (existingUser) {
+      throw new Error(`An account with email "${trimmedEmail}" already exists.`);
+    }
+    const existingAdmin = await tx.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').get(trimmedEmail);
+    if (existingAdmin) {
+      throw new Error(`An administrator account with email "${trimmedEmail}" already exists.`);
+    }
+
     await tx.prepare(`
       INSERT INTO users (
         id, name, email, password_hash, role, is_active, session_token,
@@ -5655,7 +5699,9 @@ export async function updateAdminUserRecord(
   const now = new Date().toISOString();
 
   return await db.transaction(async (tx) => {
-    const existing = (await tx.prepare('SELECT * FROM users WHERE id = ?').get(userId)) as any;
+    const requestedEmail = data.email?.trim().toLowerCase();
+    if (requestedEmail) await lockUserEmail(tx, requestedEmail);
+    const existing = (await tx.prepare('SELECT * FROM users WHERE id = ? FOR UPDATE').get(userId)) as any;
     if (!existing) {
       throw new Error('User account not found.');
     }

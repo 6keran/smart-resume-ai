@@ -74,6 +74,13 @@ function forwardWithPathname(request: NextRequest, pathname: string): NextRespon
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  if (pathname === '/__/auth' || pathname.startsWith('/__/auth/')) {
+    // The Firebase helper rewrite can receive the OAuth response without the application's credentials.
+    const headers = new Headers(request.headers);
+    for (const name of ['cookie', 'authorization', 'x-tab-id', 'x-vercel-protection-bypass']) headers.delete(name);
+    return NextResponse.next({ request: { headers } });
+  }
+
   // 1. Static and Internal Next.js files
   if (
     pathname.startsWith('/_next') ||
@@ -135,6 +142,7 @@ export async function proxy(request: NextRequest) {
   const isAdminAuthPage = pathname === '/admin/login';
   const PUBLIC_AUTH_APIS = new Set([
     '/api/auth/login',
+    '/api/auth/firebase',
     '/api/auth/register',
     '/api/auth/logout',
     '/api/auth/me',
@@ -150,8 +158,8 @@ export async function proxy(request: NextRequest) {
 
   if (isPublicAuthApi) {
     if (request.method === 'POST') {
-      if (normalizedPath === '/api/auth/login') {
-        const rateLimit = checkAuthRateLimit(request, 'login');
+      if (normalizedPath === '/api/auth/login' || normalizedPath === '/api/auth/firebase') {
+        const rateLimit = checkAuthRateLimit(request, normalizedPath.endsWith('/firebase') ? 'firebase_login' : 'login');
         if (!rateLimit.allowed) {
           return NextResponse.json(
             {
@@ -348,6 +356,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/__/auth/:path*',
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|ttf|eot)$).*)',
   ],
 };

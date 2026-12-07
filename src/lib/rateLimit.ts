@@ -110,7 +110,7 @@ export function checkAnonymousAtsRateLimit(
   };
 }
 
-export type AuthRateLimitAction = 'login' | 'register' | 'admin_login';
+export type AuthRateLimitAction = 'login' | 'register' | 'admin_login' | 'firebase_login';
 
 /**
  * Rate limits sensitive authentication requests (login, registration, admin login).
@@ -131,6 +131,7 @@ export function checkAuthRateLimit(
 
   const defaultConfigs: Record<AuthRateLimitAction, { limit: number; windowMs: number }> = {
     login: { limit: 10, windowMs: 5 * 60 * 1000 },
+    firebase_login: { limit: 10, windowMs: 5 * 60 * 1000 },
     admin_login: { limit: 5, windowMs: 5 * 60 * 1000 },
     register: { limit: 5, windowMs: 15 * 60 * 1000 },
   };

@@ -45,7 +45,7 @@ function loadEnv() {
 }
 
 
-const TABLE_SCHEMAS = [
+export const TABLE_SCHEMAS = [
   {
     name: 'admin_users',
     sql: `
@@ -712,7 +712,7 @@ const TABLE_SCHEMAS = [
   },
 ];
 
-function skillSlug(name) {
+export function skillSlug(name) {
   return name === 'C#' ? 'c-sharp' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 }
 
@@ -731,6 +731,7 @@ export async function initializePostgresSchema(
     const columnReconciliations = [
       fs.readFileSync(new URL('./migrations/20261127_learning_postgres_compat.sql', import.meta.url), 'utf8'),
       fs.readFileSync(new URL('./migrations/20261203_job_search_history.sql', import.meta.url), 'utf8'),
+      fs.readFileSync(new URL('./migrations/20261204_firebase_auth.sql', import.meta.url), 'utf8'),
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS resume_id TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS applied_confirmed_at TEXT',
       'ALTER TABLE job_applications ADD COLUMN IF NOT EXISTS cover_letter TEXT',

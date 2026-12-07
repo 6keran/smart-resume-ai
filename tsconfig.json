@@ -35,5 +35,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", ".next", "test-results", "coverage"]
+  "exclude": ["node_modules", ".next", "data/test_sandboxes", "test-results", "coverage"]
 }

@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 
+const firebaseProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim();
+
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['pdf-parse', 'mammoth', 'pg'],
+  serverExternalPackages: ['pdf-parse', 'mammoth', 'pg', 'firebase-admin'],
+  // Application data and test databases are local development files.
+  outputFileTracingExcludes: {
+    '/*': ['./data/**/*'],
+  },
   allowedDevOrigins: ['127.0.0.1'],
   async headers() {
     return [
@@ -34,10 +40,20 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: '/login',
+        headers: [
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+        ],
+      },
     ];
   },
   async rewrites() {
     return [
+      ...(firebaseProjectId && /^[a-z0-9][a-z0-9-]+$/.test(firebaseProjectId) ? [{
+        source: '/__/auth/:path*',
+        destination: `https://${firebaseProjectId}.firebaseapp.com/__/auth/:path*`,
+      }] : []),
       {
         source: '/resume-analyzer',
         destination: '/analyzer',

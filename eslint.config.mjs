@@ -17,6 +17,7 @@ const eslintConfig = defineConfig([
     "test_*.js",
     "test_*.ts",
     "test-results/**",
+    "data/test_sandboxes/**",
     "coverage/**",
   ]),
   {

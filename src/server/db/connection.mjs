@@ -1,4 +1,10 @@
+import path from 'node:path';
+
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export function getSqlitePath(filename = process.env.SQLITE_PATH) {
+  return path.resolve(/* turbopackIgnore: true */ filename?.trim() || 'data/smart_resume.local.db');
+}
 
 export function getPostgresUrl() {
   return [process.env.POSTGRES_URL, process.env.DATABASE_URL, process.env.NEON_DATABASE_URL]

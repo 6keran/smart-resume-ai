@@ -3,12 +3,16 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { SessionGuardListener, clearClientSessionArtifacts } from '@/components/auth/SessionGuardListener';
+import { firebaseWebConfigured } from '@/lib/firebaseConfig';
 
 export interface UserProfileData {
   id: string;
   name: string;
   email: string | null;
   role?: string;
+  photoUrl?: string | null;
+  authProvider?: 'google.com' | 'password' | null;
+  hasLocalPassword?: boolean;
   createdAt?: string;
 }
 
@@ -96,6 +100,9 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error('Error logging out:', err);
     } finally {
+      if (firebaseWebConfigured) {
+        await import('@/lib/firebaseClient').then(firebase => firebase.clearFirebaseBrowserSession()).catch(() => {});
+      }
       setUser(null);
       clearClientSessionArtifacts();
       window.location.replace('/login');
