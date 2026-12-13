@@ -12,6 +12,7 @@ Smart Resume AI is a web platform that helps students, freshers and job seekers 
 
 ## Contents
 
+- [About](#about)
 - [Features](#features)
 - [How the ATS score works](#how-the-ats-score-works)
 - [Tech stack](#tech-stack)
@@ -25,6 +26,16 @@ Smart Resume AI is a web platform that helps students, freshers and job seekers 
 - [Contributing](#contributing)
 - [Team](#team)
 - [License](#license)
+
+---
+
+## About
+
+Smart Resume AI is a career-document and job-readiness platform for students, freshers and working professionals. It brings resume creation, ATS analysis, AI-assisted improvement, skill assessment, learning recommendations, job discovery and interview preparation into one workspace.
+
+The project combines deterministic ATS rules with carefully grounded generative AI. ATS scores are calculated locally from fixed rules for repeatable results, while AI is limited to explaining findings and improving text based on the user's own information. The platform also gives users control over their saved career data through export and deletion tools.
+
+It is designed to reduce guesswork in the job search process: users can build a role-specific resume, see what an ATS may identify, preserve their facts, compare roles and jobs, track applications and prepare for interviews without leaving the platform.
 
 ---
 
