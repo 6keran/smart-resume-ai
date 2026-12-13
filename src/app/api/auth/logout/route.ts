@@ -26,8 +26,8 @@ export async function POST(req: Request) {
         const cookieHeader = req.headers.get('cookie') || '';
         token = extractCookieValueFromHeader(cookieHeader, cookieName) || undefined;
       }
-      if (token || tabId) {
-        await logoutUser(token || '', tabId);
+      if (token) {
+        await logoutUser(token, tabId);
       }
     }
 

@@ -74,7 +74,7 @@ export async function executeJobSearch(
 
   const addCachedSnapshot = (
     source: string,
-    entry: NonNullable<ReturnType<typeof jobSearchCache.getEntry>>,
+    entry: NonNullable<Awaited<ReturnType<typeof jobSearchCache.getEntry>>>,
     jobs = entry.jobs
   ) => {
     if (jobs.length === 0) return;
@@ -96,8 +96,8 @@ export async function executeJobSearch(
 
   // Query each configured provider in parallel using normalized query
   const queryPromises = configuredProviders.map(async (provider) => {
-    // Check in-memory cache first if bypassCache is not requested
-    const cachedEntry = jobSearchCache.getEntry(
+    // Keep a cached snapshot available if a provider is cooling down.
+    const cachedEntry = await jobSearchCache.getEntry(
       provider.name,
       effectiveKeywords,
       effectiveLocation,
@@ -105,7 +105,7 @@ export async function executeJobSearch(
     );
     const cached = cachedEntry?.jobs || null;
 
-    const cooldownStatus = provider instanceof NaukriProvider ? provider.getCooldownStatus() : null;
+    const cooldownStatus = provider instanceof NaukriProvider ? await provider.getCooldownStatus() : null;
     if (cooldownStatus) {
       addUnavailableSource(provider.name, new NaukriProviderUnavailableError(cooldownStatus, true));
       if (cached && cached.length > 0) {
@@ -138,7 +138,7 @@ export async function executeJobSearch(
           const cachedOnlyJobs = combined.filter((job) => !liveJobIds.has(job.id));
           addCachedSnapshot(provider.name, cachedEntry, cachedOnlyJobs);
         }
-        jobSearchCache.set(
+        await jobSearchCache.set(
           provider.name,
           combined,
           effectiveKeywords,

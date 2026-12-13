@@ -1,3 +1,4 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import {
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
     }
 
     const snapshot = await getUserCareerDataSnapshot(user.id);
-    return NextResponse.json({ success: true, ...snapshot });
+    return NextResponse.json({ success: true, ...snapshot }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: any) {
     console.error('[API /api/user/my-data GET] Error:', err);
     return NextResponse.json({ message: 'Failed to load career data' }, { status: 500 });
@@ -32,7 +33,8 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const action = typeof body.action === 'string' ? body.action : 'updateProfile';
 
     if (action === 'addSkill') {
@@ -100,7 +102,7 @@ export async function PATCH(req: Request) {
     }
 
     const snapshot = await getUserCareerDataSnapshot(user.id);
-    return NextResponse.json({ success: true, ...snapshot });
+    return NextResponse.json({ success: true, ...snapshot }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: any) {
     console.error('[API /api/user/my-data PATCH] Error:', err);
     return NextResponse.json({ message: 'Failed to update career data' }, { status: 500 });
@@ -114,7 +116,8 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     if (body?.confirm !== 'CLEAR') {
       return NextResponse.json(
         { message: 'Confirmation payload { confirm: "CLEAR" } is required.' },
@@ -124,7 +127,7 @@ export async function DELETE(req: Request) {
 
     await clearUserCareerData(user.id);
     const snapshot = await getUserCareerDataSnapshot(user.id);
-    return NextResponse.json({ success: true, ...snapshot });
+    return NextResponse.json({ success: true, ...snapshot }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: any) {
     console.error('[API /api/user/my-data DELETE] Error:', err);
     return NextResponse.json({ message: 'Failed to clear career data' }, { status: 500 });

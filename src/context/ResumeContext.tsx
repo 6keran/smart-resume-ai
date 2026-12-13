@@ -85,7 +85,7 @@ interface ResumeContextType {
     jobDescription?: string,
     jobTitle?: string,
     company?: string,
-    options?: { allowUncertainOverride?: boolean }
+    options?: { allowUncertainOverride?: boolean; verificationToken?: string }
   ) => Promise<ResumeAnalysisResult>;
   // Improvement Engine
   improvements: ImprovementItem[];
@@ -1109,7 +1109,7 @@ export function ResumeProvider({ children }: { children: React.ReactNode }) {
     jobDescription?: string,
     jobTitle?: string,
     company?: string,
-    options?: { allowUncertainOverride?: boolean }
+    options?: { allowUncertainOverride?: boolean; verificationToken?: string }
   ): Promise<ResumeAnalysisResult> => {
     setIsAnalyzing(true);
     try {
@@ -1138,6 +1138,7 @@ export function ResumeProvider({ children }: { children: React.ReactNode }) {
 
         res = await fetch('/api/resume/analyze', {
           method: 'POST',
+          headers: { 'X-ATS-Verification': options?.verificationToken || '' },
           body: formData,
         });
       } else {
@@ -1150,7 +1151,7 @@ export function ResumeProvider({ children }: { children: React.ReactNode }) {
 
         res = await fetch('/api/resume/analyze', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-ATS-Verification': options?.verificationToken || '' },
           body: JSON.stringify({
             resumeText: textToAnalyze,
             jobDescription: effectiveJd || undefined,

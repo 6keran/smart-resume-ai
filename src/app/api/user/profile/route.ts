@@ -1,3 +1,5 @@
+import { readRequestObject } from '@/lib/requestLimits';
+import { PasswordPolicyError } from '@/lib/passwordPolicy';
 import { NextResponse } from 'next/server';
 import { updateUserProfile, changeUserPassword } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/userSession';
@@ -35,7 +37,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const { name, email } = body;
 
     const updated = await updateUserProfile(user.id, { name, email });
@@ -74,7 +77,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const { action, currentPassword, newPassword } = body;
 
     if (action === 'change-password' || (currentPassword && newPassword)) {
@@ -84,9 +88,9 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      if (newPassword.length < 6) {
+      if (newPassword.length < 10) {
         return NextResponse.json(
-          { message: 'New password must be at least 6 characters long.' },
+          { message: 'New password must be at least 10 characters long.' },
           { status: 400 }
         );
       }
@@ -106,6 +110,7 @@ export async function POST(req: Request) {
       user: updated,
     });
   } catch (err: any) {
+    if (err instanceof PasswordPolicyError) return NextResponse.json({ message: err.message }, { status: err.status });
     console.error('Error in profile POST action:', err);
     return NextResponse.json(
       { message: err.message || 'Operation failed.' },

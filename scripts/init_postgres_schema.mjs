@@ -47,6 +47,10 @@ function loadEnv() {
 
 export const TABLE_SCHEMAS = [
   {
+    name: 'runtime_state',
+    sql: fs.readFileSync(new URL('./migrations/20261211_runtime_state.sql', import.meta.url), 'utf8'),
+  },
+  {
     name: 'admin_users',
     sql: `
       CREATE TABLE IF NOT EXISTS admin_users (
@@ -159,7 +163,8 @@ export const TABLE_SCHEMAS = [
         parsed_successfully INTEGER DEFAULT 1,
         created_at TEXT NOT NULL,
         user_id TEXT,
-        resume_data TEXT
+        resume_data TEXT,
+        is_active INTEGER DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS idx_resumes_visitor ON resumes(visitor_id);
     `,

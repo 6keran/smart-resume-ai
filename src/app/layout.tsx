@@ -88,6 +88,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const reqHeaders = await headers();
+  const nonce = reqHeaders.get('x-nonce') ?? undefined;
   const pathname = reqHeaders.get('x-sra-pathname') || '/';
   const tabId = extractTabIdFromHeaders(reqHeaders);
   const isProtected = !isPublicLayoutPath(pathname);
@@ -111,17 +112,37 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en" className={`${inter.variable} ${geistMono.variable} ${newsreader.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${geistMono.variable} ${newsreader.variable}`} data-scroll-behavior="smooth" data-tab-login={needsTabGate ? (isAdminProtected ? '/admin/login' : '/login') : undefined} suppressHydrationWarning>
+      {pathname === '/ats-score' && (
+        <head>
+          {/* Listen before React starts, since the failing resource can be a hydration chunk. */}
+          <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `
+            window.addEventListener('error', function retryInitialChunk(event) {
+              var script = event.target;
+              if (!(script instanceof HTMLScriptElement) || !script.src || location.pathname !== '/ats-score') return;
+              var url = new URL(script.src);
+              if (url.origin !== location.origin || !url.pathname.startsWith('/_next/static/')) return;
+              if (document.querySelector('[data-ats-interactive]')) return;
+              var navigation = performance.getEntriesByType('navigation')[0];
+              if (!navigation || navigation.type === 'reload') return;
+              window.removeEventListener('error', retryInitialChunk, true);
+              location.reload();
+            }, true);
+          ` }} />
+        </head>
+      )}
       <body className="min-h-screen flex bg-[var(--color-bg)] text-[var(--color-text)] antialiased font-sans" suppressHydrationWarning>
         <Script
           id="smart-resume-tab-session-init"
           src="/tab-session-init.js"
           strategy="beforeInteractive"
+          nonce={nonce}
         />
         <Script
           id="smart-resume-theme-init"
           src="/theme-init.js"
           strategy="beforeInteractive"
+          nonce={nonce}
         />
         <ThemeProvider>
           <MotionConfig reducedMotion="user">

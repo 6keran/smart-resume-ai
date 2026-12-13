@@ -1,12 +1,16 @@
+import { verifyAuthChallenge } from '@/server/auth/atsChallenge';
+import { readRequestObject } from '@/lib/requestLimits';
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { loginUser } from '@/lib/db';
-import { getOrCreateVisitorId } from '@/lib/visitor';
 import { extractTabIdFromHeaders, getUserTabCookieName, isValidTabId } from '@/lib/sessionAuth';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
+    const denied = await verifyAuthChallenge(req, 'auth_login');
+    if (denied) return denied;
     const { email, password } = body;
 
     if (!email || !password) {
@@ -20,12 +24,9 @@ export async function POST(req: Request) {
     const bodyTabId = isValidTabId(body?.tabId) ? body.tabId.trim() : null;
     const tabId = headerTabId || bodyTabId || `t_${crypto.randomBytes(12).toString('hex')}`;
 
-    const visitorId = await getOrCreateVisitorId(req);
-
     const { user, sessionToken } = await loginUser({
       email,
       password,
-      visitorId,
       tabId,
     });
 
@@ -54,7 +55,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: errorMsg }, { status: 400 });
     }
     if (errorMsg.includes('deactivated')) {
-      return NextResponse.json({ message: errorMsg }, { status: 403 });
+      // Do not reveal account status to unauthenticated callers.
+      console.warn('[Auth Login] Deactivated account attempted to sign in.');
+      return NextResponse.json({ message: 'Invalid email or password.' }, { status: 401 });
     }
     if (errorMsg === 'Invalid email or password.') {
       return NextResponse.json({ message: 'Invalid email or password.' }, { status: 401 });

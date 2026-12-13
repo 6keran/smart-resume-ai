@@ -7,7 +7,7 @@ import {
   getUserTabCookieName,
   verifySessionToken,
 } from '@/lib/sessionAuth';
-import { checkAnonymousAtsRateLimit, checkAuthRateLimit } from '@/lib/rateLimit';
+import { checkAuthRateLimit } from '@/lib/rateLimit';
 
 const NO_STORE_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, private',
@@ -64,11 +64,35 @@ async function hasAnyValidTabCookie(
 function forwardWithPathname(request: NextRequest, pathname: string): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-sra-pathname', pathname);
-  return NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  });
+  if (pathname.startsWith('/api/')) return NextResponse.next({ request: { headers: requestHeaders } });
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const dev = process.env.NODE_ENV === 'development';
+  const firebaseDomain = process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim();
+  const authOrigin = firebaseDomain && /^[a-z0-9.-]+$/i.test(firebaseDomain) ? ' https://' + firebaseDomain : '';
+  const rawHost = request.headers.get('host')?.trim() || '';
+  const safeDevHost = rawHost && /^[a-zA-Z0-9._:-]+$/.test(rawHost) ? rawHost : '';
+  const devConnectExtras = dev
+    ? ` ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*${safeDevHost ? ` ws://${safeDevHost} http://${safeDevHost}` : ''}`
+    : '';
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
+    dev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
+    "style-src-attr 'unsafe-inline'",
+    "img-src 'self' data: blob: https://*.googleusercontent.com",
+    "font-src 'self' data:",
+    "media-src 'self' blob:",
+    "worker-src 'self' blob:",
+    "frame-src 'self' blob: https://challenges.cloudflare.com https://accounts.google.com" + authOrigin,
+    "connect-src 'self' https://challenges.cloudflare.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://api.pwnedpasswords.com" + authOrigin + devConnectExtras,
+    "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'",
+  ].join('; ');
+  requestHeaders.set('Content-Security-Policy', policy);
+  requestHeaders.set('x-nonce', nonce);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set('Content-Security-Policy', policy);
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
 }
 
 export async function proxy(request: NextRequest) {
@@ -159,7 +183,7 @@ export async function proxy(request: NextRequest) {
   if (isPublicAuthApi) {
     if (request.method === 'POST') {
       if (normalizedPath === '/api/auth/login' || normalizedPath === '/api/auth/firebase') {
-        const rateLimit = checkAuthRateLimit(request, normalizedPath.endsWith('/firebase') ? 'firebase_login' : 'login');
+        const rateLimit = await checkAuthRateLimit(request, normalizedPath.endsWith('/firebase') ? 'firebase_login' : 'login');
         if (!rateLimit.allowed) {
           return NextResponse.json(
             {
@@ -179,7 +203,7 @@ export async function proxy(request: NextRequest) {
           );
         }
       } else if (normalizedPath === '/api/admin/auth/login') {
-        const rateLimit = checkAuthRateLimit(request, 'admin_login');
+        const rateLimit = await checkAuthRateLimit(request, 'admin_login');
         if (!rateLimit.allowed) {
           return NextResponse.json(
             {
@@ -199,7 +223,7 @@ export async function proxy(request: NextRequest) {
           );
         }
       } else if (normalizedPath === '/api/auth/register') {
-        const rateLimit = checkAuthRateLimit(request, 'register');
+        const rateLimit = await checkAuthRateLimit(request, 'register');
         if (!rateLimit.allowed) {
           return NextResponse.json(
             {
@@ -223,47 +247,8 @@ export async function proxy(request: NextRequest) {
     return applyNoStoreHeaders(forwardWithPathname(request, pathname));
   }
 
-  // 4. Anonymous ATS Scan API with Rate Limiting
-  if (normalizedPath === '/api/resume/analyze') {
-    if (hasValidUserForTab || hasValidAdminForTab) {
-      return applyNoStoreHeaders(forwardWithPathname(request, pathname));
-    }
-
-    const rateLimit = checkAnonymousAtsRateLimit(request);
-    if (!rateLimit.allowed) {
-      return NextResponse.json(
-        {
-          error: 'Rate limit exceeded for free ATS scans. Please wait a few minutes or create an account to continue.',
-          message: 'Rate limit exceeded for free ATS scans. Please wait a few minutes or create an account to continue.',
-          retryAfter: rateLimit.retryAfter,
-        },
-        {
-          status: 429,
-          headers: {
-            'Retry-After': String(rateLimit.retryAfter),
-            'X-RateLimit-Limit': String(rateLimit.limit),
-            'X-RateLimit-Remaining': '0',
-            'X-RateLimit-Reset': String(rateLimit.resetInSeconds),
-          },
-        }
-      );
-    }
-
-    const response = forwardWithPathname(request, pathname);
-    response.headers.set('X-RateLimit-Limit', String(rateLimit.limit));
-    response.headers.set('X-RateLimit-Remaining', String(rateLimit.remaining));
-    response.headers.set('X-RateLimit-Reset', String(rateLimit.resetInSeconds));
-
-    if (!request.cookies.has('sra_visitor_id')) {
-      response.cookies.set('sra_visitor_id', rateLimit.visitorId, {
-        path: '/',
-        maxAge: 60 * 60 * 24 * 365,
-        sameSite: 'lax',
-      });
-    }
-
-    return response;
-  }
+  // The public analyzer validates the database session and the anonymous challenge in its handler.
+  if (normalizedPath === '/api/resume/analyze') return applyNoStoreHeaders(forwardWithPathname(request, pathname));
 
   // 5. Admin Authentication Flow
   if (isAdminAuthPage) {

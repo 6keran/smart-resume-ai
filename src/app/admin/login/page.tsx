@@ -16,16 +16,12 @@ import {
   KeyRound,
 } from 'lucide-react';
 
+import { getSafeAdminDestination } from '@/lib/userAuthDestination';
+
 function AdminLoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawFrom = searchParams.get('from');
-  const safeFrom =
-    rawFrom &&
-    rawFrom.startsWith('/') &&
-    !rawFrom.startsWith('//')
-      ? rawFrom
-      : '/admin/dashboard';
+  const safeFrom = getSafeAdminDestination(searchParams.get('from'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

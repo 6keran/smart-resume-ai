@@ -1,3 +1,4 @@
+import { adminPagination } from '@/lib/adminPagination';
 import { NextResponse } from 'next/server';
 import {
   getAdminAssessmentAttempts,
@@ -27,8 +28,9 @@ export async function GET(req: Request) {
       return NextResponse.json(detail);
     }
 
-    const page = parseInt(searchParams.get('page') || '1', 10);
-    const limit = parseInt(searchParams.get('limit') || '50', 10);
+    const pagination = adminPagination(searchParams, 50);
+    if (pagination instanceof Response) return pagination;
+    const { page, limit } = pagination;
 
     const result = await getAdminAssessmentAttempts(limit, page);
     return NextResponse.json(result);

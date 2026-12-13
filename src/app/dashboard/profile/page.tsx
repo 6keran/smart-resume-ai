@@ -188,8 +188,8 @@ export default function UserProfilePage() {
       return;
     }
 
-    if (!newPassword || newPassword.length < 6) {
-      setPassError('New password must be at least 6 characters long.');
+    if (!newPassword || newPassword.length < 10) {
+      setPassError('New password must be at least 10 characters long.');
       return;
     }
 
@@ -1101,7 +1101,7 @@ export default function UserProfilePage() {
                         required
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="At least 6 characters"
+                        placeholder="At least 10 characters"
                         className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                       />
                       <button

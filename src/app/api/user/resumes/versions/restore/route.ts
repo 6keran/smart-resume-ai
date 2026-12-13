@@ -1,3 +1,4 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { restoreResumeVersion } from '@/lib/db';
@@ -9,12 +10,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    let body: any;
-    try {
-      body = await req.json();
-    } catch {
-      return NextResponse.json({ message: 'Invalid JSON body' }, { status: 400 });
-    }
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
 
     const { versionId } = body;
 

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "agentrouter/deepseek-v4-flash",
+  "provider": {
+    "agentrouter": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "AgentRouter",
+      "options": {
+        "baseURL": "https://agentrouter.org",
+        "apiKey": "sk-wMS38X7GXj74vm8auctvVW7Y9KUFjf9gnOcZW7qpcnhDphIA"
+      },
+      "models": {
+        "deepseek-v4-flash": {
+          "name": "DeepSeek V4.1 Flash"
+        },
+        "deepseek-chat": {
+          "name": "DeepSeek Chat"
+        },
+        "deepseek-reasoner": {
+          "name": "DeepSeek Reasoner"
+        }
+      }
+    }
+  }
+}

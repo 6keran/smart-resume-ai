@@ -1,7 +1,7 @@
 import pg from 'pg';
 import { getDatabaseConnection } from '../src/server/db/connection.mjs';
 import { expect, test } from './fixtures';
-import { signInAdminUser } from './auth-helpers';
+import { seedTestUser, signInAdminUser } from './auth-helpers';
 
 async function loginUserViaUi(page: import('@playwright/test').Page, email: string, password: string) {
   await page.goto('/login');
@@ -22,6 +22,7 @@ async function fetchMeInTab(
   page: import('@playwright/test').Page,
   url: '/api/auth/me' | '/api/auth/session-check' | '/api/admin/auth/me' | '/api/admin/users'
 ) {
+  await page.waitForFunction(() => window.__sraFetchPatched === true);
   return page.evaluate(async (endpoint) => {
     const res = await fetch(endpoint, { cache: 'no-store' });
     const data = await res.json().catch(() => null);
@@ -74,6 +75,8 @@ test('user login, client storage hygiene, reload, internal navigation, new tab a
   await expect(page).toHaveURL(/\/dashboard$/);
   const meAfterReload = await fetchMeInTab(page, '/api/auth/me');
   expect(meAfterReload.status).toBe(200);
+  expect(meAfterReload.data?.authenticated).toBe(true);
+  await expect(page.getByRole('main')).toBeVisible();
 
   // 4. Navigating internally preserves authentication
   const builderLink = page.locator('a[href="/builder"]').first();
@@ -114,6 +117,31 @@ test('user login, client storage hygiene, reload, internal navigation, new tab a
   await reopenedTab.close();
 });
 
+test('a stalled tab check returns to sign-in without showing the dashboard', async ({ browser, baseURL, viewport, isMobile, hasTouch }) => {
+  const context = await browser.newContext({ baseURL, viewport, isMobile, hasTouch, storageState: process.env.E2E_STORAGE_STATE_PATH });
+  const fresh = await context.newPage();
+  try {
+    // Simulate a tab whose stored ID no longer has a matching session.
+    await fresh.addInitScript(() => sessionStorage.setItem('sra_tab_id', 'unmatched_fixture_tab'));
+    let release!: () => void;
+    const stalled = new Promise<void>(resolve => { release = resolve; });
+    await fresh.route('**/api/auth/session-check', async route => {
+      await stalled;
+      await route.abort().catch(() => {});
+    });
+    try {
+      await fresh.goto('/dashboard?view=recent', { waitUntil: 'commit' });
+      await expect(fresh.getByText('Verifying tab session…')).toBeVisible();
+      await expect(fresh.getByRole('main')).toHaveCount(0);
+      await expect(fresh).toHaveURL(url => url.pathname === '/login' && url.searchParams.get('from') === '/dashboard?view=recent');
+    } finally {
+      release();
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test('simultaneous independent multi-tab sessions for User A, User B, and Admin preserve boundaries and isolate logout/close', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-1440x900', 'Tab session isolation is viewport independent; run once.');
 
@@ -127,16 +155,7 @@ test('simultaneous independent multi-tab sessions for User A, User B, and Admin 
   // Register a second distinct user (User B)
   const userBEmail = `e2e-tab-b-${Date.now()}@example.invalid`;
   const userBPassword = 'TabUserBPass!2026';
-  const regRes = await page.request.post('/api/auth/register', {
-    headers: { 'x-forwarded-for': '198.51.100.77' },
-    data: {
-      fullName: 'Tab B User',
-      email: userBEmail,
-      password: userBPassword,
-      confirmPassword: userBPassword,
-    },
-  });
-  expect([200, 201]).toContain(regRes.status());
+  await seedTestUser('Tab B User', userBEmail, userBPassword);
 
   // Tab 2: Sign in User B via UI in the SAME browser context
   const tabB = await context.newPage();
@@ -236,7 +255,7 @@ test('logout + browser back/forward never expose user or admin protected pages',
   await expect(adminTab).toHaveURL(/\/admin\/users$/);
 
   await adminTab.getByRole('button', { name: 'Sign Out' }).first().click();
-  await expect(adminTab).toHaveURL(/\/admin\/login$/);
+  await expect(adminTab).toHaveURL(url => url.pathname === '/admin/login');
   expect((await fetchMeInTab(adminTab, '/api/admin/auth/me')).status).toBe(401);
 
   await adminTab.goBack({ waitUntil: 'domcontentloaded' }).catch(() => undefined);

@@ -11,6 +11,57 @@ export interface ExtractionResult {
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB limit
+const MAX_EXPANDED_BYTES = 32 * 1024 * 1024;
+class ExpansionLimitError extends Error {
+  constructor() { super('Document expansion limit exceeded. Please upload a smaller document.'); }
+}
+
+function inflateBounded(bytes: Buffer, remaining: number, raw: boolean): Buffer {
+  try {
+    const options = { maxOutputLength: Math.max(1, remaining) };
+    const result = raw ? zlib.inflateRawSync(bytes, options) : zlib.inflateSync(bytes, options);
+    if (result.length > remaining) throw new ExpansionLimitError();
+    return result;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE') throw new ExpansionLimitError();
+    throw error;
+  }
+}
+
+// Verify actual expanded sizes before Mammoth opens any member of the ZIP.
+export function checkDocxExpansion(buffer: Buffer, remaining = MAX_EXPANDED_BYTES): void {
+  const invalid = () => new Error('The DOCX archive is invalid or uses an unsupported ZIP format.');
+  let end = buffer.length - 22;
+  const first = Math.max(0, end - 65535);
+  while (end >= first && (buffer.readUInt32LE(end) !== 0x06054b50 || end + 22 + buffer.readUInt16LE(end + 20) !== buffer.length)) end--;
+  if (end < first || buffer.readUInt32LE(end + 4) !== 0) throw invalid();
+  const entries = buffer.readUInt16LE(end + 10);
+  const directory = buffer.readUInt32LE(end + 16);
+  if (entries > 1024) throw new ExpansionLimitError();
+  if (entries !== buffer.readUInt16LE(end + 8) || directory + buffer.readUInt32LE(end + 12) !== end) throw invalid();
+  let pos = directory;
+  let compressedRemaining = directory;
+  for (let n = 0; n < entries; n++) {
+    if (pos + 46 > end || buffer.readUInt32LE(pos) !== 0x02014b50) throw invalid();
+    const flags = buffer.readUInt16LE(pos + 8);
+    const method = buffer.readUInt16LE(pos + 10);
+    const compressed = buffer.readUInt32LE(pos + 20);
+    if (compressed > compressedRemaining) throw invalid();
+    compressedRemaining -= compressed;
+    const expanded = buffer.readUInt32LE(pos + 24);
+    const local = buffer.readUInt32LE(pos + 42);
+    if (expanded > remaining) throw new ExpansionLimitError();
+    if (flags & 1 || (method !== 0 && method !== 8) || local + 30 > directory ||
+        buffer.readUInt32LE(local) !== 0x04034b50 || buffer.readUInt16LE(local + 8) !== method) throw invalid();
+    const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
+    if (start + compressed > directory) throw invalid();
+    const actual = method === 0 ? compressed : inflateBounded(buffer.subarray(start, start + compressed), expanded, true).length;
+    if (actual !== expanded) throw invalid();
+    remaining -= actual;
+    pos += 46 + buffer.readUInt16LE(pos + 28) + buffer.readUInt16LE(pos + 30) + buffer.readUInt16LE(pos + 32);
+  }
+  if (pos !== end) throw invalid();
+}
 
 /**
  * Detect file format based on magic bytes / binary signatures.
@@ -402,7 +453,7 @@ function extractParenthesesToken(
  * Bypasses damaged xref tables or incompatible font descriptors by directly
  * decompressing and parsing all /Contents and /ObjStm streams.
  */
-export function extractPdfRawStreams(buffer: Buffer): string {
+export function extractPdfRawStreams(buffer: Buffer, remaining = MAX_EXPANDED_BYTES): string {
   const binary = buffer.toString('latin1');
   const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
   let match: RegExpExecArray | null;
@@ -441,16 +492,20 @@ export function extractPdfRawStreams(buffer: Buffer): string {
     let decompressed: Buffer = streamRaw;
     if (isFlate) {
       try {
-        decompressed = zlib.inflateSync(streamRaw);
-      } catch {
+        decompressed = inflateBounded(streamRaw, remaining, false);
+      } catch (error) {
+        if (error instanceof ExpansionLimitError) throw error;
         try {
-          decompressed = zlib.inflateRawSync(streamRaw);
-        } catch {
+          decompressed = inflateBounded(streamRaw, remaining, true);
+        } catch (rawError) {
+          if (rawError instanceof ExpansionLimitError) throw rawError;
           decompressed = streamRaw;
         }
       }
     }
 
+    if (decompressed.length > remaining) throw new ExpansionLimitError();
+    remaining -= decompressed.length;
     const content = decompressed.toString('latin1');
     // Only process streams that contain PDF text operators (BT, ET, Tj, TJ)
     if (content.includes('BT') || content.includes('Tj') || content.includes('TJ')) {
@@ -783,6 +838,7 @@ export async function extractResumeText(
           method = 'raw-stream';
         }
       } catch (err) {
+        if (err instanceof ExpansionLimitError) throw err;
         console.warn('[PDF Extraction Layer 3] Raw stream extraction failed:', err);
       }
     }
@@ -829,6 +885,7 @@ export async function extractResumeText(
     fileType = 'docx';
     method = 'mammoth';
 
+    checkDocxExpansion(buffer);
     try {
       const result = await mammoth.extractRawText({ buffer });
       extracted = result.value || '';

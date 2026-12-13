@@ -5,6 +5,7 @@ Smart Resume AI exchanges a Firebase ID token for its existing PostgreSQL-backed
 ## Configure Firebase and Vercel
 
 1. In Firebase Authentication, enable **Google** and **Email/Password**. Keep **One account per email address** enabled. Register a Firebase web app and add the Vercel deployment hostname to **Authentication → Settings → Authorized domains**.
+   Enable email enumeration protection. Set the Firebase password policy to **Require** with a minimum length of 10 so direct email/password registrations follow the application's minimum.
 2. Set the variables below in the appropriate Vercel environment. Use the same Firebase project for all settings. The public variables are bundled when Next.js builds, so each change requires a new build.
 
    | Variable | Value |

@@ -140,7 +140,6 @@ export default function AssessmentRunnerPage() {
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const heartbeatTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const frameSyncTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isInitializingRef = useRef<boolean>(false);
 
   // Stop Camera Helper: stops all hardware tracks immediately and releases resources
@@ -148,10 +147,6 @@ export default function AssessmentRunnerPage() {
     if (heartbeatTimerRef.current) {
       clearInterval(heartbeatTimerRef.current);
       heartbeatTimerRef.current = null;
-    }
-    if (frameSyncTimerRef.current) {
-      clearInterval(frameSyncTimerRef.current);
-      frameSyncTimerRef.current = null;
     }
     if (peerConnectionRef.current) {
       peerConnectionRef.current.close();
@@ -374,6 +369,7 @@ export default function AssessmentRunnerPage() {
         }),
       });
 
+      const receivedCandidates = new Set<string>();
       const answerPoll = setInterval(async () => {
         if (!peerConnectionRef.current || pc.signalingState === 'closed') {
           clearInterval(answerPoll);
@@ -385,7 +381,15 @@ export default function AssessmentRunnerPage() {
             const json = await res.json();
             if (json.signal?.answer && pc.signalingState === 'have-local-offer') {
               await pc.setRemoteDescription(new RTCSessionDescription(json.signal.answer));
-              clearInterval(answerPoll);
+            }
+            if (pc.remoteDescription) {
+              for (const candidate of json.signal?.candidates || []) {
+                const key = JSON.stringify(candidate);
+                if (!receivedCandidates.has(key)) {
+                  await pc.addIceCandidate(candidate);
+                  receivedCandidates.add(key);
+                }
+              }
             }
           }
         } catch {}
@@ -427,34 +431,6 @@ export default function AssessmentRunnerPage() {
 
     sendHeartbeat();
     heartbeatTimerRef.current = setInterval(sendHeartbeat, 3000);
-  }, []);
-
-  // Frame sync loop: Authenticated snapshot streaming (~1.5s) for instant loading & network fallback
-  const startFrameSyncLoop = useCallback((currentAttemptId: string) => {
-    if (frameSyncTimerRef.current) clearInterval(frameSyncTimerRef.current);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = 320;
-    canvas.height = 240;
-    const ctx = canvas.getContext('2d');
-
-    frameSyncTimerRef.current = setInterval(() => {
-      const video = activeVideoRef.current || readinessVideoRef.current;
-      if (video && video.readyState >= 2 && ctx && mediaStreamRef.current) {
-        try {
-          ctx.drawImage(video, 0, 0, 320, 240);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
-          fetch('/api/proctoring/frame', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              assessmentId: currentAttemptId,
-              frame: dataUrl,
-            }),
-          }).catch(() => {});
-        } catch {}
-      }
-    }, 1500);
   }, []);
 
   // Cleanup on unmount or browser refresh
@@ -805,9 +781,8 @@ export default function AssessmentRunnerPage() {
         initWebRtcPublisher(data.attemptId, mediaStreamRef.current);
       }
 
-      // Start periodic heartbeats and frame snapshots
+      // Start periodic heartbeats
       startHeartbeatLoop(data.attemptId, measuredResolution, measuredFps || 30);
-      startFrameSyncLoop(data.attemptId);
 
       const mapped: ExamQuestion[] = (data.questions || []).map((q: any) => ({
         id: q.id,

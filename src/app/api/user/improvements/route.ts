@@ -1,6 +1,7 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
-import { getUserImprovements, recordUserImprovement } from '@/lib/db';
+import { ResumeNotFoundError, getUserImprovements, recordUserImprovement } from '@/lib/db';
 
 export async function GET(req: Request) {
   try {
@@ -24,12 +25,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    let body: any;
-    try {
-      body = await req.json();
-    } catch {
-      return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
-    }
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
 
     const { resumeId, category, title, beforeText, afterText } = body;
 
@@ -52,6 +49,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, improvement }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
+    if (err instanceof ResumeNotFoundError) return NextResponse.json({ message: err.message }, { status: 404 });
     console.error('Error recording improvement:', msg);
 
     if (/forbidden|permission|do not own/i.test(msg)) {

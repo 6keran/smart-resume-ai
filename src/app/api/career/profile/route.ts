@@ -1,3 +1,4 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { getCareerProfileSummary } from '@/server/services/careerIntelligence';
@@ -31,7 +32,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const { targetRole, targetIndustry, experienceLevel, preferredLocation, targetSalary, skillsSummary } = body;
 
     if (!targetRole || typeof targetRole !== 'string' || !targetRole.trim()) {

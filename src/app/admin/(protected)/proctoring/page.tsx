@@ -80,12 +80,13 @@ export default function AdminProctoringPage() {
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const [webRtcConnected, setWebRtcConnected] = useState(false);
-  const [liveFrame, setLiveFrame] = useState<string | null>(null);
-  const [streamHealth, setStreamHealth] = useState<'good' | 'degraded' | 'offline' | 'unknown'>('unknown');
-  const [liveFps, setLiveFps] = useState<number>(0);
-  const [liveResolution, setLiveResolution] = useState<string>('unknown');
-  const [heartbeatAge, setHeartbeatAge] = useState<number | null>(null);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const liveFps = selectedSession?.frame_rate ?? 0;
+  const liveResolution = selectedSession?.resolution || 'unknown';
+  const streamHealth = selectedSession?.stream_health || 'unknown';
+  const heartbeatAge = selectedSession?.last_heartbeat_at
+    ? Math.max(0, Math.floor((Date.now() - Date.parse(selectedSession.last_heartbeat_at)) / 1000)) : null;
+  const sessionId = selectedSession?.id;
+  const canPreview = selectedSession?.status === 'in_progress' && Boolean(selectedSession.consent_given);
 
   const fetchProctoringData = useCallback(async () => {
     try {
@@ -118,64 +119,19 @@ export default function AdminProctoringPage() {
   // Live Video Streaming & Telemetry receiver for selected candidate
   useEffect(() => {
     setWebRtcConnected(false);
-    setLiveFrame(null);
-    setStreamError(null);
 
     if (peerConnectionRef.current) {
       peerConnectionRef.current.close();
       peerConnectionRef.current = null;
     }
 
-    if (!selectedSession) return;
-
-    // Privacy & Authorization Guard: Stream only while actively running and consented!
-    const isActivelyRunning = selectedSession.status === 'in_progress';
-    const hasConsent = Boolean(selectedSession.consent_given);
-
-    if (!isActivelyRunning || !hasConsent) {
-      setStreamHealth('offline');
-      return;
-    }
+    if (!sessionId || !canPreview) return;
 
     let isSubscribed = true;
-    let pollTimer: NodeJS.Timeout | null = null;
-    let signalingTimer: NodeJS.Timeout | null = null;
-
-    // 1. Frame Polling (Fast initial display & reliable network fallback)
-    const fetchFrame = async () => {
-      try {
-        const res = await fetch(`/api/proctoring/frame?assessmentId=${encodeURIComponent(selectedSession.id)}`);
-        if (!isSubscribed) return;
-
-        if (res.ok) {
-          const json = await res.json();
-          if (json.active && json.frame) {
-            setLiveFrame(json.frame);
-            setStreamHealth(json.streamHealth || 'good');
-            setLiveFps(json.frameRate || 30);
-            setLiveResolution(json.resolution || '640x480');
-            setHeartbeatAge(json.lastHeartbeatAgeSeconds ?? 0);
-            setStreamError(null);
-          } else {
-            setStreamHealth('degraded');
-          }
-        } else if (res.status === 403) {
-          const errData = await res.json().catch(() => ({}));
-          setStreamError(errData.message || 'Stream unavailable: assessment is not active or consent missing');
-          setStreamHealth('offline');
-        }
-      } catch {
-        if (isSubscribed) setStreamHealth('degraded');
-      }
-    };
-
-    fetchFrame();
-    pollTimer = setInterval(fetchFrame, 1500);
-
-    // 2. WebRTC PeerConnection Setup (Direct P2P video stream)
+    const receivedCandidates = new Set<string>();
     const setupWebRtc = async () => {
       try {
-        const res = await fetch(`/api/proctoring/signal?assessmentId=${encodeURIComponent(selectedSession.id)}&for=admin`);
+        const res = await fetch(`/api/proctoring/signal?assessmentId=${encodeURIComponent(sessionId)}&for=admin`);
         if (!isSubscribed || !res.ok) return;
 
         const { signal } = await res.json();
@@ -195,7 +151,6 @@ export default function AdminProctoringPage() {
               remoteVideoRef.current.srcObject = event.streams[0];
               remoteVideoRef.current.play().catch(() => {});
               setWebRtcConnected(true);
-              setStreamHealth('good');
             }
           };
 
@@ -205,7 +160,7 @@ export default function AdminProctoringPage() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                  assessmentId: selectedSession.id,
+                  assessmentId: sessionId,
                   sender: 'admin',
                   type: 'candidate',
                   data: event.candidate,
@@ -222,12 +177,22 @@ export default function AdminProctoringPage() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              assessmentId: selectedSession.id,
+              assessmentId: sessionId,
               sender: 'admin',
               type: 'answer',
               data: answer,
             }),
           });
+        }
+        const pc = peerConnectionRef.current;
+        if (isSubscribed && pc?.remoteDescription) {
+          for (const candidate of signal.candidates || []) {
+            const key = JSON.stringify(candidate);
+            if (!receivedCandidates.has(key)) {
+              await pc.addIceCandidate(candidate);
+              receivedCandidates.add(key);
+            }
+          }
         }
       } catch (err) {
         console.warn('Admin WebRTC signal setup notice:', err);
@@ -235,18 +200,17 @@ export default function AdminProctoringPage() {
     };
 
     setupWebRtc();
-    signalingTimer = setInterval(setupWebRtc, 4000);
+    const signalingTimer = setInterval(setupWebRtc, 4000);
 
     return () => {
       isSubscribed = false;
-      if (pollTimer) clearInterval(pollTimer);
       if (signalingTimer) clearInterval(signalingTimer);
       if (peerConnectionRef.current) {
         peerConnectionRef.current.close();
         peerConnectionRef.current = null;
       }
     };
-  }, [selectedSession]);
+  }, [sessionId, canPreview]);
 
   const handleModerateSession = async (action: 'warn' | 'terminate', assessmentId: string) => {
     try {
@@ -520,25 +484,15 @@ export default function AdminProctoringPage() {
                     }`}
                   />
 
-                  {/* Fallback Live Frame Relay */}
-                  {!webRtcConnected && liveFrame && (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={liveFrame}
-                      alt="Candidate live stream"
-                      className="w-full h-full object-cover transform -scale-x-100"
-                    />
-                  )}
-
                   {/* Connecting Placeholder while video stream initializes */}
-                  {!webRtcConnected && !liveFrame && (
+                  {!webRtcConnected && (
                     <div className="flex flex-col items-center justify-center space-y-2 p-6 text-center">
                       <RefreshCw className="w-8 h-8 text-[var(--accent)] animate-spin opacity-80" />
                       <p className="text-xs font-medium text-slate-300">
                         Connecting to candidate live video feed...
                       </p>
                       <p className="text-[11px] text-slate-400">
-                        {streamError || 'Waiting for candidate frame handshake...'}
+                        Waiting for a direct connection to the candidate.
                       </p>
                     </div>
                   )}
@@ -552,7 +506,7 @@ export default function AdminProctoringPage() {
 
                   <div className="absolute top-3 right-3 flex items-center gap-1.5 bg-white/95 px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] text-[10px] font-mono text-[#16845B] shadow-sm">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#16845B]" />
-                    <span>{webRtcConnected ? 'WebRTC P2P' : 'Frame Relay'}</span>
+                    <span>WebRTC</span>
                   </div>
 
                   {/* Bottom Telemetry HUD Bar */}

@@ -7,6 +7,23 @@ export function companionPixelSize(width: number, height: number) {
   };
 }
 
+export function loadCompanionFrame(source: string, onFrame: (frame: HTMLImageElement | null) => void) {
+  const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml' }));
+  const image = new Image();
+  let cancelled = false;
+  const finish = (frame: HTMLImageElement | null) => {
+    image.onload = null;
+    image.onerror = null;
+    URL.revokeObjectURL(url);
+    if (!cancelled) onFrame(frame);
+  };
+  image.onload = () => finish(image);
+  image.onerror = () => finish(null);
+  image.src = url;
+  // The browser may still be reading the URL when the component changes pose.
+  return () => { cancelled = true; };
+}
+
 // Hard alpha edges and stepped shades give the existing artwork a crisp sprite finish.
 export function posterizeCompanionPixels(pixels: Uint8ClampedArray) {
   for (let index = 0; index < pixels.length; index += 4) {

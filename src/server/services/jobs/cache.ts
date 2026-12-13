@@ -1,9 +1,6 @@
-import { NormalizedJob } from './types';
-
-interface CacheEntry {
-  jobs: NormalizedJob[];
-  timestamp: number;
-}
+import { getDb } from '@/server/db/adapter';
+import { stateKey } from '@/server/db/runtimeState';
+import type { NormalizedJob } from './types';
 
 export interface JobSearchCacheEntry {
   jobs: NormalizedJob[];
@@ -11,52 +8,33 @@ export interface JobSearchCacheEntry {
 }
 
 class JobSearchCache {
-  private cache = new Map<string, CacheEntry>();
-  private readonly TTL = 10 * 60 * 1000; // 10 minutes in milliseconds
-  private readonly MAX_ENTRIES = 100;
-
-  private generateKey(provider: string, keywords = '', location = '', radius = 0, page?: number): string {
-    const pagePart = page !== undefined ? `:${page}` : '';
-    return `${provider.toLowerCase()}:${keywords.toLowerCase().trim()}:${location.toLowerCase().trim()}:${radius}${pagePart}`;
+  private key(provider: string, keywords: string, location: string, radius: number, page?: number) {
+    return stateKey([provider.toLowerCase(), keywords.trim().toLowerCase(), location.trim().toLowerCase(), String(radius), String(page ?? '')]);
   }
 
-  get(provider: string, keywords = '', location = '', radius = 0, page?: number): NormalizedJob[] | null {
-    return this.getEntry(provider, keywords, location, radius, page)?.jobs || null;
+  async getEntry(provider: string, keywords = '', location = '', radius = 0, page?: number): Promise<JobSearchCacheEntry | null> {
+    const row = await getDb().prepare("SELECT value FROM runtime_state WHERE scope = 'job-cache' AND entry_key = ? AND expires_at > ?")
+      .get(this.key(provider, keywords, location, radius, page), Date.now());
+    return row ? JSON.parse(row.value) as JobSearchCacheEntry : null;
   }
 
-  getEntry(provider: string, keywords = '', location = '', radius = 0, page?: number): JobSearchCacheEntry | null {
-    const key = this.generateKey(provider, keywords, location, radius, page);
-    const entry = this.cache.get(key);
-
-    if (!entry) return null;
-
-    if (Date.now() - entry.timestamp > this.TTL) {
-      this.cache.delete(key);
-      return null;
-    }
-
-    return {
-      jobs: entry.jobs,
-      cachedAt: new Date(entry.timestamp).toISOString(),
-    };
-  }
-
-  set(provider: string, jobs: NormalizedJob[], keywords = '', location = '', radius = 0, page?: number): void {
-    if (this.cache.size >= this.MAX_ENTRIES) {
-      // Evict oldest entry
-      const oldestKey = this.cache.keys().next().value;
-      if (oldestKey) this.cache.delete(oldestKey);
-    }
-
-    const key = this.generateKey(provider, keywords, location, radius, page);
-    this.cache.set(key, {
-      jobs,
-      timestamp: Date.now(),
+  async set(provider: string, jobs: NormalizedJob[], keywords = '', location = '', radius = 0, page?: number) {
+    const now = Date.now();
+    const key = this.key(provider, keywords, location, radius, page);
+    await getDb().transaction(async tx => {
+      if (tx.dialect === 'postgres') await tx.prepare("SELECT pg_advisory_xact_lock(hashtext('sra-job-cache'))").get();
+      await tx.prepare(`
+        INSERT INTO runtime_state (scope, entry_key, value, expires_at) VALUES ('job-cache', ?, ?, ?)
+        ON CONFLICT (scope, entry_key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at
+      `).run(key, JSON.stringify({ jobs, cachedAt: new Date(now).toISOString() }), now + 600_000);
+      await tx.prepare(`DELETE FROM runtime_state WHERE scope = 'job-cache' AND (expires_at <= ? OR entry_key NOT IN (
+        SELECT entry_key FROM runtime_state WHERE scope = 'job-cache' ORDER BY expires_at DESC, entry_key LIMIT 100
+      ))`).run(now);
     });
   }
 
-  clear(): void {
-    this.cache.clear();
+  async clear() {
+    await getDb().prepare("DELETE FROM runtime_state WHERE scope = 'job-cache'").run();
   }
 }
 

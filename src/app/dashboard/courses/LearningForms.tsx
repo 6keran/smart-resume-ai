@@ -100,11 +100,24 @@ export function ReportForm({id}:{id:string}) {
     <label>Problem<select name="reason" className={control}><option value="link">Broken link</option><option value="price">Price changed</option><option value="eligibility">Credential eligibility</option><option value="other">Other</option></select></label>
     <label>Details (optional)<textarea className={control} name="note" maxLength={500}/></label></Form></details>;
 }
+function createSubmissionKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  // Fallback for HTTP LAN origins (non-secure context) where crypto.randomUUID is omitted.
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export function CredentialForm({itemId,market='GLOBAL'}:{itemId?:string;market?:string}){
   const key=useRef('');
   // Keep the same submission key for a failed request and its retry.
   const [keyValue,setKey]=useState('');
-  function start(){if(!key.current){key.current=crypto.randomUUID();setKey(key.current);}}
+  function start(){if(!key.current){key.current=createSubmissionKey();setKey(key.current);}}
   return <details onToggle={e=>{if(e.currentTarget.open)start();}}><summary className="cursor-pointer py-3">Record an earned external credential</summary>
     <Form path="credentials" label="Save self-reported credential" body={{submissionKey:keyValue,itemId,market}} onSuccess={()=>{key.current='';start();}}>
       <label>Certification name<input className={control} name="name" maxLength={160} required/></label>

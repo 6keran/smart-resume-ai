@@ -1,3 +1,5 @@
+import { setupTestDb } from './testDbIsolation.mjs';
+await setupTestDb();
 import assert from 'node:assert/strict';
 import Module from 'node:module';
 
@@ -59,8 +61,8 @@ async function run() {
 
   let now = Date.now();
   const boundedCooldown = new NaukriProviderCooldown(60 * 60 * 1_000, () => now);
-  assert.equal(boundedCooldown.block('challenge', 406).remainingMs, 10 * 60 * 1_000);
-  boundedCooldown.clear();
+  assert.equal((await boundedCooldown.block('challenge', 406)).remainingMs, 10 * 60 * 1_000);
+  await boundedCooldown.clear();
 
   const originalFetch = global.fetch;
   let providerFetchCount = 0;
@@ -87,7 +89,7 @@ async function run() {
         error.status.reason === 'challenge' && error.status.statusCode === 406 &&
         error.isCooldown === false
     );
-    const firstRetryAt = cooldown.getStatus()?.retryAt;
+    const firstRetryAt = (await cooldown.getStatus())?.retryAt;
     await assert.rejects(
       () => provider.searchJobs(searchParams),
       (error) => error instanceof NaukriProviderUnavailableError &&
@@ -114,9 +116,9 @@ async function run() {
     const cachedNaukri = new NaukriProvider(searchCooldown);
     const cachedJob = makeJob('naukri-cached-1', 'Naukri');
     const linkedInJob = makeJob('linkedin-live-1', 'LinkedIn');
-    jobSearchCache.clear();
-    jobSearchCache.set('Naukri', [cachedJob], 'Software Engineer', 'Bengaluru');
-    const expectedNaukriSnapshot = jobSearchCache.getEntry('Naukri', 'Software Engineer', 'Bengaluru')?.cachedAt;
+    await jobSearchCache.clear();
+    await jobSearchCache.set('Naukri', [cachedJob], 'Software Engineer', 'Bengaluru');
+    const expectedNaukriSnapshot = (await jobSearchCache.getEntry('Naukri', 'Software Engineer', 'Bengaluru'))?.cachedAt;
 
     providerFetchCount = 0;
     global.fetch = async () => {
@@ -168,8 +170,8 @@ async function run() {
     assert.equal(providerFetchCount, 1, 'cache hits during cooldown must still suppress Naukri requests');
     assert.equal(linkedinFetchCount, 3);
 
-    searchCooldown.clear();
-    jobSearchCache.clear();
+    await searchCooldown.clear();
+    await jobSearchCache.clear();
     providerFetchCount = 0;
     const uncachedBlockedNaukri = new NaukriProvider(searchCooldown);
     const withoutNaukriCache = await executeJobSearch(search, [uncachedBlockedNaukri, linkedIn]);
@@ -185,7 +187,7 @@ async function run() {
     console.log('Naukri challenge, cooldown, retry, cache, unavailable, and provider-isolation tests passed.');
   } finally {
     global.fetch = originalFetch;
-    jobSearchCache.clear();
+    await jobSearchCache.clear();
   }
 }
 

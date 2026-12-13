@@ -1,3 +1,5 @@
+import { readRequestObject } from '@/lib/requestLimits';
+import { checkNewPassword, PasswordPolicyError } from '@/lib/passwordPolicy';
 import { NextResponse } from 'next/server';
 import {
   deleteUserAndData,
@@ -43,6 +45,7 @@ export async function GET(
 
     return NextResponse.json({ success: true, data: userDetail });
   } catch (err: unknown) {
+    if (err instanceof PasswordPolicyError) return NextResponse.json({ message: err.message }, { status: err.status });
     const errorMsg = err instanceof Error ? err.message : String(err);
     console.error('Error in GET /api/admin/users/[id]:', errorMsg);
     return NextResponse.json(
@@ -73,7 +76,8 @@ export async function PATCH(
       );
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
     }
@@ -98,13 +102,14 @@ export async function PATCH(
 
     let passwordHash: string | undefined = undefined;
     if (password !== undefined && password !== null && password !== '') {
-      if (typeof password !== 'string' || password.length < 6) {
+      if (typeof password !== 'string' || password.length < 10) {
         return NextResponse.json(
-          { message: 'New password must be at least 6 characters long.' },
+          { message: 'New password must be at least 10 characters long.' },
           { status: 400 }
         );
       }
-      passwordHash = hashPassword(password);
+      await checkNewPassword(password);
+      passwordHash = await hashPassword(password);
     }
 
     const updatedUser = await updateAdminUserRecord(id.trim(), {
@@ -125,6 +130,7 @@ export async function PATCH(
       user: updatedUser,
     });
   } catch (err: unknown) {
+    if (err instanceof PasswordPolicyError) return NextResponse.json({ message: err.message }, { status: err.status });
     const errorMsg = err instanceof Error ? err.message : String(err);
     console.error('Error in PATCH /api/admin/users/[id]:', errorMsg);
 
@@ -173,6 +179,7 @@ export async function DELETE(
 
     return NextResponse.json(result);
   } catch (err: unknown) {
+    if (err instanceof PasswordPolicyError) return NextResponse.json({ message: err.message }, { status: err.status });
     const errorMsg = err instanceof Error ? err.message : String(err);
     console.error('Error in DELETE /api/admin/users/[id]:', errorMsg);
 

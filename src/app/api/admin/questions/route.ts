@@ -1,3 +1,5 @@
+import { adminPagination } from '@/lib/adminPagination';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import {
   getAdminQuestions,
@@ -36,8 +38,9 @@ export async function GET(req: Request) {
     const questionType = searchParams.get('type') || undefined;
     const status = searchParams.get('status') || undefined;
     const search = searchParams.get('search') || undefined;
-    const page = parseInt(searchParams.get('page') || '1', 10);
-    const limit = parseInt(searchParams.get('limit') || '15', 10);
+    const pagination = adminPagination(searchParams, 15);
+    if (pagination instanceof Response) return pagination;
+    const { page, limit } = pagination;
 
     const result = await getAdminQuestions({
       skill,
@@ -63,7 +66,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
     }
@@ -135,7 +139,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
     }
@@ -171,7 +176,8 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
     }

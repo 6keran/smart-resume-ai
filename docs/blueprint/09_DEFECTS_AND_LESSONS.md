@@ -7,6 +7,8 @@
 
 ## Summary Ledger
 
+The counts and statuses below record the Batch B5 audit. The current code addresses DEF-01 through DEF-06. For DEF-07, account deletion now redacts attributable feedback and audit text. Existing installations need the migrations described in the [security rollout instructions](../../README.md#environment-variables).
+
 - **Critical / High Open Defects:** `7` (in-memory rate limiters, anonymous ATS cookie-first bypass, proctoring frames in memory + empty owner guard, missing handler-level auth on 5 routes, missing CSP, missing Neon prod schema initialization/runbook confirmation, ATS scoring accuracy flaws).
 - **Medium / Low Open Defects:** `10` (job cooldowns in memory, chat history unpersisted, testDbIsolation copy fallback, missing FKs on core 32 tables, feedback PII / legacy audit PII retention, guidance skipping `in_progress`, in-memory 320-course filtering scale ceiling, Next.js 16.4.x advisory, mobile autocomplete hydration, time-based IDs in core tables).
 - **Critical / High Defects Verified FIXED on Disk (Late Nov 2026):** `6` (assessment ownership order, server/browser certificate generation & public lookup leak, builder literal `2024` certification year, fractional course checklist counts, PG nullable saved jobs, `/ats-score` tablet hydration lost click).

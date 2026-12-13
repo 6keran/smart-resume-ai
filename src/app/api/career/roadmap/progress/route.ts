@@ -1,3 +1,4 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { getUserRoadmapProgress, upsertUserRoadmapProgressItem } from '@/server/db';
@@ -33,7 +34,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const roleSlug = typeof body.roleSlug === 'string' ? body.roleSlug.trim() : '';
     const itemType = typeof body.itemType === 'string' ? body.itemType.trim() : '';
     const itemKey = typeof body.itemKey === 'string' ? body.itemKey.trim() : '';

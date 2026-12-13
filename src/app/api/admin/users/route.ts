@@ -1,3 +1,6 @@
+import { adminPagination } from '@/lib/adminPagination';
+import { readRequestObject } from '@/lib/requestLimits';
+import { checkNewPassword, PasswordPolicyError } from '@/lib/passwordPolicy';
 import { NextResponse } from 'next/server';
 import {
   getDb,
@@ -20,9 +23,9 @@ export async function GET(req: Request) {
     const search = (searchParams.get('search') || '').trim();
     const role = (searchParams.get('role') || 'all').toUpperCase();
     const status = (searchParams.get('status') || 'all').toLowerCase();
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '10', 10) || 10));
-    const offset = (page - 1) * limit;
+    const pagination = adminPagination(searchParams, 10);
+    if (pagination instanceof Response) return pagination;
+    const { page, limit, offset } = pagination;
 
     const db = getDb();
     const whereConditions: string[] = [];
@@ -85,6 +88,7 @@ export async function GET(req: Request) {
       },
     });
   } catch (err: unknown) {
+    if (err instanceof PasswordPolicyError) return NextResponse.json({ message: err.message }, { status: err.status });
     const errorMsg = err instanceof Error ? err.message : String(err);
     console.error('Error in GET /api/admin/users:', errorMsg);
     return NextResponse.json(
@@ -104,7 +108,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
     }
@@ -125,9 +130,9 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    if (!password || typeof password !== 'string' || password.length < 10) {
       return NextResponse.json(
-        { message: 'Password must be at least 6 characters long.' },
+        { message: 'Password must be at least 10 characters long.' },
         { status: 400 }
       );
     }
@@ -135,7 +140,8 @@ export async function POST(req: Request) {
     const normalizedRole = role && String(role).toUpperCase() === 'ADMIN' ? 'ADMIN' : 'USER';
     const normalizedIsActive = is_active === 0 || is_active === false ? 0 : 1;
 
-    const passwordHash = hashPassword(password);
+    await checkNewPassword(password);
+    const passwordHash = await hashPassword(password);
 
     const newUser = await createAdminUserRecord({
       name: name.trim(),
@@ -158,6 +164,7 @@ export async function POST(req: Request) {
       { status: 201 }
     );
   } catch (err: unknown) {
+    if (err instanceof PasswordPolicyError) return NextResponse.json({ message: err.message }, { status: err.status });
     const errorMsg = err instanceof Error ? err.message : String(err);
     console.error('Error in POST /api/admin/users:', errorMsg);
 

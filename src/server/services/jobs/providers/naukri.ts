@@ -34,7 +34,7 @@ export class NaukriProvider implements JobProvider {
    * handles it cleanly without attempting unauthorized bypass.
    */
   async searchJobs(params: JobSearchParams): Promise<NormalizedJob[]> {
-    this.cooldown.throwIfBlocked();
+    await this.cooldown.throwIfBlocked();
 
     const kw = (params.keywords || '').trim();
     const loc = (params.location || '').trim();
@@ -67,7 +67,7 @@ export class NaukriProvider implements JobProvider {
       const unavailableReason = classifyNaukriResponse(response.status, responseBody);
 
       if (unavailableReason) {
-        const status = this.cooldown.block(unavailableReason, response.status);
+        const status = await this.cooldown.block(unavailableReason, response.status);
         console.warn(
           `[NaukriProvider] ${unavailableReason === 'challenge' ? 'Challenge' : 'Access restriction'} received (HTTP ${response.status}); requests paused until ${status.retryAt}.`
         );

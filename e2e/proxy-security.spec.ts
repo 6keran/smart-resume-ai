@@ -3,6 +3,11 @@ import { expect, test } from './fixtures';
 test('unauthenticated route guards and registration rate limit retain their security behavior', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-1440x900', 'Security behavior is not viewport dependent; run once.');
 
+  for (const path of ['/', '/privacy', '/terms']) {
+    expect((await page.request.get(path, { maxRedirects: 0 })).status()).toBe(200);
+  }
+  expect((await page.request.post('/api/resume/improve', { data: {} })).status()).toBe(401);
+
   await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
   await expect(page).toHaveURL(/\/login\?from=%2Fdashboard/);
 

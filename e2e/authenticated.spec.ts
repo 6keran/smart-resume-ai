@@ -14,7 +14,7 @@ test('Create Resume opens the authenticated resume builder', async ({ page }) =>
   await expect(page.getByRole('button', { name: /user menu/i })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: /create resume/i }).last().click();
   await page.waitForURL(/\/builder$/, { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: /resume builder/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Resume Builder & Editor', exact: true })).toBeVisible();
 });
 
 test('AI Assistant opens, greets accurately, responds and can be dragged', async ({ page }) => {

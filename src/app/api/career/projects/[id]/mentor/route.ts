@@ -1,3 +1,5 @@
+import { userAiLimit } from '@/lib/rateLimit';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { getAiCodingMentorResponse } from '@/server/services/projectMentor';
@@ -19,7 +21,8 @@ export async function POST(
     }
 
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const message = typeof body.message === 'string' ? body.message : typeof body.question === 'string' ? body.question : '';
     const { codeSnippet, history } = body;
 
@@ -45,6 +48,8 @@ export async function POST(
         }))
       : [];
 
+    const limited = await userAiLimit(user.id);
+    if (limited) return limited;
     const response = await getAiCodingMentorResponse({
       projectId: id,
       userMessage: message.trim(),

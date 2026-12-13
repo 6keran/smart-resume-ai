@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type CSSProperties, type RefObject } from 'react';
 import { CompanionArtwork } from './CompanionArtwork';
 import { ROBOT_RIG } from './companionRig';
-import { companionPixelSize, posterizeCompanionPixels } from './companionPixels';
+import { companionPixelSize, loadCompanionFrame, posterizeCompanionPixels } from './companionPixels';
 import { blendPose, REST_POSE, sampleCompanionPose, staticCompanionPose, type CompanionDrag, type CompanionMotion, type CompanionPose, type CompanionState } from './companionMotion';
 import styles from './AssistantCompanion.module.css';
 
@@ -50,7 +50,7 @@ export function AssistantCompanion({ state, size, paused = false, decorative = t
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return;
     let disposed = false, rendering = false, queued = false;
-    let image: HTMLImageElement | null = null, imageUrl: string | null = null;
+    let cancelFrame: (() => void) | undefined;
     const renderPixels = () => {
       if (disposed) return;
       queued = true;
@@ -64,20 +64,8 @@ export function AssistantCompanion({ state, size, paused = false, decorative = t
       snapshot.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns', 'http://www.w3.org/2000/svg');
       snapshot.setAttribute('width', String(width));
       snapshot.setAttribute('height', String(height));
-      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(snapshot)], { type: 'image/svg+xml' }));
-      const frameImage = new Image();
-      image = frameImage;
-      imageUrl = url;
-      const finish = () => {
-        URL.revokeObjectURL(url);
-        image = null;
-        imageUrl = null;
-        rendering = false;
-        // Keep only the latest pose when decoding takes longer than a paint interval.
-        if (queued && !disposed) renderPixels();
-      };
-      frameImage.onload = () => {
-        if (!disposed && canvas.width === width && canvas.height === height) {
+      cancelFrame = loadCompanionFrame(new XMLSerializer().serializeToString(snapshot), frameImage => {
+        if (frameImage && canvas.width === width && canvas.height === height) {
           context.imageSmoothingEnabled = false;
           context.clearRect(0, 0, width, height);
           context.drawImage(frameImage, 0, 0, width, height);
@@ -88,10 +76,11 @@ export function AssistantCompanion({ state, size, paused = false, decorative = t
           canvas.dataset.pixelFrame = String(++paintedRef.current);
           canvas.dataset.pixelState = state;
         }
-        finish();
-      };
-      frameImage.onerror = finish;
-      frameImage.src = url;
+        cancelFrame = undefined;
+        rendering = false;
+        // Keep only the latest pose when decoding takes longer than a paint interval.
+        if (queued && !disposed) renderPixels();
+      });
     };
     const resizePixels = () => {
       const grid = companionPixelSize(surface.clientWidth, surface.clientHeight);
@@ -193,8 +182,7 @@ export function AssistantCompanion({ state, size, paused = false, decorative = t
       cancelAnimationFrame(frame);
       observer.disconnect();
       pixelObserver.disconnect();
-      if (image) { image.onload = null; image.onerror = null; }
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      cancelFrame?.();
       document.removeEventListener('visibilitychange', sync);
       motionPreference.removeEventListener('change', sync);
     };

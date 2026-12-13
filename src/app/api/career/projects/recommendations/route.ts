@@ -1,3 +1,4 @@
+import { userAiLimit } from '@/lib/rateLimit';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { getProjectRecommendations } from '@/server/services/projectMentor';
@@ -12,6 +13,8 @@ export async function GET(req: Request) {
       );
     }
 
+    const limited = await userAiLimit(user.id);
+    if (limited) return limited;
     const { recommendations, studentSummary } = await getProjectRecommendations(user.id);
 
     return NextResponse.json({

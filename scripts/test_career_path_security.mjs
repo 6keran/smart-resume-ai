@@ -227,7 +227,7 @@ async function run() {
 
     // 5. parse-resume 10MB limit, file-type signature validation, and rate limit
     await check('parse-resume enforces 10MB limit, file-type/magic-byte check, and 429 rate limiting', async () => {
-      rateLimitMod.resetRateLimitsForTesting();
+      await rateLimitMod.resetRateLimitsForTesting();
 
       // > 10MB rejection
       const oversizedBuf = Buffer.alloc(10 * 1024 * 1024 + 64, 0x41);
@@ -240,7 +240,7 @@ async function run() {
           body: formTooBig,
         })
       );
-      assert.equal(resTooBig.status, 400);
+      assert.equal(resTooBig.status, 413);
       const tooBigJson = await resTooBig.json();
       assert.match(tooBigJson.message, /10MB/i);
 

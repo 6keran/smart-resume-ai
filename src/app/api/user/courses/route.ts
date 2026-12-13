@@ -1,3 +1,4 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { getUserCourses, updateUserCourseProgress } from '@/lib/db';
@@ -24,7 +25,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     const { courseId, lessonsCompleted } = body;
 
     if (typeof courseId !== 'string' || !Number.isSafeInteger(lessonsCompleted)) {

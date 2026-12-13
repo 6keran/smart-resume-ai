@@ -1,3 +1,5 @@
+import { setupTestDb } from './testDbIsolation.mjs';
+await setupTestDb();
 import assert from 'node:assert/strict';
 import Module from 'node:module';
 
@@ -69,7 +71,7 @@ async function run() {
   assert.equal(rateLimited.status, 429);
   assert(rateLimited.headers.get('retry-after'));
 
-  jobSearchCache.clear();
+  await jobSearchCache.clear();
   const jobs = Array.from({ length: 5 }, (_, index) => ({
     id: `mechanical-${index}`,
     source: 'Test Provider',
@@ -118,7 +120,7 @@ async function run() {
   assert(cachedResponse.cachedSources?.includes('Test Provider'));
   assert(Number.isFinite(Date.parse(cachedResponse.cachedAt)));
 
-  jobSearchCache.clear();
+  await jobSearchCache.clear();
   console.log('Job search autocomplete tests passed (suggestions, validation, rate limit, live/cache source states).');
 }
 

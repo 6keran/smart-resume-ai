@@ -27,7 +27,7 @@ export async function POST(req: Request) {
       }
       if (token) {
         const verified = await verifySessionToken(token);
-        if (verified && verified.sub) {
+        if (verified?.role === 'ADMIN' && verified.tabId === tabId) {
           await revokeAdminSession(verified.sub, token, tabId);
           await logAuditEvent({
             eventType: 'ADMIN_LOGGED_OUT',
@@ -36,8 +36,6 @@ export async function POST(req: Request) {
             description: `Admin (${verified.email || verified.sub}) logged out`,
           });
         }
-      } else {
-        await revokeAdminSession('', undefined, tabId);
       }
     }
   } catch (e: any) {

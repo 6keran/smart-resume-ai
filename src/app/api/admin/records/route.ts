@@ -1,3 +1,5 @@
+import { adminPagination } from '@/lib/adminPagination';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import {
   getAdminUsers,
@@ -17,13 +19,16 @@ import { getAuthenticatedAdmin } from '@/server/auth/adminSession';
 
 export async function GET(req: Request) {
   try {
-    if (!(await getAuthenticatedAdmin())) {
+    const admin = await getAuthenticatedAdmin();
+    if (!admin || admin.role !== 'ADMIN') {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
     const { searchParams } = new URL(req.url);
     const type = searchParams.get('type') || 'users';
-    const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : 100;
+    const pagination = adminPagination(searchParams, 100);
+    if (pagination instanceof Response) return pagination;
+    const { limit } = pagination;
     const filter = searchParams.get('filter') || undefined;
     const id = searchParams.get('id') || undefined;
 
@@ -77,7 +82,8 @@ export async function DELETE(req: Request) {
 
     if (!id) {
       try {
-        const body = await req.json();
+        const body = await readRequestObject(req);
+        if (body instanceof Response) return body;
         id = body?.id;
       } catch {}
     }

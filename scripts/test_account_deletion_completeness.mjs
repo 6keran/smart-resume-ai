@@ -180,6 +180,12 @@ try {
   const controlAssessment = await db
     .prepare('SELECT id FROM assessments WHERE user_id = ?')
     .get(controlUserId);
+  await insertRequiredRow(db, 'live_proctoring_sessions', tableColumns.get('live_proctoring_sessions'), 'legacy', {
+    assessment_id: targetAssessment.id, user_id: null,
+  });
+  await db.prepare(`INSERT INTO audit_events (id, event_type, actor_type, actor_id, description, metadata_json, created_at)
+    VALUES (?, 'ADMIN_USER_CREATED', 'ADMIN', 'fixture-admin', ?, ?, ?)`)
+    .run('control-audit', 'Created other-' + targetEmail, JSON.stringify({ createdUserId: controlUserId, email: 'other-' + targetEmail }), now);
   const targetSearch = await db
     .prepare('SELECT id FROM job_searches WHERE user_id = ?')
     .get(targetUserId);
@@ -267,6 +273,11 @@ try {
   const controlUser = await db.prepare('SELECT id FROM users WHERE id = ?').get(controlUserId);
   check(!deletedUser, 'deleted the primary users row');
   check(controlUser?.id === controlUserId, 'preserved the control users row');
+  check(!(await db.prepare('SELECT id FROM live_proctoring_sessions WHERE assessment_id = ?').get(targetAssessment.id)),
+    'removed the ownerless legacy proctoring row linked through the deleted assessment');
+  const controlAudit = await db.prepare('SELECT description, metadata_json FROM audit_events WHERE id = ?').get('control-audit');
+  check(controlAudit.description === 'Created other-' + targetEmail && JSON.parse(controlAudit.metadata_json).createdUserId === controlUserId,
+    'preserved an unrelated account with a similar email address');
 
   const auditEvent = await db.prepare(`
     SELECT event_type, actor_type, actor_id, description, metadata_json
@@ -294,6 +305,8 @@ try {
     .get('feedback-id-target');
   check(survivingVisitor?.user_id === null, 'visitor aggregate row survives with user_id anonymized');
   check(survivingFeedback?.user_id === null, 'feedback aggregate row survives with user_id anonymized');
+  check(survivingFeedback.message === '[removed]' && survivingFeedback.suggestions === null && survivingFeedback.visitor_id === null,
+    'deleted account feedback retains only aggregate fields');
 
   console.log('\nSurviving target-linked rows after deletion:');
   console.log(`visitors=${JSON.stringify(survivingVisitor)}`);

@@ -101,7 +101,7 @@ There is no separate backend server: the API lives in the Next.js app.
 
 ### Prerequisites
 
-- Node.js 22.13 or newer for local SQLite development, and npm
+- Node.js 22.13 or newer and npm
 - Git
 
 ### Install and run
@@ -141,6 +141,14 @@ Copy `.env.example` to `.env.local`. **Never commit real values.** The file list
 | `GEMINI_API_KEY` | Google Gemini API key. Without it, AI features fall back to deterministic answers where available |
 
 Job and learning provider credentials, if used, are also environment variables.
+
+Before deploying to an existing installation, apply the [shared runtime state migration](scripts/migrations/20261211_runtime_state.sql). PostgreSQL holds sliding-window quotas, chat leases, job caches and provider cooldowns in `runtime_state`. The SQLite and PostgreSQL initializers include this table for new installations.
+
+Apply the [legacy deletion migration](scripts/migrations/20261211_redact_deleted_accounts.sql) to redact audit and feedback text linked to deleted accounts. Historical feedback without a surviving account link requires a separate retention decision.
+
+For anonymous production scans, set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time and `TURNSTILE_SECRET_KEY` at runtime. Restrict the widget to the application hostname. Signed-in scans share a quota of 20 requests per ten minutes with resume and job AI tools. Vercel provides the trusted client IP automatically. On another host, set `TRUSTED_CLIENT_IP_HEADER` only for an ingress that overwrites the specified header and prevents direct access. Deployments without a trusted header share an anonymous bucket.
+
+Production student registration uses Firebase mailbox verification. Existing local accounts can still sign in. New passwords are checked using padded Pwned Passwords range queries in production. A screening outage pauses password creation and changes. Set `NEXT_PUBLIC_CHECK_BREACHED_PASSWORDS=1` to exercise the same check in development. Configure Firebase's email enumeration protection and password policy for requests made directly to Firebase.
 
 For Google sign-in and Firebase email registration, follow the [Firebase Authentication rollout guide](docs/FIREBASE_AUTH_MIGRATION.md).
 
@@ -190,7 +198,7 @@ docs/             design system and project documents
 - Sessions use signed tokens in httpOnly cookies (`secure` in production, `sameSite=lax`).
 - Student requests are scoped to the signed-in user, with explicit ownership checks; admin routes are separate and role-protected.
 - SQL is parameterised. Uploaded resumes are limited to 10 MB, checked by file signature, processed in memory and not stored.
-- Camera frames from proctoring are not saved to the database.
+- Live proctoring uses consented WebRTC peer video. The server relays bounded signaling messages and clears them when the session ends.
 - Users can export and delete their career data.
 
 Found a vulnerability? Please read [SECURITY.md](SECURITY.md) and report it privately.

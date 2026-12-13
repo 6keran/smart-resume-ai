@@ -1,5 +1,7 @@
 'use client';
 
+import { useAtsChallenge } from '@/components/ats/useAtsChallenge';
+
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from '@/components/dashboard/WorkspaceLink';
 import { useRouter } from 'next/navigation';
@@ -63,7 +65,7 @@ export default function ResumeAnalyzerPage() {
     clearTargetJob,
     analysisResult,
     setAnalysisResult,
-    runAnalysis,
+    runAnalysis: submitAnalysis,
     improvements,
     setImprovements,
     acceptImprovement,
@@ -72,6 +74,9 @@ export default function ResumeAnalyzerPage() {
     applyAllApprovedImprovements,
     regenerateImprovement,
   } = useResume();
+  const challenge = useAtsChallenge();
+  const runAnalysis: typeof submitAnalysis = (input, jd, role, company, options) =>
+    submitAnalysis(input, jd, role, company, { ...options, verificationToken: challenge.takeToken() });
 
   const [state, setState] = useState<AnalyzerState>(
     analysisResult ? 'SUCCESS' : 'IDLE'
@@ -497,6 +502,7 @@ export default function ResumeAnalyzerPage() {
 
   return (
     <div className="min-h-screen py-8 pb-28 sm:pb-32 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6 text-[var(--text-primary)] animate-fade-in">
+      {challenge.element}
       {/* Toast Notification */}
       {applyToast && (
         <div role="status" aria-live="polite" className="reference-panel fixed bottom-6 right-6 z-50 bg-white border border-[var(--border-color)] px-4 py-3 rounded-xl flex items-center gap-3 shadow-lg text-[14px] font-semibold text-[var(--text-primary)]">

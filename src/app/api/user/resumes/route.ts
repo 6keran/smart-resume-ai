@@ -1,3 +1,4 @@
+import { checkParseResumeRateLimit, quotaResponse } from '@/lib/rateLimit';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import {
@@ -12,6 +13,7 @@ import { validateResumeData } from '@/lib/resumeValidator';
 import { detectFileSignature, extractResumeText } from '@/server/services/extractResumeText';
 import { validateResumeDocument } from '@/server/services/resumeValidator';
 import { parseResumeTextToResumeData } from '@/server/services/parseResumeToData';
+import { readRequestObject, RESUME_JSON_LIMIT_BYTES, hasOversizedBody, readFormBody, PayloadTooLargeError, tooLargeResponse } from '@/lib/requestLimits';
 
 export async function GET(req: Request) {
   try {
@@ -73,7 +75,8 @@ export async function DELETE(req: Request) {
 
     if (!resumeId) {
       try {
-        const body = await req.json();
+        const body = await readRequestObject(req);
+        if (body instanceof Response) return body;
         resumeId = body.id || body.resumeId;
       } catch {}
     }
@@ -108,15 +111,8 @@ async function handleSaveResume(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    let body: any = {};
-    try {
-      const text = await req.text();
-      if (text && text.trim()) {
-        body = JSON.parse(text);
-      }
-    } catch {
-      return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
-    }
+    const body = await readRequestObject(req, { maxBytes: RESUME_JSON_LIMIT_BYTES, allowEmpty: true });
+    if (body instanceof Response) return body;
 
     const { searchParams } = new URL(req.url);
     const action = searchParams.get('action');
@@ -199,15 +195,25 @@ async function handleUploadResume(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
+    if (hasOversizedBody(req, 12 * 1024 * 1024)) {
+      return NextResponse.json(
+        { message: 'Uploaded file exceeds the 10MB limit.' },
+        { status: 413 }
+      );
+    }
+
+    const quota = await checkParseResumeRateLimit(user.id, req);
+    if (!quota.allowed) return quotaResponse(quota);
     let formData: FormData;
     try {
-      formData = await req.formData();
-    } catch {
+      formData = await readFormBody(req, 12 * 1024 * 1024);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) return tooLargeResponse(error.maxBytes);
       return NextResponse.json({ message: 'Invalid form data.' }, { status: 400 });
     }
 
-    const file = formData.get('file') as File | null;
-    if (!file) {
+    const file = formData.get('file');
+    if (!(file instanceof File)) {
       return NextResponse.json(
         { message: 'No file was provided. Please upload a valid PDF or DOCX file.' },
         { status: 400 }
@@ -217,8 +223,8 @@ async function handleUploadResume(req: Request) {
     // 10MB file limit
     if (file.size > 10 * 1024 * 1024) {
       return NextResponse.json(
-        { message: 'File size exceeds the 10MB limit. Please upload a smaller resume document.' },
-        { status: 400 }
+{ message: 'File size exceeds the 10MB limit. Please upload a smaller resume document.' },
+        { status: 413 }
       );
     }
 

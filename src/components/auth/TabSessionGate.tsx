@@ -30,16 +30,22 @@ export function TabSessionGate({ mode }: { mode: 'user' | 'admin' }) {
   const router = useRouter();
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    const loginBase = mode === 'admin' ? '/admin/login' : '/login';
+    const loginUrl = `${loginBase}?from=${encodeURIComponent(currentPath)}`;
+    const signIn = () => {
+      if (controller.signal.aborted) return;
+      controller.abort();
+      window.location.replace(loginUrl);
+    };
+    // The gate must also finish if the RSC refresh stalls after a successful check.
+    const deadline = window.setTimeout(signIn, 10_000);
 
     async function verifyTab() {
-      const currentPath = `${window.location.pathname}${window.location.search}`;
-      const loginBase = mode === 'admin' ? '/admin/login' : '/login';
-      const loginUrl = `${loginBase}?from=${encodeURIComponent(currentPath)}`;
-
       const tabId = getCurrentTabId();
       if (!tabId) {
-        window.location.replace(loginUrl);
+        signIn();
         return;
       }
 
@@ -49,26 +55,26 @@ export function TabSessionGate({ mode }: { mode: 'user' | 'admin' }) {
           method: 'GET',
           headers: { 'X-Tab-Id': tabId },
           cache: 'no-store',
+          signal: controller.signal,
         });
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
 
         if (!res.ok) {
-          window.location.replace(loginUrl);
+          signIn();
           return;
         }
 
         // This tab holds a valid matching HttpOnly tab cookie -> re-fetch RSC tree with X-Tab-Id
         router.refresh();
       } catch {
-        if (!cancelled) {
-          window.location.replace(loginUrl);
-        }
+        signIn();
       }
     }
 
     verifyTab();
     return () => {
-      cancelled = true;
+      window.clearTimeout(deadline);
+      controller.abort();
     };
   }, [mode, router]);
 

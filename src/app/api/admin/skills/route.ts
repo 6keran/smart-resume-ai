@@ -1,3 +1,4 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import {
   getSkillsCatalogWithMetrics,
@@ -32,7 +33,8 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid or malformed JSON payload' }, { status: 400 });
     }
@@ -61,7 +63,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid or malformed JSON payload' }, { status: 400 });
     }

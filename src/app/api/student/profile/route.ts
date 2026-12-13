@@ -1,3 +1,5 @@
+import { externalJobUrl as httpUrl } from '@/lib/jobUrl';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { getStudentProfile, upsertStudentProfile } from '@/server/db';
@@ -36,7 +38,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const {
       institution,
       degree,
@@ -55,6 +58,9 @@ export async function PUT(req: Request) {
       preferences,
       noFormalDegree,
     } = body;
+    if (Array.isArray(projects) && projects.some(p =>
+      !p || typeof p !== 'object' || [p.repoUrl, p.liveUrl].some(link => link != null && link !== '' && !httpUrl(link)),
+    )) return NextResponse.json({ message: 'Project links must use HTTP or HTTPS.' }, { status: 400 });
 
     const rawEduLevel = typeof preferences?.educationLevel === 'string' ? preferences.educationLevel.trim() : '';
     const skipDegreeRequirement =

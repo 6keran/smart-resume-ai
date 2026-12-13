@@ -3,6 +3,17 @@
   var TAB_HEADER = 'X-Tab-Id';
   var TAB_RE = /^[a-zA-Z0-9_-]{12,64}$/;
 
+  // A new tab cannot own another tab's HttpOnly cookie. Decide before hydration.
+  var loginPath = document.documentElement.getAttribute('data-tab-login');
+  if (loginPath === '/login' || loginPath === '/admin/login') {
+    var stored = '';
+    try { stored = window.sessionStorage.getItem(TAB_KEY) || ''; } catch (_e) {}
+    if (!TAB_RE.test(stored)) {
+      window.location.replace(loginPath + '?from=' + encodeURIComponent(location.pathname + location.search));
+      return;
+    }
+  }
+
   function generateTabId() {
     try {
       var bytes = new Uint8Array(12);

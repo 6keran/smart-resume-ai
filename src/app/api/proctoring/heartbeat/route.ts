@@ -1,3 +1,4 @@
+import { readJsonBody, PayloadTooLargeError, tooLargeResponse } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { updateLiveProctoringHeartbeat, getLiveProctoringSessionDetail } from '@/server/db';
 import { getUserFromRequest } from '@/server/auth/userSession';
@@ -5,7 +6,13 @@ import { getAdminFromRequestAsync } from '@/server/auth/adminSession';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => null);
+    let body;
+    try {
+      body = await readJsonBody(req, 8 * 1024) as Record<string, any> | null;
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) return tooLargeResponse(error.maxBytes);
+      return NextResponse.json({ message: 'Invalid JSON payload.' }, { status: 400 });
+    }
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid or malformed JSON payload' }, { status: 400 });
     }
@@ -36,10 +43,11 @@ export async function POST(req: Request) {
     }
 
     // Ownership check: non-admin must own this session
-    if (!isAdmin && session.user_id && user && session.user_id !== user.id) {
+    if (!isAdmin && (!user || session.user_id !== user.id)) {
       return NextResponse.json({ message: 'Forbidden. You do not own this proctoring session.' }, { status: 403 });
     }
 
+    if (session.completed_at) return NextResponse.json({ message: 'Assessment has ended.' }, { status: 403 });
     const result = await updateLiveProctoringHeartbeat(assessmentId, {
       status,
       cameraStatus,

@@ -1,9 +1,20 @@
+import { validateSearchParams } from '@/server/services/jobs/validateSearchParams';
+import { jobSearchLimit } from '@/lib/rateLimit';
 import { NextResponse } from 'next/server';
 import { executeJobSearch } from '@/lib/jobs/search';
 import { JobSearchParams } from '@/lib/jobs/types';
+import { getUserFromRequest } from '@/lib/userSession';
 
 export async function GET(req: Request) {
   try {
+    const user = await getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    }
+
+    const limited = await jobSearchLimit(req, user.id);
+    if (limited) return limited;
+
     const { searchParams } = new URL(req.url);
 
     const params: JobSearchParams = {
@@ -25,6 +36,8 @@ export async function GET(req: Request) {
       params.resumeSkills = skillsParam.split(',').map((s) => s.trim()).filter(Boolean);
     }
 
+    const error = validateSearchParams(params);
+    if (error) return NextResponse.json({ message: error }, { status: 400 });
     const response = await executeJobSearch(params);
     return NextResponse.json(response.jobs);
   } catch (err: unknown) {

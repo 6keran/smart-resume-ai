@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -H localhost -p 3000",
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "dev:local": "next dev -H localhost -p 3000",
     "build": "next build --webpack",
     "start": "next start",
+    "start:lan": "next start -H 0.0.0.0 -p 3000",
     "lint": "eslint",
     "test": "node scripts/run-playwright.mjs",
     "test:e2e:smoke": "node scripts/run-playwright.mjs e2e/smoke.spec.ts --project=desktop-1440x900",
@@ -24,7 +26,7 @@
     "test:versions": "npx tsx scripts/test_resume_versions_flow.mjs && node scripts/test_versions_api_http.mjs",
     "test:validation": "npx tsx scripts/test_resume_document_validation.mjs",
     "test:security": "npx tsx scripts/test_session_secret_security.mjs",
-    "test:proctoring": "node scripts/test_proctoring_auth_regression.mjs",
+    "test:proctoring": "tsx scripts/test_proctoring_auth_regression.mjs",
     "test:gemini": "npx tsx scripts/test_gemini_service_resilience.mjs",
     "test:ats": "node scripts/test_anonymous_ats_scan_security.mjs",
     "test:p0-p1": "npx tsx scripts/test_p0_p1_security_fixes.mjs",
@@ -46,8 +48,8 @@
     "@types/canvas-confetti": "^1.9.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
-    "firebase": "12.19.0",
-    "firebase-admin": "^13.10.0",
+    "firebase": "13.5.0",
+    "firebase-admin": "^14.6.0",
     "framer-motion": "^14.0.0",
     "lucide-react": "^1.51.0",
     "mammoth": "^1.13.0",
@@ -75,10 +77,11 @@
     "typescript": "^5"
   },
   "overrides": {
-    "@firebase/app": "0.16.2",
-    "@firebase/app-compat": "0.5.18",
-    "@firebase/database": "1.1.5",
-    "@firebase/database-compat": "2.1.7"
+    "@grpc/grpc-js": "1.14.7",
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.12",
+    "typescript-eslint": "8.75.0",
+    "ws": "8.23.2"
   },
   "optionalDependencies": {
     "@next/swc-win32-x64-msvc": "^16.4.3",

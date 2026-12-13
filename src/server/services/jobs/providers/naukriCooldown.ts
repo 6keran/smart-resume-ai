@@ -1,3 +1,5 @@
+import { getDb } from '@/server/db/adapter';
+
 export type NaukriUnavailableReason = 'challenge' | 'restricted';
 
 export interface NaukriCooldownStatus {
@@ -25,9 +27,6 @@ const MAX_COOLDOWN_MS = 10 * 60 * 1_000;
 const DEFAULT_COOLDOWN_MS = 5 * 60 * 1_000;
 
 export class NaukriProviderCooldown {
-  private cooldownUntil = 0;
-  private reason: NaukriUnavailableReason | null = null;
-  private statusCode = 0;
   private readonly cooldownMs: number;
 
   constructor(
@@ -37,37 +36,30 @@ export class NaukriProviderCooldown {
     this.cooldownMs = Math.min(MAX_COOLDOWN_MS, Math.max(MIN_COOLDOWN_MS, cooldownMs));
   }
 
-  block(reason: NaukriUnavailableReason, statusCode: number): NaukriCooldownStatus {
-    this.reason = reason;
-    this.statusCode = statusCode;
-    this.cooldownUntil = this.now() + this.cooldownMs;
-    return this.getStatus()!;
-  }
-
-  getStatus(): NaukriCooldownStatus | null {
+  async block(reason: NaukriUnavailableReason, statusCode: number): Promise<NaukriCooldownStatus> {
     const now = this.now();
-    if (!this.reason || now >= this.cooldownUntil) {
-      this.clear();
-      return null;
-    }
-
-    return {
-      reason: this.reason,
-      statusCode: this.statusCode,
-      retryAt: new Date(this.cooldownUntil).toISOString(),
-      remainingMs: this.cooldownUntil - now,
-    };
+    const until = now + this.cooldownMs;
+    await getDb().prepare(`
+      INSERT INTO runtime_state (scope, entry_key, value, expires_at) VALUES ('cooldown', 'naukri', ?, ?)
+      ON CONFLICT (scope, entry_key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at
+      WHERE runtime_state.expires_at <= excluded.expires_at
+    `).run(JSON.stringify({ reason, statusCode }), until);
+    return { reason, statusCode, remainingMs: this.cooldownMs, retryAt: new Date(until).toISOString() };
   }
 
-  throwIfBlocked(): void {
-    const status = this.getStatus();
+  async getStatus(): Promise<NaukriCooldownStatus | null> {
+    const now = this.now();
+    const row = await getDb().prepare("SELECT value, expires_at FROM runtime_state WHERE scope = 'cooldown' AND entry_key = 'naukri' AND expires_at > ?").get(now);
+    return row ? { ...JSON.parse(row.value), remainingMs: row.expires_at - now, retryAt: new Date(row.expires_at).toISOString() } : null;
+  }
+
+  async throwIfBlocked() {
+    const status = await this.getStatus();
     if (status) throw new NaukriProviderUnavailableError(status, true);
   }
 
-  clear(): void {
-    this.cooldownUntil = 0;
-    this.reason = null;
-    this.statusCode = 0;
+  async clear() {
+    await getDb().prepare("DELETE FROM runtime_state WHERE scope = 'cooldown' AND entry_key = 'naukri'").run();
   }
 }
 

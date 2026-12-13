@@ -10,6 +10,9 @@ if (!testStorageStatePath || process.env.PLAYWRIGHT_TEST !== '1') {
   throw new Error('Run Playwright through the npm test scripts so the per-run PostgreSQL schema and credentials are isolated.');
 }
 
+const adminPassword = process.env.ADMIN_PASSWORD;
+if (!adminPassword) throw new Error('The isolated test runner must supply ADMIN_PASSWORD.');
+
 getDatabaseConnection();
 
 export default defineConfig({
@@ -42,12 +45,19 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       PLAYWRIGHT_TEST: '1',
+      // Local browser fixtures exercise password auth without contacting a real identity provider.
+      NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.startsWith('demo-') &&
+        /^(localhost|127\.0\.0\.1):\d+$/.test(process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST || '')
+        ? process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '' : '',
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: '',
+      TURNSTILE_SECRET_KEY: '',
+      TRUSTED_CLIENT_IP_HEADER: 'x-forwarded-for',
       SESSION_SECRET: isolatedSessionSecret,
       ADMIN_SESSION_SECRET: isolatedSessionSecret,
       TEST_DATABASE_URL: process.env.TEST_DATABASE_URL!,
       TEST_DATABASE_SCHEMA: process.env.TEST_DATABASE_SCHEMA!,
       ADMIN_EMAIL: process.env.ADMIN_EMAIL || 'admin@smartresume.ai',
-      ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || 'Admin@SmartResume2026!',
+      ADMIN_PASSWORD: adminPassword,
       E2E_LIVE_GEMINI: process.env.E2E_LIVE_GEMINI || '0',
       E2E_GEMINI_TELEMETRY_PATH: process.env.E2E_GEMINI_TELEMETRY_PATH || '',
       GEMINI_API_KEY: process.env.E2E_LIVE_GEMINI === '1' ? (process.env.E2E_GEMINI_API_KEY || '') : '',

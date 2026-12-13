@@ -1,3 +1,6 @@
+import { setupTestDb } from './testDbIsolation.mjs';
+await setupTestDb();
+process.env.TRUSTED_CLIENT_IP_HEADER = 'x-forwarded-for';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -182,7 +185,7 @@ async function runSuite() {
   // GROUP 2: EDGE PROXY DISTRIBUTED RATE LIMITING (AUTH-03)
   // ============================================================================
   console.log('\n--- GROUP 2: EDGE PROXY RATE LIMITING AUDIT (AUTH-03) ---');
-  resetRateLimitsForTesting();
+  await resetRateLimitsForTesting();
 
   await it('Rate Limit: /api/auth/login enforces 10 attempts limit per IP', async () => {
     const testIp = '198.51.100.44';
@@ -250,23 +253,9 @@ async function runSuite() {
   });
 
   await it('Rate Limit: Anonymous /api/resume/analyze enforces 5 scans limit per visitor/IP', async () => {
-    const anonIp = '198.51.100.77';
-    for (let i = 0; i < 5; i++) {
-      const req = createMockRequest('http://localhost:3000/api/resume/analyze', {
-        method: 'POST',
-        ip: anonIp,
-      });
-      const res = await proxy(req);
-      assert.ok(res.status !== 429, `Scan ${i + 1} should be allowed`);
-    }
-
-    // 6th attempt triggers 429
-    const req6 = createMockRequest('http://localhost:3000/api/resume/analyze', {
-      method: 'POST',
-      ip: anonIp,
-    });
-    const res6 = await proxy(req6);
-    assert.equal(res6.status, 429, '6th anonymous scan must trigger HTTP 429');
+    const req = createMockRequest('http://localhost:3000/api/resume/analyze', { method: 'POST', ip: '198.51.100.77' });
+    for (let i = 0; i < 5; i++) assert.equal((await checkAnonymousAtsRateLimit(req)).allowed, true);
+    assert.equal((await checkAnonymousAtsRateLimit(req)).allowed, false);
   });
 
   await it('Rate Limit Bypass Defense: Authenticated users are not throttled by anonymous ATS limits', async () => {
@@ -415,6 +404,16 @@ async function runSuite() {
     const res = await proxy(req);
     assert.equal(res.status, 307, 'Mismatched tabId on admin route must redirect to /admin/login');
     assert.ok((res.headers.get('location') || '').includes('/admin/login'));
+  });
+
+  await it('Document responses attach matching, request-specific CSP nonces', async () => {
+    const first = await proxy(createMockRequest('http://localhost:3000/analyzer'));
+    const second = await proxy(createMockRequest('http://localhost:3000/analyzer'));
+    const policy = first.headers.get('Content-Security-Policy');
+    assert.ok(policy.includes("'strict-dynamic'"));
+    assert.ok(policy.includes("'nonce-" + first.headers.get('x-middleware-request-x-nonce') + "'"));
+    assert.equal(first.headers.get('x-middleware-request-content-security-policy'), policy);
+    assert.notEqual(second.headers.get('Content-Security-Policy'), policy);
   });
 
   await it('Security Headers: next.config.ts defines HSTS, nosniff, SAMEORIGIN, Referrer-Policy, and Permissions-Policy', async () => {

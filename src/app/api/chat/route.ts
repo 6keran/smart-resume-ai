@@ -1,4 +1,6 @@
 import { isLearningQuestion, learningReply } from '@/server/services/learning/chat';
+import { acquireChatLease, consumeQuota, stateKey } from '@/server/db/runtimeState';
+import { PayloadTooLargeError, readJsonBody } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { GoogleGenAI } from '@google/genai';
@@ -18,8 +20,6 @@ import {
 } from '@/server/services/careerIntelligenceEngine';
 import { buildCareerAssistantPrompt } from '@/server/prompts/careerAssistant';
 import {
-  chatConcurrencyGate,
-  chatRateLimiter,
   getChatPolicyRefusal,
   MAX_CHAT_REQUEST_BYTES,
   sanitizeChatPayload,
@@ -94,7 +94,7 @@ function formatChatContents(history: SafeChatMessage[], latestUserMessage: strin
 }
 
 export async function POST(req: Request) {
-  let activeUserId: string | null = null;
+  let releaseLease: (() => Promise<void>) | null = null;
   let parsedPayload: ReturnType<typeof sanitizeChatPayload>['payload'] = undefined;
   let cachedProfile: CareerProfileSummary | null = null;
   let cachedUnified: UnifiedStudentContext | null = null;
@@ -117,15 +117,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const rawBody = await req.text();
-    if (new TextEncoder().encode(rawBody).byteLength > MAX_CHAT_REQUEST_BYTES) {
-      return NextResponse.json({ message: 'Chat request is too large.' }, { status: 413 });
-    }
-
     let parsedBody: unknown;
     try {
-      parsedBody = JSON.parse(rawBody);
-    } catch {
+      parsedBody = await readJsonBody(req, MAX_CHAT_REQUEST_BYTES);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) return NextResponse.json({ message: 'Chat request is too large.' }, { status: 413 });
       return NextResponse.json({ message: 'Invalid chat request.' }, { status: 400 });
     }
 
@@ -143,18 +139,18 @@ export async function POST(req: Request) {
 
     parsedPayload = payload;
 
-    const rateLimit = chatRateLimiter.check(user.id);
+    const rateLimit = await consumeQuota(stateKey(['chat', user.id]), 12, 300_000);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         {
-          message: `Too many chat requests. Please wait ${rateLimit.retryAfterSeconds} seconds before sending another message.`,
+          message: `Too many chat requests. Please wait ${rateLimit.retryAfter} seconds before sending another message.`,
           error: 'RATE_LIMIT_EXCEEDED',
-          retryAfter: rateLimit.retryAfterSeconds,
+          retryAfter: rateLimit.retryAfter,
         },
         {
           status: 429,
           headers: {
-            'Retry-After': String(rateLimit.retryAfterSeconds),
+            'Retry-After': String(rateLimit.retryAfter),
           },
         }
       );
@@ -169,13 +165,13 @@ export async function POST(req: Request) {
       });
     }
 
-    if (!chatConcurrencyGate.tryStart(user.id)) {
+    releaseLease = await acquireChatLease(user.id);
+    if (!releaseLease) {
       return NextResponse.json(
         { message: 'A response is already being prepared. Please wait for it to finish.' },
         { status: 429, headers: { 'Retry-After': '1' } }
       );
     }
-    activeUserId = user.id;
 
     if (isLearningQuestion(payload.message)) {
       const reply = await learningReply(user.id,payload.message).catch(()=>'The reviewed learning catalog is temporarily unavailable. Please try Course discovery again later.');
@@ -309,6 +305,6 @@ export async function POST(req: Request) {
       { status: 500 }
     );
   } finally {
-    if (activeUserId) chatConcurrencyGate.finish(activeUserId);
+    if (releaseLease) await releaseLease().catch(() => console.warn('[Chat] Lease will expire.'));
   }
 }

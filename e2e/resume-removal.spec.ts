@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { seedTestUser } from './auth-helpers';
 
 test.setTimeout(90_000);
 
@@ -45,17 +46,11 @@ test('removing resumes works cleanly across /builder?resumeId, analyzer uploads,
   const password = 'RemoveResumeTest!2026';
   const ip = `10.88.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
 
-  // Register isolated authenticated student session
-  const regRes = await page.request.post('/api/auth/register', {
-    headers: { 'x-forwarded-for': ip },
-    data: {
-      fullName: 'Resume Removal Tester',
-      email,
-      password,
-      confirmPassword: password,
-    },
-  });
-  expect(regRes.status()).toBe(200);
+  await seedTestUser('Resume Removal Tester', email, password);
+  const tabId = crypto.randomUUID();
+  expect((await page.request.post('/api/auth/login', { data: { email, password, tabId } })).status()).toBe(200);
+  await page.addInitScript(id => sessionStorage.setItem('sra_tab_id', id), tabId);
+  await page.context().setExtraHTTPHeaders({ 'X-Tab-Id': tabId });
 
   // 1. Create Resume Alpha (active) and Resume Beta (non-active)
   const resAlpha = await page.request.post('/api/user/resumes', {
@@ -185,16 +180,11 @@ test('deleting active resume in /builder switches to next saved resume', async (
   const password = 'RemoveResumeTest!2026';
   const ip = `10.88.${Math.floor(Math.random() * 200) + 1}.${Math.floor(Math.random() * 200) + 1}`;
 
-  const regRes = await page.request.post('/api/auth/register', {
-    headers: { 'x-forwarded-for': ip },
-    data: {
-      fullName: 'Active Resume Removal Tester',
-      email,
-      password,
-      confirmPassword: password,
-    },
-  });
-  expect(regRes.status()).toBe(200);
+  await seedTestUser('Active Resume Removal Tester', email, password);
+  const tabId = crypto.randomUUID();
+  expect((await page.request.post('/api/auth/login', { data: { email, password, tabId } })).status()).toBe(200);
+  await page.addInitScript(id => sessionStorage.setItem('sra_tab_id', id), tabId);
+  await page.context().setExtraHTTPHeaders({ 'X-Tab-Id': tabId });
 
   const resPrimary = await page.request.post('/api/user/resumes', {
     headers: { 'x-forwarded-for': ip },

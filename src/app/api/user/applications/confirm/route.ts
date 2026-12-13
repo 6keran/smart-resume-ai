@@ -1,6 +1,7 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
-import { confirmJobApplication } from '@/lib/db';
+import { ResumeNotFoundError, confirmJobApplication } from '@/lib/db';
 
 const VALID_CONFIRM_STATUSES = ['Applied', 'Ready to apply', 'Saved'] as const;
 
@@ -11,7 +12,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid or malformed JSON payload' }, { status: 400 });
     }
@@ -37,6 +39,7 @@ export async function POST(req: Request) {
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
+    if (err instanceof ResumeNotFoundError) return NextResponse.json({ message: err.message }, { status: 404 });
     console.error('Error confirming application:', msg);
     return NextResponse.json({ message: msg || 'Failed to confirm application' }, { status: 400 });
   }

@@ -1,5 +1,7 @@
 'use client';
 
+import { useAtsChallenge } from '@/components/ats/useAtsChallenge';
+
 import React, { useEffect, useState, useRef } from 'react';
 import Link from '@/components/dashboard/WorkspaceLink';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -27,6 +29,7 @@ import { ScoreRing } from '@/components/ui/ScoreRing';
 import { AtsExplainabilityBreakdown } from '@/components/ats/AtsExplainabilityBreakdown';
 
 export default function AtsScorePage() {
+  const challenge = useAtsChallenge();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -127,6 +130,7 @@ export default function AtsScorePage() {
 
     try {
       let res: Response;
+      const token = challenge.takeToken();
 
       if (activeTab === 'upload' && selectedFile) {
         const formData = new FormData();
@@ -137,12 +141,13 @@ export default function AtsScorePage() {
 
         res = await fetch('/api/resume/analyze', {
           method: 'POST',
+          headers: { 'X-ATS-Verification': token },
           body: formData,
         });
       } else {
         res = await fetch('/api/resume/analyze', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-ATS-Verification': token },
           body: JSON.stringify({
             resumeText: pastedText.trim(),
             jobDescription: jobDescription.trim() || undefined,
@@ -159,7 +164,7 @@ export default function AtsScorePage() {
           setValidationError(errorData.validation);
           setErrorMessage(errorData.message || 'The uploaded file does not appear to be an authentic resume.');
         } else if (res.status === 429) {
-          setErrorMessage('Rate limit reached for anonymous scans. Please wait a few moments or log in for unlimited evaluations.');
+          setErrorMessage('Rate limit reached for anonymous scans. Please wait a few moments or try again after the limit resets.');
         } else {
           setErrorMessage(errorData.message || 'Failed to analyze resume. Please verify the document format and try again.');
         }
@@ -180,7 +185,7 @@ export default function AtsScorePage() {
       }, 100);
     } catch (err: unknown) {
       console.error('ATS Score analysis error:', err);
-      setErrorMessage('Network error while communicating with the analysis service. Please try again.');
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to contact the analysis service. Please try again.');
       setIsAnalyzing(false);
     }
   };
@@ -217,7 +222,7 @@ export default function AtsScorePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] py-10 px-4 sm:px-6 lg:px-8 text-[var(--text-primary)]">
+    <div data-ats-interactive={mounted || undefined} className="min-h-screen bg-[var(--bg-primary)] py-10 px-4 sm:px-6 lg:px-8 text-[var(--text-primary)]">
       <div className="max-w-5xl mx-auto space-y-6">
         {/* ── Page Header ── */}
         <div className="reference-workspace-heading text-left space-y-3">
@@ -457,6 +462,7 @@ export default function AtsScorePage() {
                 </div>
               )}
 
+              {challenge.element}
               {/* Action Button */}
               <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="text-[14px] text-[var(--text-secondary)] flex items-center gap-2">

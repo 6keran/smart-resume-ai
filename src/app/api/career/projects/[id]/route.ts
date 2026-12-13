@@ -1,3 +1,5 @@
+import { externalJobUrl as httpUrl } from '@/lib/jobUrl';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import {
@@ -49,7 +51,8 @@ export async function PATCH(
     }
 
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const {
       milestones,
       currentMilestone,
@@ -60,6 +63,9 @@ export async function PATCH(
       resumeBullets,
       title,
     } = body;
+    if ([githubUrl, liveUrl].some(link => link != null && link !== '' && !httpUrl(link))) {
+      return NextResponse.json({ message: 'Project links must use HTTP or HTTPS.' }, { status: 400 });
+    }
 
     const existing = await getGuidedProjectById(id, user.id);
     if (!existing) {

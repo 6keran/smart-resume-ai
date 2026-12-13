@@ -1,3 +1,5 @@
+import { userAiLimit } from '@/lib/rateLimit';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import {
@@ -53,7 +55,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const { action } = body;
 
     // ACTION 1: START NEW INTERVIEW SESSION
@@ -103,6 +106,8 @@ ${verifiedSkills ? `Verified Competencies: ${verifiedSkills}\n` : ''}${expDetail
         effectiveSnippet = `${effectiveSnippet}\n\nTarget Guided Project: ${guidedProject.title} (Tech: ${guidedProject.techStack.join(', ')}). Architecture: ${guidedProject.architectureOverview || guidedProject.problemStatement || ''}`;
       }
 
+      const limited = await userAiLimit(user.id);
+      if (limited) return limited;
       const questions = await generateInterviewQuestions(role, jobDescription, effectiveSnippet);
       const session = await createInterviewSession(user.id, {
         targetRole: role,
@@ -123,6 +128,8 @@ ${verifiedSkills ? `Verified Competencies: ${verifiedSkills}\n` : ''}${expDetail
       }
 
       const role = (targetRole && typeof targetRole === 'string' && targetRole.trim()) ? targetRole.trim() : 'General Role';
+      const limited = await userAiLimit(user.id);
+      if (limited) return limited;
       const evaluation = await evaluateInterviewAnswer(question, answer, role);
 
       if (sessionId && typeof questionIndex === 'number') {

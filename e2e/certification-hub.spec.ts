@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { seedTestUser } from './auth-helpers';
 
 const hub = '/dashboard/certifications';
 const library = '/api/user/learning/library';
@@ -10,10 +11,9 @@ test.setTimeout(120_000);
 async function register(request: APIRequestContext) {
   const password = 'Fixture-' + randomUUID();
   const tabId = randomUUID();
-  const response = await request.post('/api/auth/register', {
-    data: { fullName: 'Synthetic learning student', email: randomUUID() + '@example.invalid', password, confirmPassword: password, tabId },
-  });
-  await expect(response).toBeOK();
+  const email = randomUUID() + '@example.invalid';
+  await seedTestUser('Synthetic learning student', email, password);
+  await expect(await request.post('/api/auth/login', { data: { email, password, tabId } })).toBeOK();
   return tabId;
 }
 

@@ -3,6 +3,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import Module from 'node:module';
 import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { initializeAuth } from 'firebase/auth';
 import { deleteApp as deleteAdminApp, getApps as getAdminApps } from 'firebase-admin/app';
@@ -26,6 +27,15 @@ test('Firebase App and Auth share the same SDK registration', async (t) => {
   const app = initializeApp({ apiKey: 'fixture-key', projectId: 'demo-smart-resume' }, 'test-firebase-registration');
   t.after(() => deleteApp(app));
   assert.equal(initializeAuth(app).app, app);
+});
+
+test('Firebase Auth browser entry loads with the installed App SDK', async () => {
+  // Node normally selects the server entry, which imports a different set of App exports.
+  const fromFirebase = Module.createRequire(import.meta.resolve('firebase/auth'));
+  const manifestPath = fromFirebase.resolve('@firebase/auth/package.json');
+  const browserEntry = fromFirebase(manifestPath).exports['.'].browser.import;
+  const auth = await import(new URL(browserEntry, pathToFileURL(manifestPath)).href);
+  assert.equal(typeof auth.initializeAuth, 'function');
 });
 
 test('Firebase Admin accepts quoted PEM and Windows newlines and reports invalid keys safely', async (t) => {
@@ -112,7 +122,7 @@ test('Firebase identities, migration, and sessions on isolated PostgreSQL', asyn
     assert.equal(first.user.hasLocalPassword, false);
     const row = await db.prepare('SELECT password_hash FROM users WHERE id = ?').get(first.user.id);
     assert.ok(row.password_hash, 'Older releases must see a protected Firebase-only account');
-    assert.equal(verifyPassword(password, row.password_hash), false);
+    assert.equal(await verifyPassword(password, row.password_hash), false);
     await assert.rejects(registerUser({ name: 'Legacy signup', email: google.email, password }), /already exists/);
     await assert.rejects(loginUser({ email: google.email, password }), /Invalid email or password/);
     assert.equal((await getUserBySessionToken(first.sessionToken, tabId)).id, first.user.id);
@@ -200,12 +210,12 @@ test('Firebase identities, migration, and sessions on isolated PostgreSQL', asyn
     const adminProfile = await createAdminUserRecord({
       name: 'Admin Fixture',
       email: 'admin-fixture@example.invalid',
-      passwordHash: hashPassword(password),
+      passwordHash: await hashPassword(password),
       role: 'ADMIN',
       adminActor: { id: 'test_seed', email: 'seed@example.invalid' },
     });
     const admin = await getAdminByEmail(adminProfile.email);
-    assert.ok(verifyPassword(password, admin.password_hash));
+    assert.ok(await verifyPassword(password, admin.password_hash));
     const tabId = 't_admin_firebase_fixture';
     const token = createSessionToken(admin, { tabId });
     await recordAdminLogin(admin.id, token, tabId);

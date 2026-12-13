@@ -3,8 +3,10 @@ import { getUserFromRequest } from '@/lib/userSession';
 import { checkParseResumeRateLimit } from '@/lib/rateLimit';
 import { extractResumeText } from '@/server/services/extractResumeText';
 import { parseResumeTextToResumeData } from '@/server/services/parseResumeToData';
+import { hasOversizedBody, readFormBody, PayloadTooLargeError, tooLargeResponse } from '@/lib/requestLimits';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+const MAX_UPLOAD_BODY_BYTES = MAX_FILE_SIZE_BYTES + 2 * 1024 * 1024;
 
 export async function POST(req: Request) {
   try {
@@ -13,7 +15,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const rateLimit = checkParseResumeRateLimit(user.id, req);
+    const rateLimit = await checkParseResumeRateLimit(user.id, req);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         {
@@ -32,7 +34,14 @@ export async function POST(req: Request) {
       );
     }
 
-    const formData = await req.formData();
+    if (hasOversizedBody(req, MAX_UPLOAD_BODY_BYTES)) {
+      return NextResponse.json(
+        { message: 'Uploaded file exceeds the 10MB limit.' },
+        { status: 413 }
+      );
+    }
+
+    const formData = await readFormBody(req, MAX_UPLOAD_BODY_BYTES);
     const file = formData.get('file');
 
     if (!(file instanceof File)) {
@@ -44,7 +53,7 @@ export async function POST(req: Request) {
     }
 
     if (file.size > MAX_FILE_SIZE_BYTES) {
-      return NextResponse.json({ message: 'File exceeds the 10MB size limit.' }, { status: 400 });
+      return NextResponse.json({ message: 'File exceeds the 10MB size limit.' }, { status: 413 });
     }
 
     const arrayBuffer = await file.arrayBuffer();
@@ -114,6 +123,7 @@ export async function POST(req: Request) {
       },
     });
   } catch (err: any) {
+    if (err instanceof PayloadTooLargeError) return tooLargeResponse(err.maxBytes);
     console.error('[API /api/onboarding/parse-resume POST] Error:', err);
     return NextResponse.json(
       {

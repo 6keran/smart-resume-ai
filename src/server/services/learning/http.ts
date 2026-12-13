@@ -17,7 +17,7 @@ export async function learningRequest(req:Request, work:(user:string)=>Promise<u
         if(from.host!==authority || !['http:','https:'].includes(from.protocol) || req.headers.get('sec-fetch-site')==='cross-site') throw new LearningError('Invalid request origin.',403);
       }
     }
-    if(!checkParseResumeRateLimit('external-learning:'+user.id,req,{limit:120,windowMs:60_000}).allowed) throw new LearningError('Too many requests. Try again shortly.',429);
+    if(!(await checkParseResumeRateLimit('external-learning:'+user.id,req,{limit:120,windowMs:60_000})).allowed) throw new LearningError('Too many requests. Try again shortly.',429);
     return Response.json(await work(user.id),{headers:{'Cache-Control':'private, no-store'}});
   }catch(e){
     if(!(e instanceof LearningError)) console.error('[Learning] Request failed',e instanceof Error?e.name:'unknown');

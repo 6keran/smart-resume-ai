@@ -1,5 +1,8 @@
 import 'server-only';
 import crypto from 'node:crypto';
+import { externalJobUrl } from '@/lib/jobUrl';
+import { checkNewPassword } from '@/lib/passwordPolicy';
+import { PayloadTooLargeError } from '@/lib/requestLimits';
 import { closeDb as closeAdapter, getDb, type DatabaseClient } from './adapter';
 import { readLearningSchema } from './learningSchema.mjs';
 import { isClientDraftResumeId } from '@/types/resume';
@@ -69,23 +72,45 @@ export async function closeDb(): Promise<void> {
 // PASSWORD & AUTHENTICATION HELPERS
 // ==========================================
 
-export function hashPassword(password: string): string {
+const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MIN_LENGTH_MESSAGE = `Password must be at least ${PASSWORD_MIN_LENGTH} characters long.`;
+
+/**
+ * Scrypt work is intentionally async so password hashing cannot block the
+ * Node.js event loop under login/registration load.
+ */
+function derivePasswordKey(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, 64, (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(derivedKey);
+    });
+  });
+}
+
+export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  const hash = (await derivePasswordKey(password, salt)).toString('hex');
   return `${salt}:${hash}`;
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
+export async function verifyPassword(password: string, storedHash: string | null | undefined): Promise<boolean> {
   try {
-    const [salt, key] = storedHash.split(':');
-    if (!salt || !key) return false;
+    const parts = storedHash?.split(':');
+    const validHash = Boolean(parts?.[0] && parts.length === 2 && /^[a-f0-9]{128}$/i.test(parts[1]));
+    const [salt, key] = validHash && parts ? parts : DUMMY_PASSWORD_HASH.split(':');
     const keyBuffer = Buffer.from(key, 'hex');
-    const derivedKey = crypto.scryptSync(password, salt, 64);
-    return crypto.timingSafeEqual(keyBuffer, derivedKey);
+    const derivedKey = await derivePasswordKey(password, salt);
+    return crypto.timingSafeEqual(keyBuffer, derivedKey) && validHash;
   } catch {
     return false;
   }
 }
+
+// Valid scrypt salt:hash used to equalize login timing when no user/password
+// exists, so attackers cannot distinguish unknown accounts from wrong passwords.
+const DUMMY_PASSWORD_HASH =
+  '959677c02de69c4d57b6e67b102212cb:0bb3e8be54605451f45742628d3dba3d9061b186615397cd62e6f22234cf394ccf6f5933c9eabd3a2364470b543f3e8b8ef087dc27d787a338b8628ae4cbf0f4';
 
 let authSessionsSchemaEnsured = false;
 
@@ -291,14 +316,8 @@ export async function verifyAdminTokenAsync(
   if (!verified || verified.role !== 'ADMIN') return null;
   if (expectedTabId && verified.tabId !== expectedTabId) return null;
 
-  let db: ReturnType<typeof getDb> | null = null;
   try {
-    db = getDb();
-  } catch {
-    return expectedTabId || verified.tabId ? null : verified;
-  }
-
-  try {
+    const db = getDb();
     await ensureAuthSessionsTable(db);
     const adminRecord = (await db
       .prepare('SELECT id, is_active, session_token FROM admin_users WHERE id = ? OR LOWER(email) = ?')
@@ -319,16 +338,11 @@ export async function verifyAdminTokenAsync(
       if (!sessionRow || sessionRow.revoked_at) return null;
       if (Date.parse(sessionRow.expires_at) <= Date.now()) return null;
       if (sessionRow.token_hash !== hashSessionToken(token)) return null;
-    } else {
-      if (adminRecord.session_token === 'REVOKED' || (adminRecord.session_token && adminRecord.session_token.startsWith('revoked_'))) {
-        return null;
-      }
-      if (adminRecord.session_token && adminRecord.session_token !== token) {
-        return null;
-      }
+    } else if (adminRecord.session_token !== token) {
+      return null;
     }
   } catch {
-    return expectedTabId || verified.tabId ? null : verified;
+    return null;
   }
 
   return verified;
@@ -540,6 +554,7 @@ export async function registerUser(data: {
   password: string;
   visitorId?: string | null;
   tabId?: string | null;
+  registrationOnly?: boolean;
 }): Promise<{ user: UserProfile; sessionToken: string }> {
   const name = (data.name || '').trim();
   if (name.length < 2) throw new Error('Please enter a valid full name (at least 2 characters).');
@@ -549,15 +564,17 @@ export async function registerUser(data: {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error('Please provide a valid email address.');
   }
-  if (!data.password || data.password.length < 6) {
-    throw new Error('Password must be at least 6 characters long.');
+  if (!data.password || data.password.length < PASSWORD_MIN_LENGTH) {
+    throw new Error(PASSWORD_MIN_LENGTH_MESSAGE);
   }
 
+  await checkNewPassword(data.password);
+  const passwordHash = await hashPassword(data.password);
   const db = getDb();
   const tabId = data.tabId?.trim() || undefined;
   if (tabId) await ensureAuthSessionsTable(db);
 
-  const { user, sessionToken, created } = await db.transaction(async (tx) => {
+  const { user, sessionToken } = await db.transaction(async (tx) => {
     await lockUserEmail(tx, email);
     const existingAdmin = await tx.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').get(email);
     const existing = await tx.prepare(`
@@ -573,17 +590,16 @@ export async function registerUser(data: {
 
     const now = new Date().toISOString();
     const id = existing?.id ?? `usr_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-    const passwordHash = hashPassword(data.password);
-    const sessionToken = createSessionToken({ id, email, role: 'USER' }, { tabId });
+    const sessionToken = data.registrationOnly ? '' : createSessionToken({ id, email, role: 'USER' }, { tabId });
     let row: UserProfileRow;
     if (existing) {
       row = await tx.prepare(`
         UPDATE users SET name = ?, password_hash = ?, role = 'USER', is_active = 1,
           session_token = COALESCE(?, session_token), updated_at = ?, last_login_at = ?, last_active_at = ?
         WHERE id = ? RETURNING ${USER_PROFILE_COLUMNS}
-      `).get(name, passwordHash, tabId ? null : sessionToken, now, now, now, id);
+      `).get(name, passwordHash, tabId || data.registrationOnly ? null : sessionToken, now, now, now, id);
     } else {
-      const storedToken = tabId ? `tab_scoped_${crypto.randomUUID()}` : sessionToken;
+      const storedToken = tabId || data.registrationOnly ? `tab_scoped_${crypto.randomUUID()}` : sessionToken;
       row = await tx.prepare(`
         INSERT INTO users (
           id, name, email, password_hash, role, is_active, session_token,
@@ -592,58 +608,18 @@ export async function registerUser(data: {
         RETURNING ${USER_PROFILE_COLUMNS}
       `).get(id, name, email, passwordHash, storedToken, now, now, now, now);
     }
-    if (tabId) await persistTabAuthSession(tx, { actorType: 'USER', actorId: id, tabId, token: sessionToken });
-    return { user: toUserProfile({ ...row, email }), sessionToken, created: !existing };
+    if (tabId && !data.registrationOnly) await persistTabAuthSession(tx, { actorType: 'USER', actorId: id, tabId, token: sessionToken });
+    return { user: toUserProfile({ ...row, email }), sessionToken };
   });
 
-  if (created) await linkVisitorActivityToUser(db, user.id, data.visitorId);
   await logAuditEvent({
     eventType: 'USER_REGISTERED',
     actorType: 'USER',
     actorId: user.id,
-    description: `${name} registered an account`,
-    metadata: { userId: user.id, email, name },
+    description: 'Account registered.',
+    metadata: { userId: user.id },
   });
   return { user, sessionToken };
-}
-
-async function linkVisitorActivityToUser(
-  db: ReturnType<typeof getDb>,
-  userId: string,
-  visitorId?: string | null,
-  onlyUnclaimed = false,
-): Promise<void> {
-  if (!visitorId || !userId) return;
-  try {
-    const result = onlyUnclaimed
-      ? await db.prepare(`
-          UPDATE visitors SET user_id = ? WHERE (id = ? OR anonymous_id = ?)
-          AND (user_id IS NULL OR user_id = '' OR user_id = ?)
-        `).run(userId, visitorId, visitorId, userId)
-      : await db.prepare('UPDATE visitors SET user_id = ? WHERE id = ? OR anonymous_id = ?').run(userId, visitorId, visitorId);
-    if (onlyUnclaimed && result.changes === 0) return;
-  } catch (e: any) {
-    console.log('[visitor migration error - visitors]:', e?.message);
-    if (onlyUnclaimed) return;
-  }
-  const tables = [
-    'resumes',
-    'resume_analyses',
-    'verified_skills',
-    'assessments',
-    'job_searches',
-    'job_matches',
-    'feedback',
-  ];
-  for (const table of tables) {
-    try {
-      await db
-        .prepare(`UPDATE ${table} SET user_id = ? WHERE visitor_id = ? AND (user_id IS NULL OR user_id = '')`)
-        .run(userId, visitorId);
-    } catch (e: any) {
-      console.log(`[visitor migration error - ${table}]:`, e?.message);
-    }
-  }
 }
 
 export async function loginUser(data: {
@@ -673,18 +649,8 @@ export async function loginUser(data: {
     LIMIT 1
   `).get(trimmedEmail) as any;
 
-  if (!user || !user.password_hash) {
-    throw new Error('Invalid email or password.');
-  }
-
-  if (user.is_active === 0) {
-    throw new Error('This account has been deactivated. Please contact support.');
-  }
-
-  const isValid = verifyPassword(trimmedPass, user.password_hash);
-  if (!isValid) {
-    throw new Error('Invalid email or password.');
-  }
+  const isValid = await verifyPassword(trimmedPass, user?.password_hash);
+  if (!user || !isValid || Number(user.is_active) === 0) throw new Error('Invalid email or password.');
 
   const now = new Date().toISOString();
   const tabId = data.tabId?.trim() || undefined;
@@ -711,8 +677,6 @@ export async function loginUser(data: {
       WHERE id = ?
     `).run(sessionToken, now, now, now, user.id);
   }
-
-  await linkVisitorActivityToUser(db, user.id, data.visitorId);
 
   await logAuditEvent({
     eventType: 'USER_LOGGED_IN',
@@ -763,7 +727,7 @@ function firebaseAccountConflict() {
 
 export async function loginWithFirebaseIdentity(
   identity: FirebaseIdentity,
-  { tabId, legacyPassword, visitorId }: { tabId: string; legacyPassword?: string; visitorId?: string },
+  { tabId, legacyPassword }: { tabId: string; legacyPassword?: string; visitorId?: string },
 ): Promise<{ user: UserProfile; sessionToken: string; created: boolean }> {
   const db = getDb();
   await ensureAuthSessionsTable(db);
@@ -802,7 +766,7 @@ export async function loginWithFirebaseIdentity(
         if (!legacyPassword) {
           throw new FirebaseAccountError('Confirm your Smart Resume AI password to connect this sign-in to your account.', 409, 'link-required');
         }
-        if (!verifyPassword(legacyPassword, existing.password_hash)) {
+        if (!(await verifyPassword(legacyPassword, existing.password_hash))) {
           throw new FirebaseAccountError('That Smart Resume AI password was incorrect.', 401, 'invalid-link-password');
         }
       }
@@ -837,7 +801,6 @@ export async function loginWithFirebaseIdentity(
     return { user, sessionToken, created: !existing };
   });
 
-  await linkVisitorActivityToUser(db, result.user.id, visitorId, true);
   await logAuditEvent({
     eventType: result.created ? 'USER_REGISTERED' : 'USER_LOGGED_IN',
     actorType: 'USER',
@@ -862,7 +825,7 @@ export async function getUserBySession(token: string, expectedTabId?: string): P
       WHERE id = ?
     `).get(verified.sub) as (UserProfileRow & { session_token: string }) | undefined;
 
-    if (!row || row.is_active === 0) return null;
+    if (!row || row.is_active === 0 || row.role !== verified.role) return null;
 
     if (verified.tabId && verified.jti) {
       await ensureAuthSessionsTable(db);
@@ -897,42 +860,21 @@ export async function getUserBySession(token: string, expectedTabId?: string): P
 }
 
 export async function logoutUser(token: string, tabId?: string): Promise<void> {
-  if (!token && !tabId) return;
+  if (!token) return;
   const db = getDb();
   const now = new Date().toISOString();
   try {
     await ensureAuthSessionsTable(db);
-    const verified = token ? verifySessionToken(token) : null;
+    const verified = verifySessionToken(token);
+    if ((verified && verified.role !== 'USER') || (tabId && verified?.tabId !== tabId)) return;
     if (verified?.jti && verified?.tabId) {
       await db
-        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND actor_type = ? AND tab_id = ?')
-        .run(now, verified.jti, 'USER', verified.tabId);
+        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND actor_type = ? AND actor_id = ? AND tab_id = ? AND token_hash = ? AND revoked_at IS NULL')
+        .run(now, verified.jti, 'USER', verified.sub, verified.tabId, hashSessionToken(token));
       return;
     }
-    if (tabId) {
-      await db
-        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND tab_id = ? AND revoked_at IS NULL')
-        .run(now, 'USER', tabId);
-      return;
-    }
-    const randSuffix = Math.random().toString(36).substring(2, 10);
-    const revokedToken = `revoked_${verified?.sub || randSuffix}_${Date.now()}`;
-    if (verified && verified.sub) {
-      await db.prepare(`
-        UPDATE users
-        SET session_token = ?, updated_at = ?
-        WHERE id = ?
-      `).run(revokedToken, now, verified.sub);
-      await db
-        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND actor_id = ? AND revoked_at IS NULL')
-        .run(now, 'USER', verified.sub);
-    } else if (token) {
-      await db.prepare(`
-        UPDATE users
-        SET session_token = ?, updated_at = ?
-        WHERE session_token = ?
-      `).run(revokedToken, now, token);
-    }
+    await db.prepare('UPDATE users SET session_token = ?, updated_at = ? WHERE session_token = ?')
+      .run(`revoked_${crypto.randomUUID()}`, now, token);
   } catch (err: any) {
     console.log('[Auth logoutUser Error]:', err?.message || String(err));
   }
@@ -1018,15 +960,16 @@ export async function changeUserPassword(userId: string, currentPass: string, ne
     throw new Error('Manage this password with your sign-in provider.');
   }
 
-  if (!verifyPassword(currentPass, user.password_hash)) {
+  if (!(await verifyPassword(currentPass, user.password_hash))) {
     throw new Error('Current password does not match.');
   }
 
-  if (!newPass || newPass.length < 6) {
-    throw new Error('New password must be at least 6 characters.');
+  if (!newPass || newPass.length < PASSWORD_MIN_LENGTH) {
+    throw new Error(`New password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
   }
 
-  const newHash = hashPassword(newPass);
+  await checkNewPassword(newPass);
+  const newHash = await hashPassword(newPass);
   const now = new Date().toISOString();
   await db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(newHash, now, userId);
   return true;
@@ -1078,8 +1021,6 @@ export async function createOrUpdateUserProfile(data: {
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(id, trimmedName, trimmedEmail, sessionToken, now, now, now);
 
-  await linkVisitorActivityToUser(db, id, data.visitorId);
-
   return {
     id,
     name: trimmedName,
@@ -1090,6 +1031,7 @@ export async function createOrUpdateUserProfile(data: {
 
 // ==========================================
 // WRITE TRACKING HELPERS (Called by Public APIs)
+// Visitor identifiers group anonymous activity. Account ownership comes from the authenticated caller.
 // ==========================================
 
 export async function trackVisitor(anonymousId: string, userAgent = ''): Promise<string> {
@@ -1126,7 +1068,7 @@ export async function recordResumeUpload(data: {
   const id = `res_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const now = new Date().toISOString();
 
-  const effectiveUserId = data.userId || (data.visitorId ? (await db.prepare('SELECT user_id FROM visitors WHERE id = ? OR anonymous_id = ?').get(data.visitorId, data.visitorId) as any)?.user_id : null);
+  const effectiveUserId = data.userId || null;
 
   await db.prepare(`
     INSERT INTO resumes (id, visitor_id, user_id, filename, file_type, uploaded_at, parsed_successfully, created_at)
@@ -1169,7 +1111,7 @@ export async function recordResumeAnalysis(data: {
   const id = `anl_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const now = new Date().toISOString();
 
-  const effectiveUserId = data.userId || (data.visitorId ? (await db.prepare('SELECT user_id FROM visitors WHERE id = ? OR anonymous_id = ?').get(data.visitorId, data.visitorId) as any)?.user_id : null);
+  const effectiveUserId = data.userId || null;
   const userName = await getUserNameById(effectiveUserId);
   const actorName = userName || 'Name not provided';
 
@@ -1253,7 +1195,7 @@ export async function recordAssessmentEvent(data: {
   const id = `att_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const now = new Date().toISOString();
 
-  const effectiveUserId = data.userId || (data.visitorId ? (await db.prepare('SELECT user_id FROM visitors WHERE id = ? OR anonymous_id = ?').get(data.visitorId, data.visitorId) as any)?.user_id : null);
+  const effectiveUserId = data.userId || null;
   const userName = await getUserNameById(effectiveUserId);
   const actorName = userName || 'Name not provided';
 
@@ -1322,7 +1264,7 @@ export async function recordJobSearchEvent(data: {
   const provider = data.provider || 'All';
   const count = typeof data.resultsCount === 'number' ? data.resultsCount : (typeof data.resultCount === 'number' ? data.resultCount : 0);
 
-  const effectiveUserId = data.userId || (data.visitorId ? (await db.prepare('SELECT user_id FROM visitors WHERE id = ? OR anonymous_id = ?').get(data.visitorId, data.visitorId) as any)?.user_id : null);
+  const effectiveUserId = data.userId || null;
   const userName = await getUserNameById(effectiveUserId);
   const actorName = userName || 'Name not provided';
 
@@ -1338,7 +1280,8 @@ export async function recordJobSearchEvent(data: {
   } else if (data.visitorId) {
     existingRecent = await db.prepare(`
       SELECT id FROM job_searches
-      WHERE visitor_id = ? AND LOWER(query) = LOWER(?) AND LOWER(COALESCE(location, '')) = LOWER(?) AND searched_at >= ?
+      WHERE visitor_id = ? AND NULLIF(user_id, '') IS NULL
+        AND LOWER(query) = LOWER(?) AND LOWER(COALESCE(location, '')) = LOWER(?) AND searched_at >= ?
       ORDER BY searched_at DESC LIMIT 1
     `).get(data.visitorId, data.query, data.location || 'India', cutoffTime);
   }
@@ -1394,7 +1337,7 @@ export async function recordJobMatchEvent(data: {
   const id = `jmt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const now = new Date().toISOString();
 
-  const effectiveUserId = data.userId || (data.visitorId ? (await db.prepare('SELECT user_id FROM visitors WHERE id = ? OR anonymous_id = ?').get(data.visitorId, data.visitorId) as any)?.user_id : null);
+  const effectiveUserId = data.userId || null;
   const userName = await getUserNameById(effectiveUserId);
   const actorName = userName || 'Name not provided';
 
@@ -1402,12 +1345,13 @@ export async function recordJobMatchEvent(data: {
     INSERT INTO job_matches (
       id, visitor_id, user_id, resume_id, job_id, job_title, company,
       match_score, matched_skills, partial_skills, missing_skills, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, (SELECT id FROM resumes WHERE id = ? AND user_id = ?), ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     data.visitorId || null,
     effectiveUserId || null,
     data.resumeId || null,
+    effectiveUserId,
     data.jobId || null,
     data.jobTitle || 'Role',
     data.company || 'Company',
@@ -1441,10 +1385,7 @@ export async function recordFeedbackEvent(data: {
   const id = `fb_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const now = new Date().toISOString();
 
-  const effectiveUserId = data.userId || (data.visitorId ? (await db.prepare('SELECT user_id FROM visitors WHERE id = ? OR anonymous_id = ?').get(data.visitorId, data.visitorId) as any)?.user_id : null);
-  const userName = await getUserNameById(effectiveUserId);
-  const actorName = userName || 'Name not provided';
-
+  const effectiveUserId = data.userId || null;
   await db.prepare(`
     INSERT INTO feedback (id, visitor_id, user_id, rating, category, message, suggestions, status, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?)
@@ -1463,8 +1404,8 @@ export async function recordFeedbackEvent(data: {
     eventType: 'FEEDBACK_SUBMITTED',
     actorType: effectiveUserId ? 'USER' : 'VISITOR',
     actorId: effectiveUserId || data.visitorId,
-    description: `${actorName} submitted feedback (${data.rating}★, ${data.category}): "${data.message.slice(0, 50)}"`,
-    metadata: { rating: data.rating, category: data.category, userId: effectiveUserId, userName },
+    description: 'Feedback submitted.',
+    metadata: { rating: data.rating, userId: effectiveUserId },
   });
 
   return id;
@@ -1648,22 +1589,22 @@ export async function recordAdminLogin(id: string, sessionToken?: string, tabId?
 }
 
 export async function revokeAdminSession(adminIdOrEmail: string, token?: string, tabId?: string): Promise<void> {
+  if (!adminIdOrEmail || (tabId && !token)) return;
   const db = getDb();
   const now = new Date().toISOString();
   await ensureAuthSessionsTable(db);
   if (token) {
     const verified = verifySessionToken(token);
+    if (!verified || verified.role !== 'ADMIN' || (tabId && verified.tabId !== tabId)) return;
+    if (verified.sub !== adminIdOrEmail && verified.email.toLowerCase() !== adminIdOrEmail.toLowerCase()) return;
     if (verified?.jti && verified?.tabId) {
       await db
-        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND actor_type = ? AND tab_id = ?')
-        .run(now, verified.jti, 'ADMIN', verified.tabId);
+        .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ? AND actor_type = ? AND actor_id = ? AND tab_id = ? AND token_hash = ? AND revoked_at IS NULL')
+        .run(now, verified.jti, 'ADMIN', verified.sub, verified.tabId, hashSessionToken(token));
       return;
     }
-  }
-  if (tabId) {
-    await db
-      .prepare('UPDATE auth_sessions SET revoked_at = ? WHERE actor_type = ? AND tab_id = ? AND revoked_at IS NULL')
-      .run(now, 'ADMIN', tabId);
+    await db.prepare("UPDATE admin_users SET session_token = 'REVOKED', updated_at = ? WHERE (id = ? OR LOWER(email) = ?) AND session_token = ?")
+      .run(now, adminIdOrEmail, adminIdOrEmail.toLowerCase(), token);
     return;
   }
   await db.prepare("UPDATE admin_users SET session_token = 'REVOKED', updated_at = ? WHERE id = ? OR LOWER(email) = ?")
@@ -2623,7 +2564,7 @@ export async function startAssessmentAttempt(skillName: string, visitorId?: stri
   const attemptId = `att_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const now = new Date().toISOString();
 
-  const effectiveUserId = userId || (visitorId ? (await db.prepare('SELECT user_id FROM visitors WHERE id = ? OR anonymous_id = ?').get(visitorId, visitorId) as any)?.user_id : null);
+  const effectiveUserId = userId || null;
   const userName = await getUserNameById(effectiveUserId);
   const actorName = userName || 'Name not provided';
 
@@ -2707,8 +2648,7 @@ interface AssessmentSubmission {
   proctoringEvents?: any[];
   durationSeconds?: number;
   terminationReason?: string;
-  requesterUserId?: string;
-  requesterVisitorId?: string;
+  requesterUserId: string;
 }
 
 export async function submitAssessmentAttempt(data: AssessmentSubmission) {
@@ -2742,10 +2682,7 @@ async function gradeOwnedAssessment(db: DatabaseClient, data: AssessmentSubmissi
   terminationReason?: string;
 }> {
   const attempt = await db.prepare('SELECT * FROM assessments WHERE id = ? FOR UPDATE').get(data.attemptId) as any;
-  const owned = attempt && (attempt.user_id
-    ? attempt.user_id === data.requesterUserId
-    : Boolean(attempt.visitor_id && attempt.visitor_id === data.requesterVisitorId));
-  if (!owned) {
+  if (!attempt || !data.requesterUserId || attempt.user_id !== data.requesterUserId) {
     return {
       error: 'attempt_not_found',
       message: 'Assessment attempt not found.',
@@ -3569,16 +3506,17 @@ export async function getUserImprovements(userId: string) {
   const rows = await db.prepare(`
     SELECT
       i.*,
+      r.id as owned_resume_id,
       COALESCE(r.filename, 'Active Resume') as resume_filename
     FROM resume_improvements i
-    LEFT JOIN resumes r ON i.resume_id = r.id
+    LEFT JOIN resumes r ON i.resume_id = r.id AND i.user_id = r.user_id
     WHERE i.user_id = ?
     ORDER BY i.created_at DESC
   `).all(userId) as any[];
 
   return rows.map((r) => ({
     id: r.id,
-    resumeId: r.resume_id,
+    resumeId: r.owned_resume_id,
     resumeFilename: r.resume_filename,
     category: r.category,
     title: r.title,
@@ -3588,11 +3526,21 @@ export async function getUserImprovements(userId: string) {
   }));
 }
 
+const applicationSelect = `SELECT a.*,
+  (SELECT r.id FROM resumes r WHERE r.id = a.resume_id AND r.user_id = a.user_id) AS owned_resume_id
+  FROM job_applications a`;
+
+const availableResume = `(CAST(? AS TEXT) IS NULL OR EXISTS
+  (SELECT 1 FROM resumes WHERE id = ? AND user_id = ?))`;
+
+export class ResumeNotFoundError extends Error {
+  constructor() { super('Resume not found.'); }
+}
+
 export async function getUserJobApplications(userId: string) {
   const db = getDb();
   const rows = await db.prepare(`
-    SELECT *
-    FROM job_applications
+    ${applicationSelect}
     WHERE user_id = ?
     ORDER BY applied_at DESC, created_at DESC
   `).all(userId) as any[];
@@ -3605,11 +3553,11 @@ export async function getUserJobApplications(userId: string) {
     company: r.company,
     location: r.location,
     source: r.source,
-    jobUrl: r.job_url,
+    jobUrl: externalJobUrl(r.job_url),
     appliedAt: r.applied_at,
     status: r.status,
     notes: r.notes,
-    resumeId: r.resume_id,
+    resumeId: r.owned_resume_id,
     appliedConfirmedAt: r.applied_confirmed_at,
     descriptionSnippet: r.description_snippet || null,
     salary: r.salary || null,
@@ -3624,9 +3572,9 @@ export async function getUserJobApplications(userId: string) {
     user_id: r.user_id,
     job_id: r.job_id,
     job_title: r.job_title,
-    job_url: r.job_url,
+    job_url: externalJobUrl(r.job_url),
     applied_at: r.applied_at,
-    resume_id: r.resume_id,
+    resume_id: r.owned_resume_id,
     applied_confirmed_at: r.applied_confirmed_at,
     description_snippet: r.description_snippet || null,
     cover_letter: r.cover_letter || null,
@@ -3644,7 +3592,7 @@ export async function getJobApplicationById(userId: string, applicationId: strin
   if (!userId || !applicationId) return null;
   const db = getDb();
   const r = (await db
-    .prepare('SELECT * FROM job_applications WHERE id = ? AND user_id = ?')
+    .prepare(`${applicationSelect} WHERE id = ? AND user_id = ?`)
     .get(applicationId, userId)) as any;
   if (!r) return null;
 
@@ -3656,11 +3604,11 @@ export async function getJobApplicationById(userId: string, applicationId: strin
     company: r.company,
     location: r.location,
     source: r.source,
-    jobUrl: r.job_url,
+    jobUrl: externalJobUrl(r.job_url),
     appliedAt: r.applied_at,
     status: r.status,
     notes: r.notes,
-    resumeId: r.resume_id,
+    resumeId: r.owned_resume_id,
     appliedConfirmedAt: r.applied_confirmed_at,
     descriptionSnippet: r.description_snippet || null,
     salary: r.salary || null,
@@ -3675,9 +3623,9 @@ export async function getJobApplicationById(userId: string, applicationId: strin
     user_id: r.user_id,
     job_id: r.job_id,
     job_title: r.job_title,
-    job_url: r.job_url,
+    job_url: externalJobUrl(r.job_url),
     applied_at: r.applied_at,
-    resume_id: r.resume_id,
+    resume_id: r.owned_resume_id,
     applied_confirmed_at: r.applied_confirmed_at,
     description_snippet: r.description_snippet || null,
     cover_letter: r.cover_letter || null,
@@ -3719,11 +3667,11 @@ export async function createJobApplication(userId: string, data: {
   // Deduplication check: verify if an application for this user and job already exists
   let existing: any = null;
   if (data.jobId) {
-    existing = await db.prepare('SELECT * FROM job_applications WHERE user_id = ? AND job_id = ?').get(userId, data.jobId);
+    existing = await db.prepare(`${applicationSelect} WHERE user_id = ? AND job_id = ?`).get(userId, data.jobId);
   }
   if (!existing && cleanCompany && cleanTitle) {
     existing = await db.prepare(
-      'SELECT * FROM job_applications WHERE user_id = ? AND LOWER(company) = LOWER(?) AND LOWER(job_title) = LOWER(?)'
+      `${applicationSelect} WHERE user_id = ? AND LOWER(company) = LOWER(?) AND LOWER(job_title) = LOWER(?)`
     ).get(userId, cleanCompany, cleanTitle);
   }
 
@@ -3742,7 +3690,7 @@ export async function createJobApplication(userId: string, data: {
       newStatus = existing.status;
     }
     const newAppliedAt = data.appliedAt || existing.applied_at;
-    const newResumeId = data.resumeId !== undefined ? data.resumeId : existing.resume_id;
+    const newResumeId = data.resumeId !== undefined ? data.resumeId || null : existing.owned_resume_id;
     const newNotes = data.notes !== undefined ? data.notes : existing.notes;
     const newConfirmedAt = data.appliedConfirmedAt !== undefined ? data.appliedConfirmedAt : existing.applied_confirmed_at;
     const newJobUrl = data.jobUrl || existing.job_url;
@@ -3753,12 +3701,12 @@ export async function createJobApplication(userId: string, data: {
     const newInterviewDate = data.interviewDate !== undefined ? data.interviewDate : existing.interview_date;
     const newOutreachMessage = data.outreachMessage !== undefined ? data.outreachMessage : existing.outreach_message;
 
-    await db.prepare(`
+    const updated = await db.prepare(`
       UPDATE job_applications
       SET status = ?, applied_at = ?, resume_id = ?, notes = ?, applied_confirmed_at = ?, job_url = ?,
           cover_letter = ?, tailored_summary = ?, checklist_state = ?, match_analysis = ?,
           interview_date = ?, outreach_message = ?, updated_at = ?
-      WHERE id = ? AND user_id = ?
+      WHERE id = ? AND user_id = ? AND ${availableResume}
     `).run(
       newStatus,
       newAppliedAt,
@@ -3774,8 +3722,9 @@ export async function createJobApplication(userId: string, data: {
       newOutreachMessage || null,
       now,
       existing.id,
-      userId
+      userId, newResumeId, newResumeId, userId
     );
+    if (!updated.changes) throw new ResumeNotFoundError();
 
     return {
       id: existing.id,
@@ -3806,13 +3755,13 @@ export async function createJobApplication(userId: string, data: {
   const appliedAt = data.appliedAt || now.split('T')[0];
   const status = data.status || 'Applied';
 
-  await db.prepare(`
+  const inserted = await db.prepare(`
     INSERT INTO job_applications (
       id, user_id, job_id, job_title, company, location, source,
       job_url, applied_at, status, notes, resume_id, applied_confirmed_at,
       description_snippet, salary, cover_letter, tailored_summary, checklist_state,
       match_analysis, interview_date, outreach_message, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${availableResume}
   `).run(
     id,
     userId,
@@ -3836,8 +3785,9 @@ export async function createJobApplication(userId: string, data: {
     data.interviewDate || null,
     data.outreachMessage || null,
     now,
-    now
+    now, data.resumeId || null, data.resumeId || null, userId
   );
+  if (!inserted.changes) throw new ResumeNotFoundError();
 
   return {
     id,
@@ -3893,7 +3843,7 @@ export async function updateJobApplication(userId: string, applicationId: string
   }
 
   const now = new Date().toISOString();
-  await db.prepare(`
+  const updated = await db.prepare(`
     UPDATE job_applications
     SET job_title = COALESCE(?, job_title),
         company = COALESCE(?, company),
@@ -3914,7 +3864,7 @@ export async function updateJobApplication(userId: string, applicationId: string
         interview_date = COALESCE(?, interview_date),
         outreach_message = COALESCE(?, outreach_message),
         updated_at = ?
-    WHERE id = ? AND user_id = ?
+    WHERE id = ? AND user_id = ? AND ${availableResume}
   `).run(
     data.jobTitle !== undefined ? data.jobTitle.trim() : null,
     data.company !== undefined ? data.company.trim() : null,
@@ -3936,8 +3886,9 @@ export async function updateJobApplication(userId: string, applicationId: string
     data.outreachMessage !== undefined ? data.outreachMessage : null,
     now,
     applicationId,
-    userId
+    userId, data.resumeId || null, data.resumeId || null, userId
   );
+  if (!updated.changes) throw new ResumeNotFoundError();
 
   return await getJobApplicationById(userId, applicationId);
 }
@@ -3952,11 +3903,13 @@ export async function confirmJobApplication(userId: string, applicationId: strin
   const confirmedAt = status === 'Applied' ? now : existing.applied_confirmed_at;
   const appliedAt = status === 'Applied' ? (existing.applied_at || now.split('T')[0]) : existing.applied_at;
 
-  await db.prepare(`
+  const updated = await db.prepare(`
     UPDATE job_applications
-    SET status = ?, applied_at = ?, applied_confirmed_at = ?, resume_id = COALESCE(?, resume_id), updated_at = ?
-    WHERE id = ? AND user_id = ?
-  `).run(status, appliedAt, confirmedAt, resumeId || null, now, applicationId, userId);
+    SET status = ?, applied_at = ?, applied_confirmed_at = ?,
+      resume_id = COALESCE(?, (SELECT r.id FROM resumes r WHERE r.id = job_applications.resume_id AND r.user_id = job_applications.user_id)), updated_at = ?
+    WHERE id = ? AND user_id = ? AND ${availableResume}
+  `).run(status, appliedAt, confirmedAt, resumeId || null, now, applicationId, userId, resumeId || null, resumeId || null, userId);
+  if (!updated.changes) throw new ResumeNotFoundError();
 
   return await db.prepare('SELECT * FROM job_applications WHERE id = ? AND user_id = ?').get(applicationId, userId);
 }
@@ -4837,16 +4790,9 @@ export async function recordUserImprovement(
   const id = `imp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const now = new Date().toISOString();
 
-  if (data.resumeId) {
-    const resume = (await db.prepare('SELECT id, user_id FROM resumes WHERE id = ?').get(data.resumeId)) as any;
-    if (resume && resume.user_id !== userId) {
-      throw new Error('Forbidden: You do not own this resume.');
-    }
-  }
-
-  await db.prepare(`
+  const inserted = await db.prepare(`
     INSERT INTO resume_improvements (id, user_id, resume_id, category, title, before_text, after_text, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${availableResume}
   `).run(
     id,
     userId,
@@ -4855,8 +4801,9 @@ export async function recordUserImprovement(
     data.title,
     data.beforeText || 'Previous phrasing',
     data.afterText,
-    now
+    now, data.resumeId || null, data.resumeId || null, userId
   );
+  if (!inserted.changes) throw new ResumeNotFoundError();
 
   return {
     id,
@@ -4887,7 +4834,7 @@ export async function getUserJobMatches(userId: string) {
   const rows = await db.prepare(`
     SELECT jm.*, r.filename as resume_filename
     FROM job_matches jm
-    LEFT JOIN resumes r ON jm.resume_id = r.id
+    LEFT JOIN resumes r ON jm.resume_id = r.id AND jm.user_id = r.user_id
     WHERE jm.user_id = ?
     ORDER BY jm.created_at DESC
   `).all(userId) as any[];
@@ -5395,7 +5342,7 @@ export async function getProctoringEvents(limit = 50, assessmentId?: string) {
         SELECT pe.*, a.skill, a.visitor_id, u.name as user_name, u.email as user_email
         FROM proctoring_events pe
         LEFT JOIN assessments a ON pe.assessment_id = a.id
-        LEFT JOIN users u ON a.visitor_id = u.id
+        LEFT JOIN users u ON a.user_id = u.id
         WHERE pe.assessment_id = ?
         ORDER BY pe.created_at DESC
         LIMIT ?
@@ -5406,7 +5353,7 @@ export async function getProctoringEvents(limit = 50, assessmentId?: string) {
       SELECT pe.*, a.skill, a.visitor_id, u.name as user_name, u.email as user_email
       FROM proctoring_events pe
       LEFT JOIN assessments a ON pe.assessment_id = a.id
-      LEFT JOIN users u ON a.visitor_id = u.id
+      LEFT JOIN users u ON a.user_id = u.id
       ORDER BY pe.created_at DESC
       LIMIT ?
     `).all(limit);
@@ -5449,7 +5396,7 @@ export async function getProctoringSummary() {
              lps.started_at
       FROM assessments a
       LEFT JOIN live_proctoring_sessions lps ON a.id = lps.assessment_id
-      LEFT JOIN users u ON (a.user_id = u.id OR a.visitor_id = u.id)
+      LEFT JOIN users u ON a.user_id = u.id
       ORDER BY COALESCE(lps.last_heartbeat_at, a.created_at) DESC
       LIMIT 20
     `).all();
@@ -5529,6 +5476,9 @@ export async function deleteUserAndData(
     await tx.prepare('DELETE FROM user_skills WHERE user_id = ?').run(targetUserId);
 
     const userAssessments = (await tx.prepare('SELECT id FROM assessments WHERE user_id = ?').all(targetUserId)) as Array<{ id: string }>;
+    await tx.prepare(`DELETE FROM live_proctoring_sessions WHERE user_id = ?
+      OR (NULLIF(user_id, '') IS NULL AND assessment_id IN (SELECT id FROM assessments WHERE user_id = ?))`)
+      .run(targetUserId, targetUserId);
     for (const a of userAssessments) {
       await tx.prepare('DELETE FROM assessment_question_snapshots WHERE assessment_id = ?').run(a.id);
       await tx.prepare('DELETE FROM proctoring_events WHERE assessment_id = ?').run(a.id);
@@ -5557,14 +5507,18 @@ export async function deleteUserAndData(
     await tx.prepare('DELETE FROM job_searches WHERE user_id = ?').run(targetUserId);
     await tx.prepare('DELETE FROM job_matches WHERE user_id = ?').run(targetUserId);
 
-    // Live proctoring sessions
-    try {
-      await tx.prepare('DELETE FROM live_proctoring_sessions WHERE user_id = ?').run(targetUserId);
-    } catch { }
-
-    // Anonymize visitors & feedback to preserve aggregate metrics without PII
+    // Resolve both historical visitor identifiers before unlinking them.
+    const visitors = 'SELECT id FROM visitors WHERE user_id = ? UNION SELECT anonymous_id FROM visitors WHERE user_id = ?';
+    await tx.prepare(`UPDATE feedback SET user_id = NULL, visitor_id = NULL, message = '[removed]', suggestions = NULL
+      WHERE user_id = ? OR (user_id IS NULL AND visitor_id IN (${visitors}))`).run(targetUserId, targetUserId, targetUserId);
+    const escapeLike = (value: string) => value.replace(/[!%_]/g, '!$&');
+    const emailPattern = userEmail ? '%' + escapeLike(JSON.stringify(userEmail)) + '%' : null;
+    await tx.prepare(`UPDATE audit_events SET description = 'Personal data removed.', metadata_json = NULL
+      WHERE actor_id = ? OR (actor_type = 'VISITOR' AND actor_id IN (${visitors}))
+      OR (actor_type = 'ADMIN' AND actor_id IN (SELECT id FROM admin_users WHERE LOWER(email) = ?))
+      OR metadata_json LIKE ? ESCAPE '!' OR LOWER(metadata_json) LIKE ? ESCAPE '!'`)
+      .run(targetUserId, targetUserId, targetUserId, userEmail, '%' + escapeLike(JSON.stringify(targetUserId)) + '%', emailPattern);
     await tx.prepare('UPDATE visitors SET user_id = NULL WHERE user_id = ?').run(targetUserId);
-    await tx.prepare('UPDATE feedback SET user_id = NULL WHERE user_id = ?').run(targetUserId);
 
     // Delete matching admin_users account if one exists (and is not the executing admin)
     if (userEmail && userEmail !== adminActorEmail) {
@@ -5584,11 +5538,10 @@ export async function deleteUserAndData(
       eventType: 'ADMIN_USER_DELETED',
       actorType: 'ADMIN',
       actorId: adminActor.id,
-      description: `Administrator ${adminActor.email} deleted user account [ID: ${user.id}] and purged associated candidate records.`,
+      description: 'Deleted an account and purged associated candidate records.',
       metadata: {
         deletedUserId: user.id,
         adminId: adminActor.id,
-        adminEmail: adminActor.email,
         timestamp: new Date().toISOString(),
       },
     }, tx, true);
@@ -5775,7 +5728,7 @@ export async function updateAdminUserRecord(
         }
       } else {
         const newAdminId = `adm_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-        const passHash = data.passwordHash || existing.password_hash || hashPassword(crypto.randomBytes(16).toString('hex'));
+        const passHash = data.passwordHash || existing.password_hash || (await hashPassword(crypto.randomBytes(16).toString('hex')));
         await tx.prepare(`
           INSERT INTO admin_users (id, email, password_hash, role, created_at, updated_at, is_active)
           VALUES (?, ?, ?, 'ADMIN', ?, ?, ?)
@@ -5821,25 +5774,12 @@ export async function updateAdminUserRecord(
 // LIVE PROCTORING SESSIONS & STREAM SIGNALING
 // ==========================================
 
-const liveFramesCache = new Map<string, { frame: string; timestamp: number }>();
-
-export function saveLiveStreamFrame(assessmentId: string, frameDataUrl: string) {
-  liveFramesCache.set(assessmentId, { frame: frameDataUrl, timestamp: Date.now() });
+export class ProctoringAccessError extends Error {
+  constructor(readonly status: 403 | 404, message: string) { super(message); }
 }
 
-export function getLiveStreamFrame(assessmentId: string): string | null {
-  const item = liveFramesCache.get(assessmentId);
-  if (!item) return null;
-  if (Date.now() - item.timestamp > 10000) {
-    liveFramesCache.delete(assessmentId);
-    return null;
-  }
-  return item.frame;
-}
-
-export function clearLiveStreamFrame(assessmentId: string) {
-  liveFramesCache.delete(assessmentId);
-}
+const MAX_SIGNAL_BYTES = 192 * 1024;
+const MAX_ICE_CANDIDATES = 50;
 
 export async function upsertLiveProctoringSession(data: {
   assessmentId: string;
@@ -5853,71 +5793,88 @@ export async function upsertLiveProctoringSession(data: {
   frameRate?: number;
   resolution?: string;
   consentGiven?: boolean;
+  isAdmin?: boolean;
+  claimOwner?: boolean;
 }) {
   const db = getDb();
   const now = new Date().toISOString();
   const sessionId = `lps_${data.assessmentId}`;
-  const consentGivenInt = data.consentGiven ? 1 : 0;
-  const consentTimestamp = data.consentGiven ? now : null;
+  const consentGivenInt = data.isAdmin || data.consentGiven === undefined ? null : Number(data.consentGiven);
+  const consentTimestamp = consentGivenInt ? now : null;
 
-  const existing = (await db.prepare('SELECT id, user_id FROM live_proctoring_sessions WHERE assessment_id = ?').get(data.assessmentId)) as any;
-
-  if (existing) {
-    if (existing.user_id && data.userId && existing.user_id !== data.userId) {
-      throw new Error('Forbidden: You do not own this proctoring session.');
+  return db.transaction(async db => {
+    const attempt = await db.prepare('SELECT user_id, status FROM assessments WHERE id = ? FOR UPDATE').get(data.assessmentId);
+    if (!attempt) throw new ProctoringAccessError(404, 'Assessment not found.');
+    const existing = await db.prepare('SELECT user_id, completed_at FROM live_proctoring_sessions WHERE assessment_id = ? FOR UPDATE').get(data.assessmentId);
+    if (!data.isAdmin && (!data.userId || attempt.user_id !== data.userId || (existing && existing.user_id !== data.userId))) {
+      throw new ProctoringAccessError(403, 'Forbidden. You do not own this proctoring session.');
     }
-    await db.prepare(`
-      UPDATE live_proctoring_sessions
-      SET status = ?,
-          camera_status = ?,
-          stream_health = COALESCE(?, stream_health),
-          frame_rate = COALESCE(?, frame_rate),
-          resolution = COALESCE(?, resolution),
-          consent_given = COALESCE(?, consent_given),
-          last_heartbeat_at = ?,
-          updated_at = ?
-      WHERE assessment_id = ?
-    `).run(
-      data.status,
-      data.cameraStatus,
-      data.streamHealth || null,
-      data.frameRate !== undefined ? data.frameRate : null,
-      data.resolution || null,
-      consentGivenInt,
-      now,
-      now,
-      data.assessmentId
-    );
-  } else {
-    await db.prepare(`
-      INSERT INTO live_proctoring_sessions (
-        id, assessment_id, user_id, candidate_name, candidate_email,
-        skill, status, camera_status, stream_health, frame_rate, resolution,
-        consent_given, consent_timestamp, started_at, last_heartbeat_at,
-        created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      sessionId,
-      data.assessmentId,
-      data.userId || null,
-      data.candidateName,
-      data.candidateEmail || null,
-      data.skill,
-      data.status,
-      data.cameraStatus,
-      data.streamHealth || 'unknown',
-      data.frameRate || 0,
-      data.resolution || 'unknown',
-      consentGivenInt,
-      consentTimestamp,
-      now,
-      now,
-      now,
-      now
-    );
-  }
+    if ((data.status === 'in_progress' || data.status === 'waiting_camera') &&
+        (existing?.completed_at || !['in_progress', 'in-progress'].includes(attempt.status))) {
+      throw new ProctoringAccessError(403, 'Assessment has ended.');
+    }
+    if (existing) {
+      if (data.isAdmin && data.claimOwner && !existing.user_id && attempt.user_id) {
+        await db.prepare(`UPDATE live_proctoring_sessions SET user_id = ?, consent_given = 0, consent_timestamp = NULL,
+          signaling_offer = NULL, signaling_answer = NULL, candidate_ice_candidates = '[]', admin_ice_candidates = '[]'
+          WHERE assessment_id = ?`)
+          .run(attempt.user_id, data.assessmentId);
+      }
+      await db.prepare(`
+        UPDATE live_proctoring_sessions
+        SET status = ?,
+            camera_status = ?,
+            stream_health = COALESCE(?, stream_health),
+            frame_rate = COALESCE(?, frame_rate),
+            resolution = COALESCE(?, resolution),
+            consent_given = COALESCE(?, consent_given),
+            consent_timestamp = CASE WHEN ? = 0 THEN NULL WHEN ? = 1 THEN COALESCE(consent_timestamp, ?) ELSE consent_timestamp END,
+            last_heartbeat_at = ?,
+            updated_at = ?
+        WHERE assessment_id = ?
+      `).run(
+        data.status,
+        data.cameraStatus,
+        data.streamHealth || null,
+        data.frameRate !== undefined ? data.frameRate : null,
+        data.resolution || null,
+        consentGivenInt,
+        consentGivenInt, consentGivenInt, now,
+        now,
+        now,
+        data.assessmentId
+      );
+    } else {
+      await db.prepare(`
+        INSERT INTO live_proctoring_sessions (
+          id, assessment_id, user_id, candidate_name, candidate_email,
+          skill, status, camera_status, stream_health, frame_rate, resolution,
+          consent_given, consent_timestamp, started_at, last_heartbeat_at,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        sessionId,
+        data.assessmentId,
+        attempt.user_id || null,
+        data.candidateName,
+        data.candidateEmail || null,
+        data.skill,
+        data.status,
+        data.cameraStatus,
+        data.streamHealth || 'unknown',
+        data.frameRate || 0,
+        data.resolution || 'unknown',
+        consentGivenInt ?? 0,
+        consentTimestamp,
+        now,
+        now,
+        now,
+        now
+      );
+    }
 
-  return { success: true, sessionId, timestamp: now };
+    return { success: true, sessionId, timestamp: now };
+  });
 }
 
 export async function updateLiveProctoringHeartbeat(
@@ -5942,7 +5899,7 @@ export async function updateLiveProctoringHeartbeat(
         stream_health = COALESCE(?, stream_health),
         frame_rate = COALESCE(?, frame_rate),
         resolution = COALESCE(?, resolution)
-    WHERE assessment_id = ?
+    WHERE assessment_id = ? AND completed_at IS NULL
   `).run(
     now,
     now,
@@ -5960,7 +5917,10 @@ export async function updateLiveProctoringHeartbeat(
 export async function getLiveProctoringSessionDetail(assessmentId: string) {
   const db = getDb();
   const session = (await db.prepare(`
-    SELECT * FROM live_proctoring_sessions WHERE assessment_id = ?
+    SELECT id, assessment_id, user_id, candidate_name, candidate_email, skill, status,
+      camera_status, stream_health, frame_rate, resolution, consent_given, consent_timestamp,
+      started_at, completed_at, last_heartbeat_at, created_at, updated_at
+    FROM live_proctoring_sessions WHERE assessment_id = ?
   `).get(assessmentId)) as any;
 
   if (!session) return null;
@@ -5990,51 +5950,72 @@ export async function saveWebRtcSignal(
   assessmentId: string,
   sender: 'candidate' | 'admin',
   type: 'offer' | 'answer' | 'candidate',
-  signalData: any
+  signalData: unknown,
+  candidateId?: string
 ) {
+  if (type !== 'offer' && type !== 'answer' && type !== 'candidate') {
+    throw new Error('Invalid WebRTC signal type.');
+  }
+
   const db = getDb();
   const now = new Date().toISOString();
   const serialized = typeof signalData === 'string' ? signalData : JSON.stringify(signalData);
-
-  if (type === 'offer') {
-    await db.prepare(`
-      UPDATE live_proctoring_sessions
-      SET signaling_offer = ?, updated_at = ?
-      WHERE assessment_id = ?
-    `).run(serialized, now, assessmentId);
-  } else if (type === 'answer') {
-    await db.prepare(`
-      UPDATE live_proctoring_sessions
-      SET signaling_answer = ?, updated_at = ?
-      WHERE assessment_id = ?
-    `).run(serialized, now, assessmentId);
-  } else if (type === 'candidate') {
-    const col = sender === 'candidate' ? 'candidate_ice_candidates' : 'admin_ice_candidates';
-    const row = (await db.prepare(`SELECT ${col} FROM live_proctoring_sessions WHERE assessment_id = ?`).get(assessmentId)) as any;
-    let list: any[] = [];
-    if (row && row[col]) {
-      try { list = JSON.parse(row[col]); } catch { }
-    }
-    list.push(signalData);
-    await db.prepare(`
-      UPDATE live_proctoring_sessions
-      SET ${col} = ?, updated_at = ?
-      WHERE assessment_id = ?
-    `).run(JSON.stringify(list), now, assessmentId);
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_SIGNAL_BYTES) {
+    throw new PayloadTooLargeError(MAX_SIGNAL_BYTES);
   }
 
+  // Serialize writes with session termination and concurrent ICE appends.
+  await db.transaction(async tx => {
+    const column = sender === 'candidate' ? 'candidate_ice_candidates' : 'admin_ice_candidates';
+    const row = await tx.prepare(`SELECT user_id, status, consent_given, completed_at,
+      CASE WHEN octet_length(${column}) <= ${MAX_SIGNAL_BYTES} THEN ${column} END AS candidates
+      FROM live_proctoring_sessions WHERE assessment_id = ? FOR UPDATE`).get(assessmentId);
+    if (!row) throw new ProctoringAccessError(404, 'Session not found.');
+    if ((sender === 'candidate' && (!candidateId || row.user_id !== candidateId)) ||
+        row.completed_at || row.status !== 'in_progress' || !row.consent_given) {
+      throw new ProctoringAccessError(403, 'Live video is unavailable for this session.');
+    }
+    if (type === 'candidate') {
+      let candidates: unknown[] = [];
+      if (row.candidates) {
+        // Some legacy sessions contain empty or malformed candidate data.
+        try {
+          const parsed: unknown = JSON.parse(row.candidates);
+          if (Array.isArray(parsed)) candidates = parsed;
+        } catch {}
+      }
+      if (candidates.length >= MAX_ICE_CANDIDATES) throw new PayloadTooLargeError(MAX_SIGNAL_BYTES);
+      candidates.push(signalData);
+      const list = JSON.stringify(candidates);
+      if (Buffer.byteLength(list) > MAX_SIGNAL_BYTES) throw new PayloadTooLargeError(MAX_SIGNAL_BYTES);
+      await tx.prepare(`UPDATE live_proctoring_sessions SET ${column} = ?, updated_at = ? WHERE assessment_id = ?`)
+        .run(list, now, assessmentId);
+    } else {
+      const column = type === 'offer' ? 'signaling_offer' : 'signaling_answer';
+      await tx.prepare(`UPDATE live_proctoring_sessions SET ${column} = ?, updated_at = ? WHERE assessment_id = ?`)
+        .run(serialized, now, assessmentId);
+    }
+  });
   return { success: true };
 }
 
-export async function getWebRtcSignal(assessmentId: string, forRole: 'candidate' | 'admin') {
+export async function getWebRtcSignal(assessmentId: string, forRole: 'candidate' | 'admin', candidateId?: string) {
   const db = getDb();
-  const row = (await db.prepare(`
-    SELECT signaling_offer, signaling_answer, candidate_ice_candidates, admin_ice_candidates, status, last_heartbeat_at
+  const column = forRole === 'admin' ? 'candidate_ice_candidates' : 'admin_ice_candidates';
+  const row = await db.prepare(`
+    SELECT user_id, status, consent_given, completed_at,
+      CASE WHEN octet_length(signaling_offer) <= ${MAX_SIGNAL_BYTES} THEN signaling_offer END AS signaling_offer,
+      CASE WHEN octet_length(signaling_answer) <= ${MAX_SIGNAL_BYTES} THEN signaling_answer END AS signaling_answer,
+      CASE WHEN octet_length(${column}) <= ${MAX_SIGNAL_BYTES} THEN ${column} END AS candidates
     FROM live_proctoring_sessions
     WHERE assessment_id = ?
-  `).get(assessmentId)) as any;
+  `).get(assessmentId);
 
   if (!row) return null;
+  if ((forRole === 'candidate' && (!candidateId || row.user_id !== candidateId)) ||
+      row.completed_at || row.status !== 'in_progress' || !row.consent_given) {
+    throw new ProctoringAccessError(403, 'Live video is unavailable for this session.');
+  }
 
   let offer = null;
   let answer = null;
@@ -6047,17 +6028,13 @@ export async function getWebRtcSignal(assessmentId: string, forRole: 'candidate'
     try { answer = JSON.parse(row.signaling_answer); } catch { }
   }
 
-  if (forRole === 'admin') {
-    if (row.candidate_ice_candidates) {
-      try { candidates = JSON.parse(row.candidate_ice_candidates); } catch { }
-    }
-    return { offer, answer, candidates, status: row.status };
-  } else {
-    if (row.admin_ice_candidates) {
-      try { candidates = JSON.parse(row.admin_ice_candidates); } catch { }
-    }
-    return { offer, answer, candidates, status: row.status };
+  if (row.candidates) {
+    try {
+      const parsed = JSON.parse(row.candidates);
+      if (Array.isArray(parsed)) candidates = parsed.slice(0, MAX_ICE_CANDIDATES);
+    } catch { }
   }
+  return { offer, answer, candidates, status: row.status };
 }
 
 export async function endLiveProctoringSession(assessmentId: string, status: 'completed' | 'submitted' | 'terminated' | 'camera_interrupted') {
@@ -6069,12 +6046,13 @@ export async function endLiveProctoringSession(assessmentId: string, status: 'co
     SET status = ?,
         camera_status = 'disconnected',
         stream_health = 'offline',
+        signaling_offer = NULL, signaling_answer = NULL,
+        candidate_ice_candidates = '[]', admin_ice_candidates = '[]',
         completed_at = ?,
         updated_at = ?
     WHERE assessment_id = ?
   `).run(status, now, now, assessmentId);
 
-  clearLiveStreamFrame(assessmentId);
 
   return { success: true, timestamp: now };
 }
@@ -6330,8 +6308,8 @@ function safeParseStudentProjects(str?: string | null): StudentProject[] {
       description: String(p.description || '').trim(),
       role: p.role ? String(p.role).trim() : undefined,
       techStack: Array.isArray(p.techStack) ? p.techStack.map((t: any) => String(t).trim()).filter(Boolean) : [],
-      repoUrl: p.repoUrl ? String(p.repoUrl).trim() : undefined,
-      liveUrl: p.liveUrl ? String(p.liveUrl).trim() : undefined,
+      repoUrl: externalJobUrl(p.repoUrl) ?? undefined,
+      liveUrl: externalJobUrl(p.liveUrl) ?? undefined,
       highlights: Array.isArray(p.highlights) ? p.highlights.map((h: any) => String(h).trim()).filter(Boolean) : [],
       startDate: p.startDate ? String(p.startDate).trim() : undefined,
       endDate: p.endDate ? String(p.endDate).trim() : undefined,
@@ -6417,7 +6395,9 @@ export async function upsertStudentProfile(
     ? data.preferredLocations
     : existing?.preferredLocations || [];
   const projects = Array.isArray(data.projects)
-    ? data.projects
+    ? data.projects.map(project => ({
+        ...project, repoUrl: externalJobUrl(project.repoUrl) ?? undefined, liveUrl: externalJobUrl(project.liveUrl) ?? undefined,
+      }))
     : existing?.projects || [];
   const coursework = Array.isArray(data.coursework)
     ? data.coursework
@@ -6861,8 +6841,8 @@ function mapGuidedProjectRow(row: any): GuidedProjectDTO {
     currentMilestone: Number(row.current_milestone) || 1,
     progressPercent: Number(row.progress_percent) || 0,
     status: (row.status as any) || 'in_progress',
-    githubUrl: row.github_url || null,
-    liveUrl: row.live_url || null,
+    githubUrl: externalJobUrl(row.github_url),
+    liveUrl: externalJobUrl(row.live_url),
     resumeBullets,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -6895,8 +6875,8 @@ export async function createGuidedProject(
   const currentMilestone = Number(data.currentMilestone) || 1;
   const progressPercent = Number(data.progressPercent) || 0;
   const status = data.status || 'in_progress';
-  const githubUrl = data.githubUrl || null;
-  const liveUrl = data.liveUrl || null;
+  const githubUrl = externalJobUrl(data.githubUrl);
+  const liveUrl = externalJobUrl(data.liveUrl);
   const resumeBullets = Array.isArray(data.resumeBullets) ? data.resumeBullets : [];
 
   await db
@@ -7010,8 +6990,8 @@ export async function updateGuidedProject(
   const currentMilestone = updates.currentMilestone !== undefined ? updates.currentMilestone : existing.currentMilestone;
   const progressPercent = updates.progressPercent !== undefined ? updates.progressPercent : existing.progressPercent;
   const status = updates.status !== undefined ? updates.status : existing.status;
-  const githubUrl = updates.githubUrl !== undefined ? updates.githubUrl : existing.githubUrl;
-  const liveUrl = updates.liveUrl !== undefined ? updates.liveUrl : existing.liveUrl;
+  const githubUrl = updates.githubUrl !== undefined ? externalJobUrl(updates.githubUrl) : existing.githubUrl;
+  const liveUrl = updates.liveUrl !== undefined ? externalJobUrl(updates.liveUrl) : existing.liveUrl;
   const resumeBullets = updates.resumeBullets !== undefined ? updates.resumeBullets : existing.resumeBullets;
 
   await db
@@ -7558,7 +7538,8 @@ export async function getUserCareerDataSnapshot(userId: string, includeArchive =
     getStudentProfile(userId),
     getUserCareerGoal(userId),
     getUserSkills(userId),
-    getUserResumes(userId),
+    includeArchive ? getUserResumes(userId) : getDb().prepare(`SELECT id, filename, uploaded_at, is_active FROM resumes
+      WHERE user_id = ? ORDER BY COALESCE(is_active, 0) DESC, uploaded_at DESC`).all(userId),
     includeArchive ? getLegacyAssessmentRecords(userId) : [],
   ]);
 
@@ -7568,13 +7549,13 @@ export async function getUserCareerDataSnapshot(userId: string, includeArchive =
     filename: r.filename,
     uploadedAt: r.uploaded_at,
     isActive: Boolean(r.is_active),
-    resumeData: (() => {
+    ...(includeArchive && { resumeData: (() => {
       try {
         return r.resume_data ? JSON.parse(r.resume_data) : null;
       } catch {
         return null;
       }
-    })(),
+    })() }),
   }));
 
   return {
@@ -7603,6 +7584,9 @@ export async function clearUserCareerData(userId: string): Promise<{ success: bo
     await tx.prepare('DELETE FROM user_career_goals WHERE user_id = ?').run(userId);
     await tx.prepare('DELETE FROM user_roadmap_progress WHERE user_id = ?').run(userId);
     await tx.prepare('DELETE FROM user_learning_roadmaps WHERE user_id = ?').run(userId);
+    await tx.prepare('DELETE FROM career_readiness_history WHERE user_id = ?').run(userId);
+    await tx.prepare('DELETE FROM guided_projects WHERE user_id = ?').run(userId);
+    await tx.prepare('DELETE FROM user_interview_sessions WHERE user_id = ?').run(userId);
     // Remove user-claimed/unverified/resume-parsed skills while keeping verified assessment certificates
     await tx.prepare("DELETE FROM user_skills WHERE user_id = ? AND status != 'verified'").run(userId);
     await tx

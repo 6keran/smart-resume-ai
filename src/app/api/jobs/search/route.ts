@@ -1,3 +1,4 @@
+import { PayloadTooLargeError, readJsonBody } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { executeJobSearch } from '@/lib/jobs/search';
 import { JobSearchParams } from '@/lib/jobs/types';
@@ -5,90 +6,8 @@ import { recordJobSearchEvent } from '@/lib/db';
 import { getOrCreateVisitorId } from '@/lib/visitor';
 import { getUserFromRequest } from '@/lib/userSession';
 
-const SEARCH_WINDOW_MS = 60_000;
-const SEARCH_LIMIT = 30;
-const searchRequestLog = new Map<string, number[]>();
-
-function checkSearchRateLimit(req: Request): number | null {
-  const now = Date.now();
-  const forwardedIp = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const clientIp = req.headers.get('x-real-ip')?.trim() || forwardedIp || 'unknown';
-  const key = clientIp.slice(0, 100);
-  const requests = (searchRequestLog.get(key) || []).filter((timestamp) => now - timestamp < SEARCH_WINDOW_MS);
-
-  if (requests.length >= SEARCH_LIMIT) {
-    searchRequestLog.set(key, requests);
-    return Math.max(1, Math.ceil((SEARCH_WINDOW_MS - (now - requests[0])) / 1000));
-  }
-
-  requests.push(now);
-  searchRequestLog.set(key, requests);
-
-  while (searchRequestLog.size > 2_000) {
-    const oldestClient = searchRequestLog.keys().next().value;
-    if (!oldestClient) break;
-    searchRequestLog.delete(oldestClient);
-  }
-
-  return null;
-}
-
-function rateLimitResponse(retryAfter: number | null) {
-  if (retryAfter === null) return null;
-  return NextResponse.json(
-    { message: 'You are searching too quickly. Please wait a moment and try again.' },
-    { status: 429, headers: { 'Retry-After': String(retryAfter) } }
-  );
-}
-
-function validateSearchParams(params: JobSearchParams): string | null {
-  if (typeof params.keywords !== 'string' || params.keywords.length > 120) {
-    return 'Search terms must be 120 characters or fewer.';
-  }
-  if (typeof params.location !== 'string' || params.location.length > 120) {
-    return 'Location must be 120 characters or fewer.';
-  }
-  if (!Number.isInteger(params.page) || (params.page || 0) < 1 || (params.page || 0) > 100) {
-    return 'Page must be between 1 and 100.';
-  }
-  if (!Number.isInteger(params.limit) || (params.limit || 0) < 5 || (params.limit || 0) > 50) {
-    return 'Result limit must be between 5 and 50.';
-  }
-
-  const workplaceTypes = ['all', 'Remote', 'Hybrid', 'On-site'];
-  const employmentTypes = ['all', 'Full-time', 'Part-time', 'Contract', 'Internship', 'Temporary', 'Other'];
-  const sortOptions = ['relevance', 'date', 'salary', 'match'];
-  if (!workplaceTypes.includes(params.workplaceType || 'all')) return 'Unsupported workplace filter.';
-  if (!employmentTypes.includes(params.employmentType || 'all')) return 'Unsupported employment filter.';
-  if (params.experienceLevel && (
-    typeof params.experienceLevel !== 'string' || params.experienceLevel.length > 40
-  )) return 'Experience filter is invalid.';
-  if (params.sortBy && !sortOptions.includes(params.sortBy)) return 'Unsupported sort order.';
-
-  if (params.radiusKm !== undefined && (!Number.isFinite(params.radiusKm) || params.radiusKm < 0 || params.radiusKm > 500)) {
-    return 'Search radius is invalid.';
-  }
-  if (params.salaryMin !== undefined && (!Number.isFinite(params.salaryMin) || params.salaryMin < 0)) {
-    return 'Minimum salary is invalid.';
-  }
-  if (params.postedWithinDays !== undefined && ![0, 1, 3, 7, 14, 30].includes(params.postedWithinDays)) {
-    return 'Posted date filter is invalid.';
-  }
-  if (params.resumeSkills && (
-    params.resumeSkills.length > 50 ||
-    params.resumeSkills.some((skill) => typeof skill !== 'string' || skill.length > 80)
-  )) {
-    return 'Resume skills are invalid.';
-  }
-  if (params.resumeHeadline && params.resumeHeadline.length > 200) return 'Resume headline is too long.';
-  if (params.resumeYearsExp !== undefined && (
-    !Number.isFinite(params.resumeYearsExp) || params.resumeYearsExp < 0 || params.resumeYearsExp > 80
-  )) {
-    return 'Resume experience is invalid.';
-  }
-
-  return null;
-}
+import { validateSearchParams } from '@/server/services/jobs/validateSearchParams';
+import { jobSearchLimit } from '@/lib/rateLimit';
 
 function stringArray(value: unknown, maxItems: number, maxLength: number): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -153,7 +72,9 @@ function sanitizeCandidateContext(value: unknown): JobSearchParams['candidateCon
 
 export async function GET(req: Request) {
   try {
-    const limited = rateLimitResponse(checkSearchRateLimit(req));
+    const user = await getUserFromRequest(req);
+    if (!user) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const limited = await jobSearchLimit(req, user.id);
     if (limited) return limited;
 
     const { searchParams } = new URL(req.url);
@@ -188,7 +109,6 @@ export async function GET(req: Request) {
 
     // Record job search event in database
     try {
-      const user = await getUserFromRequest(req);
       const visitorId = await getOrCreateVisitorId(req);
       await recordJobSearchEvent({
         visitorId,
@@ -214,7 +134,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const limited = rateLimitResponse(checkSearchRateLimit(req));
+    const user = await getUserFromRequest(req);
+    if (!user) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const limited = await jobSearchLimit(req, user.id);
     if (limited) return limited;
 
     const contentLength = Number(req.headers.get('content-length') || 0);
@@ -224,14 +146,11 @@ export async function POST(req: Request) {
 
     let body: Record<string, unknown>;
     try {
-      const rawBody = await req.text();
-      if (rawBody.length > 32_768) {
-        return NextResponse.json({ message: 'Search request is too large.' }, { status: 413 });
-      }
-      const parsed = JSON.parse(rawBody);
+      const parsed = await readJsonBody(req, 32_768);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid request body');
       body = parsed as Record<string, unknown>;
-    } catch {
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) return NextResponse.json({ message: 'Search request is too large.' }, { status: 413 });
       return NextResponse.json({ message: 'Invalid search request.' }, { status: 400 });
     }
 
@@ -266,7 +185,6 @@ export async function POST(req: Request) {
 
     // Record job search event in database
     try {
-      const user = await getUserFromRequest(req);
       const visitorId = await getOrCreateVisitorId(req);
       await recordJobSearchEvent({
         visitorId,

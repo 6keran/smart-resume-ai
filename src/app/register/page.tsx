@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -20,6 +20,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useUserProfile } from '@/components/user/UserContext';
+import { useTurnstileChallenge } from '@/components/ats/useAtsChallenge';
 import { firebaseWebConfigured } from '@/lib/firebaseConfig';
 import { getUserAuthDestination } from '@/lib/userAuthDestination';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
@@ -56,7 +57,7 @@ function RegisterForm() {
   const searchParams = useSearchParams();
   const safeFrom = getUserAuthDestination(searchParams.get('from'));
 
-  const { user, loading: userLoading, refreshUser } = useUserProfile();
+  const { user, loading: userLoading } = useUserProfile();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -68,7 +69,6 @@ function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const [verificationEmail, setVerificationEmail] = useState('');
   const [mounted, setMounted] = useState(false);
-  const justRegisteredRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
@@ -76,11 +76,12 @@ function RegisterForm() {
 
   // If already authenticated on page load, redirect immediately to dashboard
   useEffect(() => {
-    if (!userLoading && user && !justRegisteredRef.current && !isLoading) {
+    if (!userLoading && user && !isLoading) {
       window.location.href = safeFrom;
     }
   }, [user, userLoading, safeFrom, isLoading]);
 
+  const { element: verificationWidget, takeToken } = useTurnstileChallenge('auth_register');
   const handleSubmit = async (e?: React.FormEvent | React.MouseEvent) => {
     e?.preventDefault?.();
     if (isLoading) return;
@@ -109,8 +110,8 @@ function RegisterForm() {
       return;
     }
 
-    if (!password || password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (!password || password.length < 10) {
+      setError('Password must be at least 10 characters long.');
       return;
     }
 
@@ -123,7 +124,21 @@ function RegisterForm() {
     setVerificationEmail('');
 
     try {
+      let verification: string;
+      try { verification = takeToken(); }
+      catch { setError('Complete the verification to continue.'); setIsLoading(false); return; }
       if (firebaseWebConfigured) {
+        const check = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-auth-verification': verification },
+          body: JSON.stringify({ intent: 'firebase-registration' }),
+        });
+        if (!check.ok) {
+          const result = await check.json().catch(() => ({}));
+          setError(result.message || 'Account verification failed. Please try again.');
+          setIsLoading(false);
+          return;
+        }
         const firebase = await import('@/lib/firebaseClient');
         try {
           await firebase.registerFirebasePassword(cleanEmail, password, cleanName);
@@ -146,6 +161,7 @@ function RegisterForm() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-auth-verification': verification,
           ...(tabId ? { 'X-Tab-Id': tabId } : {}),
         },
         body: JSON.stringify({
@@ -165,13 +181,8 @@ function RegisterForm() {
         return;
       }
 
-      justRegisteredRef.current = true;
-      if (data.user && refreshUser) {
-        await refreshUser(data.user);
-      }
-
-      const nextPath = safeFrom === '/dashboard' ? '/onboarding' : safeFrom;
-      window.location.replace(nextPath);
+      const destination = safeFrom === '/dashboard' ? '/onboarding' : safeFrom;
+      window.location.replace('/login?from=' + encodeURIComponent(destination));
     } catch {
       setError('Unable to reach the registration server. Please check your network connection.');
       setIsLoading(false);
@@ -196,7 +207,7 @@ function RegisterForm() {
         <Mail className="mb-4 h-7 w-7 text-[var(--accent)]" aria-hidden="true" />
         <h1 className="mb-2 text-2xl font-bold text-[var(--text-primary)]">Check your email</h1>
         <p role="status" className="mb-6 break-words text-sm leading-relaxed text-[var(--text-secondary)]">
-          We sent a verification link to <strong>{verificationEmail}</strong>. Open the link, then sign in to finish setting up your account.
+          If <strong>{verificationEmail}</strong> needs verification, check your inbox for a link. Then sign in with your usual method.
         </p>
         <Link href={`/login${safeFrom !== '/dashboard' ? `?from=${encodeURIComponent(safeFrom)}` : ''}`} className="btn-primary flex min-h-11 items-center justify-center">
           Go to sign in
@@ -420,7 +431,7 @@ function RegisterForm() {
                     setPassword(e.target.value);
                     if (error) setError(null);
                   }}
-                  placeholder="At least 6 characters"
+                  placeholder="At least 10 characters"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? 'register-error' : undefined}
                   className="w-full pl-10 pr-11 py-2.5 rounded-xl bg-[var(--input-bg)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 shadow-xs transition-all"
@@ -487,6 +498,7 @@ function RegisterForm() {
               </div>
             </div>
 
+            {verificationWidget}
             {/* Submit Button */}
             <button
               type="submit"

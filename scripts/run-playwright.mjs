@@ -34,7 +34,7 @@ await mkdir(dataDir, { recursive: true });
 await mkdir(telemetryDir, { recursive: true });
 const cli = path.join(root, 'node_modules', 'playwright', 'cli.js');
 const adminEmail = process.env.ADMIN_EMAIL || 'admin@smartresume.ai';
-const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@SmartResume2026!';
+const adminPassword = process.env.ADMIN_PASSWORD || randomBytes(32).toString('base64url');
 const fixture = await provisionTestDatabase({ adminEmail, adminPassword });
 const child = spawn(process.execPath, [cli, 'test', ...process.argv.slice(2)], {
   cwd: root,

@@ -1,3 +1,4 @@
+import { readRequestObject, RESUME_JSON_LIMIT_BYTES } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { getAdminFromRequestAsync } from '@/server/auth/adminSession';
@@ -60,12 +61,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    let body: any;
-    try {
-      body = await req.json();
-    } catch {
-      return NextResponse.json({ message: 'Invalid JSON body' }, { status: 400 });
-    }
+    const body = await readRequestObject(req, { maxBytes: RESUME_JSON_LIMIT_BYTES });
+    if (body instanceof Response) return body;
 
     const { resumeId, resumeData, changeSummary } = body;
 
@@ -132,12 +129,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    let body: any;
-    try {
-      body = await req.json();
-    } catch {
-      return NextResponse.json({ message: 'Invalid JSON body' }, { status: 400 });
-    }
+    const body = await readRequestObject(req, { maxBytes: RESUME_JSON_LIMIT_BYTES });
+    if (body instanceof Response) return body;
 
     const { versionId } = body;
 

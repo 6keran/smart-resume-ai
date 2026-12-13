@@ -1,7 +1,8 @@
+import { verifyAuthChallenge } from '@/server/auth/atsChallenge';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { extractTabIdFromHeaders, getUserTabCookieName, TAB_SESSION_TTL_SECONDS } from '@/lib/sessionAuth';
 import { FirebaseVerificationError, verifyFirebaseIdentity } from '@/server/auth/firebaseIdentity';
-import { getOrCreateVisitorId } from '@/server/auth/visitor';
 import { FirebaseAccountError, loginWithFirebaseIdentity } from '@/server/db';
 
 export const runtime = 'nodejs';
@@ -15,11 +16,13 @@ export async function POST(request: Request) {
   }
 
   try {
+    const denied = await verifyAuthChallenge(request, 'auth_login');
+    if (denied) return denied;
+    const body = await readRequestObject(request, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const identity = await verifyFirebaseIdentity(idToken);
-    const body = await request.json().catch(() => null);
     const legacyPassword = typeof body?.legacyPassword === 'string' ? body.legacyPassword : undefined;
-    const visitorId = await getOrCreateVisitorId(request);
-    const { user, sessionToken, created } = await loginWithFirebaseIdentity(identity, { tabId, legacyPassword, visitorId });
+    const { user, sessionToken, created } = await loginWithFirebaseIdentity(identity, { tabId, legacyPassword });
     const response = NextResponse.json({ user, created });
     response.cookies.set(getUserTabCookieName(tabId), sessionToken, {
       httpOnly: true,

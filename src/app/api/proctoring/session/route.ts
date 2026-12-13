@@ -1,6 +1,8 @@
+import { readJsonBody, PayloadTooLargeError, tooLargeResponse } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import {
   upsertLiveProctoringSession,
+  ProctoringAccessError,
   getLiveProctoringSessionDetail,
 } from '@/server/db';
 import { getUserFromRequest } from '@/server/auth/userSession';
@@ -9,7 +11,13 @@ import { getOrCreateVisitorId } from '@/lib/visitor';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => null);
+    let body;
+    try {
+      body = await readJsonBody(req, 8 * 1024) as Record<string, any> | null;
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) return tooLargeResponse(error.maxBytes);
+      return NextResponse.json({ message: 'Invalid JSON payload.' }, { status: 400 });
+    }
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid or malformed JSON payload' }, { status: 400 });
     }
@@ -21,7 +29,7 @@ export async function POST(req: Request) {
       streamHealth = 'unknown',
       frameRate = 0,
       resolution = 'unknown',
-      consentGiven = false,
+      consentGiven,
       candidateName,
       candidateEmail,
     } = body;
@@ -38,14 +46,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized. Authentication required.' }, { status: 401 });
     }
 
-    // Check ownership if session already exists
-    const existing = await getLiveProctoringSessionDetail(assessmentId);
-    if (existing && existing.user_id && !isAdmin) {
-      if (user && existing.user_id !== user.id) {
-        return NextResponse.json({ message: 'Forbidden. You do not own this proctoring session.' }, { status: 403 });
-      }
-    }
-
+    // The database checks the assessment and session owner under the same transaction.
     const visitorId = await getOrCreateVisitorId(req);
     const effectiveName = candidateName || user?.name || 'Candidate';
     const effectiveEmail = candidateEmail || user?.email || (visitorId ? `visitor_${visitorId.slice(0, 8)}` : null);
@@ -61,12 +62,15 @@ export async function POST(req: Request) {
       streamHealth,
       frameRate,
       resolution,
-      consentGiven,
+      consentGiven: !isAdmin && typeof consentGiven === 'boolean' ? consentGiven : undefined,
+      isAdmin,
+      claimOwner: isAdmin && body.claimOwner === true,
     });
 
     return NextResponse.json(result);
   } catch (err: unknown) {
     const errorMsg = err instanceof Error ? err.message : String(err);
+    if (err instanceof ProctoringAccessError) return NextResponse.json({ message: err.message }, { status: err.status });
     console.error('Error in POST /api/proctoring/session:', errorMsg);
     return NextResponse.json({ message: 'Failed to update proctoring session.' }, { status: 500 });
   }
@@ -94,8 +98,9 @@ export async function GET(req: Request) {
       return NextResponse.json({ message: 'Session not found' }, { status: 404 });
     }
 
-    // Non-admin candidates can only access their own session
-    if (!isAdmin && detail.user_id && user && detail.user_id !== user.id) {
+    // Non-admin candidates can only access their own session. Ownerless rows
+    // are admin-only to prevent cross-user disclosure.
+    if (!isAdmin && (!detail.user_id || !user || detail.user_id !== user.id)) {
       return NextResponse.json({ message: 'Forbidden. You do not own this proctoring session.' }, { status: 403 });
     }
 

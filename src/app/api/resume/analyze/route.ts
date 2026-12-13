@@ -1,16 +1,41 @@
 import { NextResponse } from 'next/server';
+import { checkAnonymousAtsRateLimit, quotaResponse, userAiLimit } from '@/lib/rateLimit';
+import { verifyAtsChallenge } from '@/server/auth/atsChallenge';
+import { getAdminFromRequestAsync } from '@/server/auth/adminSession';
 import { analyzeResume } from '@/lib/gemini';
 import { extractResumeText } from '@/lib/extractResumeText';
 import { validateResumeDocument } from '@/lib/resumeValidator';
 import { recordResumeUpload, recordResumeAnalysis } from '@/lib/db';
-import { getOrCreateVisitorId } from '@/lib/visitor';
+import { getOrCreateVisitorId, readVisitorCookie, VISITOR_COOKIE_NAME } from '@/lib/visitor';
 import { getUserFromRequest } from '@/lib/userSession';
 import { performAdvancedResumeAudit } from '@/server/services/resumeIntelligence';
 import { normalizeAtsInput } from '@/server/services/deterministicAtsEngine';
+import {
+  PayloadTooLargeError,
+  hasOversizedBody,
+  readJsonBody,
+  readFormBody,
+  textLimitResponse,
+  tooLargeResponse,
+} from '@/lib/requestLimits';
+
+const MAX_UPLOAD_BODY_BYTES = 12 * 1024 * 1024;
+const MAX_JSON_BODY_BYTES = 256 * 1024;
 
 export async function POST(req: Request) {
   try {
-    const contentType = req.headers.get('content-type') || '';
+    const multipart = req.headers.get('content-type')?.includes('multipart/form-data');
+    const maxBodyBytes = multipart ? MAX_UPLOAD_BODY_BYTES : MAX_JSON_BODY_BYTES;
+    if (hasOversizedBody(req, maxBodyBytes)) return tooLargeResponse(maxBodyBytes);
+
+    const user = await getUserFromRequest(req);
+    const admin = user ? null : await getAdminFromRequestAsync(req);
+    const actorId = user?.id || admin?.sub;
+    const anonymousQuota = actorId ? null : await checkAnonymousAtsRateLimit(req);
+    if (anonymousQuota && !anonymousQuota.allowed) return quotaResponse(anonymousQuota);
+    const denied = actorId ? await userAiLimit(actorId) : await verifyAtsChallenge(req);
+    if (denied) return denied;
+
     let resumeText = '';
     let extractedMeta: { fileName?: string; wordCount?: number; fileType?: string } = {};
 
@@ -19,30 +44,46 @@ export async function POST(req: Request) {
     let company = '';
     let allowUncertainOverride = false;
 
-    if (contentType.includes('multipart/form-data')) {
-      const formData = await req.formData();
-      const file = formData.get('file') as File | null;
+    if (multipart) {
+      let formData: FormData;
+      try {
+        formData = await readFormBody(req, MAX_UPLOAD_BODY_BYTES);
+      } catch (error) {
+        if (error instanceof PayloadTooLargeError) return tooLargeResponse(error.maxBytes);
+        return NextResponse.json({ message: 'Invalid form data.' }, { status: 400 });
+      }
+      const file = formData.get('file');
       const rawJd = formData.get('jobDescription');
       if (typeof rawJd === 'string') {
+        const tooLarge = textLimitResponse('Job description', rawJd);
+        if (tooLarge) return tooLarge;
         jobDescription = rawJd.trim();
       }
       const rawJobTitle = formData.get('jobTitle');
       if (typeof rawJobTitle === 'string') {
-        jobTitle = rawJobTitle.trim();
+        jobTitle = rawJobTitle.trim().slice(0, 200);
       }
       const rawCompany = formData.get('company');
       if (typeof rawCompany === 'string') {
-        company = rawCompany.trim();
+        company = rawCompany.trim().slice(0, 200);
       }
       const rawOverride = formData.get('allowUncertainOverride');
       if (rawOverride === 'true') {
         allowUncertainOverride = true;
       }
 
-      if (!file) {
+      if (!(file instanceof File)) {
         return NextResponse.json(
           { message: 'No file was provided. Please upload a valid PDF or DOCX file.' },
           { status: 400 }
+        );
+      }
+
+      // Reject oversize files before buffering them into memory.
+      if (file.size > 10 * 1024 * 1024) {
+        return NextResponse.json(
+          { message: 'File size exceeds the 10MB limit. Please upload a smaller resume document.' },
+          { status: 413 }
         );
       }
 
@@ -69,30 +110,36 @@ export async function POST(req: Request) {
     } else {
       // JSON payload
       try {
-        const body = await req.json();
-        resumeText = typeof body.resumeText === 'string' ? body.resumeText.trim() : '';
+        const body = (await readJsonBody(req, MAX_JSON_BODY_BYTES)) as Record<string, unknown>;
+        resumeText = typeof body.resumeText === 'string' ? body.resumeText : '';
         if (typeof body.jobDescription === 'string') {
+          const tooLarge = textLimitResponse('Job description', body.jobDescription);
+          if (tooLarge) return tooLarge;
           jobDescription = body.jobDescription.trim();
         }
         if (typeof body.jobTitle === 'string') {
-          jobTitle = body.jobTitle.trim();
+          jobTitle = body.jobTitle.trim().slice(0, 200);
         }
         if (typeof body.company === 'string') {
-          company = body.company.trim();
+          company = body.company.trim().slice(0, 200);
         }
         if (body.allowUncertainOverride === true || body.allowUncertainOverride === 'true') {
           allowUncertainOverride = true;
         }
         if (body.fileName) {
-          extractedMeta.fileName = String(body.fileName);
+          extractedMeta.fileName = String(body.fileName).slice(0, 255);
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof PayloadTooLargeError) return tooLargeResponse(MAX_JSON_BODY_BYTES);
         return NextResponse.json(
           { message: 'Invalid JSON request payload.' },
           { status: 400 }
         );
       }
     }
+
+    const tooLarge = textLimitResponse('Resume text', resumeText);
+    if (tooLarge) return tooLarge;
 
     // Universal input normalization to guarantee deterministic scoring
     resumeText = normalizeAtsInput(resumeText);
@@ -154,7 +201,6 @@ export async function POST(req: Request) {
     let createdResumeId: string | null = null;
     let assignedVisitorId: string | null = null;
     try {
-      const user = await getUserFromRequest(req);
       const visitorId = await getOrCreateVisitorId(req);
       assignedVisitorId = visitorId;
       const resumeId = await recordResumeUpload({
@@ -202,9 +248,16 @@ export async function POST(req: Request) {
       atsScore: result.overallAtsScore,
       resumeId: createdResumeId,
     });
-    if (assignedVisitorId && !req.headers.get('cookie')?.includes('sra_visitor_id=')) {
-      response.cookies.set('sra_visitor_id', assignedVisitorId, {
+    if (anonymousQuota) {
+      response.headers.set('X-RateLimit-Limit', String(anonymousQuota.limit));
+      response.headers.set('X-RateLimit-Remaining', String(anonymousQuota.remaining));
+      response.headers.set('X-RateLimit-Reset', String(anonymousQuota.resetInSeconds));
+    }
+    if (assignedVisitorId && assignedVisitorId !== readVisitorCookie(req)) {
+      response.cookies.set(VISITOR_COOKIE_NAME, assignedVisitorId, {
         path: '/',
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
         maxAge: 60 * 60 * 24 * 365,
         sameSite: 'lax',
       });

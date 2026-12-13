@@ -9,6 +9,7 @@ import { connectLocalSqlite } from '../src/server/db/sqliteDriver.mjs';
 import { skillSlug, TABLE_SCHEMAS } from './init_postgres_schema.mjs';
 
 const requiredColumns = {
+  resumes: { is_active: 'INTEGER DEFAULT 0' },
   users: {
     firebase_uid: 'TEXT',
     auth_provider: 'TEXT',

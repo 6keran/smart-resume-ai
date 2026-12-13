@@ -1,3 +1,4 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { getUserSkills, addUserSkill, deleteUserSkill, getUserSkillsStatus } from '@/lib/db';
@@ -9,10 +10,7 @@ export async function GET(req: Request) {
 
     const user = await getUserFromRequest(req);
     if (!user) {
-      if (wantCatalog) {
-        return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-      }
-      return NextResponse.json({ success: true, skills: [] });
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
     if (wantCatalog) {
@@ -35,7 +33,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized. Please sign in to save skills.' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const { name, category = 'Technical', claimDirectly = true } = body;
 
     if (!name || typeof name !== 'string') {
@@ -65,7 +64,8 @@ export async function DELETE(req: Request) {
 
     // Check body if not in query params
     if (!skillIdOrName) {
-      const body = await req.json().catch(() => ({}));
+      const body = await readRequestObject(req, { allowEmpty: true });
+      if (body instanceof Response) return body;
       skillIdOrName = body.id || body.skillId || body.name || body.skillName;
     }
 

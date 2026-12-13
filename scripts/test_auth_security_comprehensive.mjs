@@ -21,7 +21,8 @@ import {
   getAdminSessionSecret,
   DEV_ONLY_FALLBACK_SECRET,
 } from '../src/lib/sessionAuth.ts';
-import { resetRateLimitsForTesting } from '../src/lib/rateLimit.ts';
+const { resetRateLimitsForTesting } = await import('../src/lib/rateLimit.ts');
+process.env.TRUSTED_CLIENT_IP_HEADER = 'x-forwarded-for';
 
 // Load environment variables from .env.local if present
 function loadEnv() {
@@ -192,7 +193,7 @@ async function runSuite() {
       assert.notEqual(dbRow.password_hash, userAPassword);
     });
 
-    await test('Duplicate registration with same email (regardless of case) is rejected (409 Conflict)', async () => {
+    await test('Database registration rejects a duplicate email regardless of case', async () => {
       await assert.rejects(
         async () => {
           await registerUser({
@@ -500,7 +501,7 @@ async function runSuite() {
     });
 
     await test('Brute-force rate limiting: 11 rapid failed logins from same IP trigger HTTP 429', async () => {
-      resetRateLimitsForTesting();
+      await resetRateLimitsForTesting();
       const ip = '198.51.100.42'; // Simulated test IP via x-forwarded-for
       let hit429 = false;
       let lastRes;
@@ -530,7 +531,7 @@ async function runSuite() {
     });
 
     await test('Admin login rate limiting triggers HTTP 429 after 5 attempts', async () => {
-      resetRateLimitsForTesting();
+      await resetRateLimitsForTesting();
       const ip = '198.51.100.99';
       let hit429 = false;
 
@@ -551,7 +552,7 @@ async function runSuite() {
       }
 
       assert.ok(hit429, 'Admin rate limiter must trigger HTTP 429 after 5 attempts');
-      resetRateLimitsForTesting();
+      await resetRateLimitsForTesting();
     });
 
   } finally {
@@ -570,7 +571,7 @@ async function runSuite() {
       try {
         await db.prepare('DELETE FROM admin_users WHERE id = ?').run(adminId);
       } catch {}
-      resetRateLimitsForTesting();
+      await resetRateLimitsForTesting();
       console.log(`✓ Cleaned up ${createdUserIds.length} isolated test user records.`);
     } catch (cleanErr) {
       console.warn('Cleanup warning:', cleanErr);

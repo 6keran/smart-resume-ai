@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { provisionTestDatabase } from './testDbIsolation.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 
@@ -41,10 +42,12 @@ async function main() {
   console.log('================================================================\n');
 
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@smartresume.ai';
-  const adminPassword = process.env.ADMIN_PASSWORD || 'Admin@SmartResume2026!';
+  const adminPassword = process.env.ADMIN_PASSWORD || randomBytes(32).toString('base64url');
   const fixture = await provisionTestDatabase({ adminEmail, adminPassword });
 
   const serverEnv = {
+    ADMIN_EMAIL: adminEmail,
+    ADMIN_PASSWORD: adminPassword,
     PORT: String(PORT),
     NODE_ENV: 'production',
     ...fixture.env,
@@ -116,7 +119,7 @@ async function main() {
 
     // 7. Run Proctoring Authorization & Ownership Suite
     console.log('\n--- SUITE 7: PROCTORING AUTHORIZATION & OWNERSHIP SUITE ---');
-    await runCommand('node', ['scripts/test_proctoring_auth_regression.mjs'], testEnv);
+    await runCommand('npx', ['tsx', 'scripts/test_proctoring_auth_regression.mjs'], testEnv);
     console.log('✓ Suite 7 passed successfully!');
 
     allPassed = true;

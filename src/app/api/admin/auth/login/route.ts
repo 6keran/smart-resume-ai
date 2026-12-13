@@ -1,3 +1,4 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getAdminByEmail, verifyPassword, recordAdminLogin, createSessionToken } from '@/lib/db';
@@ -5,7 +6,8 @@ import { extractTabIdFromHeaders, getAdminTabCookieName, isValidTabId } from '@/
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
 
@@ -18,20 +20,9 @@ export async function POST(req: Request) {
 
     const admin = await getAdminByEmail(email);
 
-    if (!admin || !admin.is_active) {
-      // Do not reveal whether user exists
-      return NextResponse.json(
-        { message: 'Invalid email or password.' },
-        { status: 401 }
-      );
-    }
-
-    const isValid = verifyPassword(password, admin.password_hash);
-    if (!isValid) {
-      return NextResponse.json(
-        { message: 'Invalid email or password.' },
-        { status: 401 }
-      );
+    const isValid = await verifyPassword(password, admin?.password_hash);
+    if (!admin || !admin.is_active || !isValid) {
+      return NextResponse.json({ message: 'Invalid email or password.' }, { status: 401 });
     }
 
     const headerTabId = extractTabIdFromHeaders(req.headers);

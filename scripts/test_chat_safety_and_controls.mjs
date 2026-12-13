@@ -1,3 +1,5 @@
+import { setupTestDb } from './testDbIsolation.mjs';
+await setupTestDb();
 import assert from 'node:assert';
 import Module, { createRequire } from 'node:module';
 
@@ -24,8 +26,6 @@ Module._load = function (id, ...args) {
 const {
   sanitizeChatPayload,
   getChatPolicyRefusal,
-  ChatRateLimiter,
-  ChatConcurrencyGate,
   MAX_CHAT_MESSAGE_LENGTH,
 } = await import('../src/server/services/chatSafety.ts');
 const { buildChatRequestBody, MAX_CHAT_REQUEST_BYTES } = await import('../src/lib/chatRequest.ts');
@@ -162,34 +162,20 @@ test('Allows a short career follow-up when recent history establishes scope', ()
 // -------------------------------------------------------------------------
 console.log('\n--- GROUP 3: RATE LIMITING & CONCURRENCY GATES ---');
 
-test('Rate limiter enforces max requests per sliding window', () => {
-  let virtualTime = 100000;
-  const limiter = new ChatRateLimiter(5, 60000, () => virtualTime);
-
-  // Send 5 allowed requests
-  for (let i = 0; i < 5; i++) {
-    const res = limiter.check('usr_test_1');
-    assert.strictEqual(res.allowed, true, `Request ${i + 1} should be allowed`);
-  }
-
-  // 6th request is rejected
-  const blocked = limiter.check('usr_test_1');
-  assert.strictEqual(blocked.allowed, false);
-  assert.ok(blocked.retryAfterSeconds > 0);
-
-  // Advance time past window
-  virtualTime += 60001;
-  const allowedAgain = limiter.check('usr_test_1');
-  assert.strictEqual(allowedAgain.allowed, true);
-});
-
-test('Concurrency gate prevents simultaneous generation for same user', () => {
-  const gate = new ChatConcurrencyGate();
-  assert.strictEqual(gate.tryStart('usr_simultaneous'), true);
-  assert.strictEqual(gate.tryStart('usr_simultaneous'), false); // blocked
-  gate.finish('usr_simultaneous');
-  assert.strictEqual(gate.tryStart('usr_simultaneous'), true); // allowed again
-});
+const { consumeQuota, acquireChatLease } = await import('../src/server/db/runtimeState.ts');
+let time = 100_000;
+const window = () => consumeQuota('chat-fixture', 5, 60_000, () => time);
+for (let i = 0; i < 5; i++) assert.equal((await window()).allowed, true);
+assert.equal((await window()).allowed, false);
+time += 60_001;
+assert.equal((await window()).allowed, true);
+const release = await acquireChatLease('chat-fixture');
+assert.ok(release);
+assert.equal(await acquireChatLease('chat-fixture'), null);
+await release();
+const nextLease = await acquireChatLease('chat-fixture');
+assert.ok(nextLease);
+await nextLease();
 
 console.log('\n================================================================');
 // Exercise the HTTP handler with a local provider that observes a disconnected client.

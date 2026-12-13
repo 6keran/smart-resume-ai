@@ -1,11 +1,12 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { submitAssessmentAttempt, getAssessmentAttemptDetail } from '@/lib/db';
-import { getOrCreateVisitorId } from '@/lib/visitor';
 import { getUserFromRequest } from '@/lib/userSession';
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid or malformed JSON payload' }, { status: 400 });
     }
@@ -23,7 +24,6 @@ export async function POST(req: Request) {
 
     const user = await getUserFromRequest(req);
     if (!user) return NextResponse.json({message:"Unauthorized"},{status:401});
-    const visitorId = await getOrCreateVisitorId(req);
 
     const graded = await submitAssessmentAttempt({
       attemptId,
@@ -31,8 +31,7 @@ export async function POST(req: Request) {
       proctoringEvents,
       durationSeconds,
       terminationReason,
-      requesterUserId: user?.id,
-      requesterVisitorId: visitorId,
+      requesterUserId: user.id,
     }) as any;
 
     if (graded && graded.error) {

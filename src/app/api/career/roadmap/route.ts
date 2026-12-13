@@ -1,3 +1,5 @@
+import { userAiLimit } from '@/lib/rateLimit';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import {
@@ -36,6 +38,8 @@ export async function GET(req: Request) {
 
       let missingSkills: string[] = [];
       if (summary) {
+        const limited = await userAiLimit(user.id);
+        if (limited) return limited;
         const currentSkills = [
           ...summary.skills.verified.map((v) => v.name),
           ...summary.skills.claimed.map((c) => c.name),
@@ -71,7 +75,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const { targetRole, missingSkills } = body;
 
     const role = (targetRole && typeof targetRole === 'string') ? targetRole.trim() : '';
@@ -103,7 +108,8 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const { roadmapId, milestoneIndex, stepIndex, completed } = body;
 
     if (typeof roadmapId !== 'string' || !roadmapId || !Number.isInteger(milestoneIndex) || milestoneIndex < 0 ||

@@ -1,5 +1,6 @@
 'use client';
 
+import { checkNewPassword, PasswordPolicyError } from './passwordPolicy';
 import { getApps, initializeApp } from 'firebase/app';
 import {
   browserPopupRedirectResolver,
@@ -56,7 +57,7 @@ export class FirebaseSessionError extends Error {
 }
 
 export function firebaseErrorMessage(error: unknown): string {
-  if (error instanceof FirebaseSessionError) return error.message;
+  if (error instanceof PasswordPolicyError || error instanceof FirebaseSessionError) return error.message;
   switch (errorCode(error)) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
@@ -64,7 +65,7 @@ export function firebaseErrorMessage(error: unknown): string {
       return 'Invalid email or password.';
     case 'auth/email-already-in-use':
     case 'auth/account-exists-with-different-credential':
-      return 'An account with this email already exists. Use your existing sign-in method.';
+      return 'Continue with your usual sign-in method or check your email for a verification link.';
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
       return 'Google sign-in was canceled. You can try again.';
@@ -113,6 +114,7 @@ export async function signInWithFirebasePassword(email: string, password: string
 }
 
 export async function registerFirebasePassword(email: string, password: string, name: string): Promise<void> {
+  await checkNewPassword(password);
   const firebaseAuth = getFirebaseAuth();
   try {
     let user: User;
@@ -123,10 +125,11 @@ export async function registerFirebasePassword(email: string, password: string, 
       // Resume an earlier submission if the first verification email could not be delivered.
       try {
         ({ user } = await signInWithEmailAndPassword(firebaseAuth, email, password));
-      } catch {
-        throw error;
+      } catch (signInError) {
+        if (['auth/invalid-credential', 'auth/user-disabled', 'auth/user-not-found', 'auth/wrong-password'].includes(errorCode(signInError))) return;
+        throw signInError;
       }
-      if (user.emailVerified) throw error;
+      if (user.emailVerified) return;
     }
     await updateProfile(user, { displayName: name });
     await sendEmailVerification(user, { url: new URL('/login', window.location.origin).href });
@@ -144,6 +147,7 @@ export async function resetFirebasePassword(email: string): Promise<void> {
 
 export async function changeFirebasePassword(email: string, currentPassword: string, newPassword: string): Promise<void> {
   try {
+    await checkNewPassword(newPassword);
     const firebaseUser = await signInWithFirebasePassword(email, currentPassword);
     await updatePassword(firebaseUser, newPassword);
   } finally {
@@ -158,7 +162,7 @@ export async function clearFirebaseBrowserSession(): Promise<void> {
   await signOut(getFirebaseAuth());
 }
 
-export async function exchangeFirebaseSession(firebaseUser: User, legacyPassword?: string): Promise<{
+export async function exchangeFirebaseSession(firebaseUser: User, legacyPassword?: string, verification?: string): Promise<{
   user: UserProfileData;
   created: boolean;
 }> {
@@ -170,6 +174,7 @@ export async function exchangeFirebaseSession(firebaseUser: User, legacyPassword
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${idToken}`,
+      ...(verification ? { 'x-auth-verification': verification } : {}),
       ...(tabId ? { 'X-Tab-Id': tabId } : {}),
     },
     body: JSON.stringify({ legacyPassword }),

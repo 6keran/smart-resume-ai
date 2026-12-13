@@ -12,7 +12,7 @@ Thank you for your interest in contributing. This guide explains how to propose 
 
 ## Development setup
 
-Requirements: Node.js 20.9 or newer and npm.
+Requirements: Node.js 22.13 or newer and npm.
 
 ```bash
 git clone https://github.com/6keran/smart-resume-ai.git

@@ -1,4 +1,5 @@
 import { request, type FullConfig } from '@playwright/test';
+import { seedTestUser } from './auth-helpers';
 
 export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0]?.use.baseURL;
@@ -11,12 +12,9 @@ export default async function globalSetup(config: FullConfig) {
 
   const context = await request.newContext({ baseURL });
   try {
-    const registration = await context.post('/api/auth/register', {
-      data: { fullName: 'Playwright Test User', email, password, confirmPassword: password },
-    });
-    if (registration.status() !== 200) {
-      throw new Error(`Isolated test account registration failed with HTTP ${registration.status()}.`);
-    }
+    await seedTestUser('Playwright Test User', email, password);
+    const login = await context.post('/api/auth/login', { data: { email, password, tabId: process.env.PLAYWRIGHT_RUN_ID } });
+    if (login.status() !== 200) throw new Error('Isolated test login failed with HTTP ' + login.status());
     await context.storageState({ path: storagePath });
   } finally {
     await context.dispose();

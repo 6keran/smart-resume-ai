@@ -1,12 +1,16 @@
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import {
   getUserJobApplications,
+  ResumeNotFoundError,
   createJobApplication,
   updateJobApplication,
   deleteJobApplication,
   deleteJobApplicationByJobId,
 } from '@/lib/db';
+
+import { externalJobUrl } from '@/lib/jobUrl';
 
 export async function GET(req: Request) {
   try {
@@ -30,7 +34,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
     }
@@ -57,13 +62,21 @@ export async function POST(req: Request) {
       );
     }
 
+    const normalizedJobUrl = externalJobUrl(jobUrl);
+    if (jobUrl != null && jobUrl !== '' && !normalizedJobUrl) {
+      return NextResponse.json(
+        { message: 'Job URL must be a valid http(s) address.' },
+        { status: 400 }
+      );
+    }
+
     const application = await createJobApplication(user.id, {
       jobId,
       jobTitle,
       company,
       location,
       source,
-      jobUrl,
+      jobUrl: normalizedJobUrl || undefined,
       appliedAt,
       status,
       notes,
@@ -91,6 +104,7 @@ export async function POST(req: Request) {
       application,
     });
   } catch (err: any) {
+    if (err instanceof ResumeNotFoundError) return NextResponse.json({ message: err.message }, { status: 404 });
     console.error('Error creating job application:', err);
     return NextResponse.json(
       { message: err.message || 'Failed to create application' },
@@ -106,7 +120,8 @@ export async function PUT(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readRequestObject(req);
+    if (body instanceof Response) return body;
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ message: 'Invalid JSON request payload.' }, { status: 400 });
     }
@@ -133,12 +148,20 @@ export async function PUT(req: Request) {
       );
     }
 
+    const normalizedJobUrl = externalJobUrl(jobUrl);
+    if (jobUrl != null && jobUrl !== '' && !normalizedJobUrl) {
+      return NextResponse.json(
+        { message: 'Job URL must be a valid http(s) address.' },
+        { status: 400 }
+      );
+    }
+
     const updated = await updateJobApplication(user.id, id, {
       jobTitle,
       company,
       location,
       source,
-      jobUrl,
+      jobUrl: jobUrl === undefined ? undefined : (normalizedJobUrl ?? ''),
       appliedAt,
       status,
       notes,
@@ -159,6 +182,7 @@ export async function PUT(req: Request) {
       application: updated,
     });
   } catch (err: any) {
+    if (err instanceof ResumeNotFoundError) return NextResponse.json({ message: err.message }, { status: 404 });
     console.error('Error updating job application:', err);
     return NextResponse.json(
       { message: err.message || 'Failed to update application' },
@@ -179,7 +203,8 @@ export async function DELETE(req: Request) {
     const jobId = url.searchParams.get('jobId');
 
     if (!id && !jobId) {
-      const body = await req.json().catch(() => ({}));
+      const body = await readRequestObject(req, { allowEmpty: true });
+      if (body instanceof Response) return body;
       id = body.id;
     }
 

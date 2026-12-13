@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from './fixtures';
+import { seedTestUser } from './auth-helpers';
 import type { Page } from '@playwright/test';
 
 test.use({ storageState: process.env.E2E_STORAGE_STATE_PATH });
@@ -9,10 +10,12 @@ type ApiResult = { status: number; body: any };
 
 test('roadmap progress survives concurrent saves and a failed checkbox can be retried', async ({ page }) => {
   const password = 'Study-plan-2026!';
-  const registration = await page.request.post('/api/auth/register', { data: {
-    fullName: 'Roadmap Student', email: `roadmap-${crypto.randomUUID()}@example.invalid`, password, confirmPassword: password,
-  } });
-  expect(registration.ok()).toBe(true);
+  const tabId = crypto.randomUUID();
+  const email = `roadmap-${tabId}@example.invalid`;
+  await seedTestUser('Roadmap Student', email, password);
+  expect((await page.request.post('/api/auth/login', { headers: { 'X-Tab-Id': tabId }, data: { email, password } })).ok()).toBe(true);
+  await page.addInitScript(id => sessionStorage.setItem('sra_tab_id', id), tabId);
+  await page.context().setExtraHTTPHeaders({ 'X-Tab-Id': tabId });
   const url = '/api/career/roadmap';
   const roadmapUrl = url + '?targetRole=Frontend%20Developer';
   const { roadmap } = await (await page.request.get(roadmapUrl)).json();

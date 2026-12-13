@@ -22,6 +22,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { useUserProfile } from '@/components/user/UserContext';
+import { useTurnstileChallenge } from '@/components/ats/useAtsChallenge';
 import { firebaseWebConfigured, GOOGLE_REDIRECT_KEY } from '@/lib/firebaseConfig';
 import { getUserAuthDestination } from '@/lib/userAuthDestination';
 
@@ -59,6 +60,8 @@ function LoginForm() {
   const safeFrom = getUserAuthDestination(searchParams.get('from'));
 
   const { user, loading: userLoading, refreshUser } = useUserProfile();
+  const { element: verificationWidget, takeToken } = useTurnstileChallenge('auth_login');
+  const [awaitingVerification, setAwaitingVerification] = useState<{ user: FirebaseUser; method: 'google' | 'password' } | null>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -101,12 +104,26 @@ function LoginForm() {
     method: 'google' | 'password',
     legacyPassword?: string,
   ) => {
+    let verification: string;
+    try {
+      verification = takeToken();
+    } catch {
+      if (!legacyPassword) setAwaitingVerification({ user: firebaseUser, method });
+      setError('Complete the verification to finish signing in.');
+      return;
+    }
+    setAwaitingVerification(null);
     const firebase = await import('@/lib/firebaseClient');
     try {
-      const result = await firebase.exchangeFirebaseSession(firebaseUser, legacyPassword);
+      const result = await firebase.exchangeFirebaseSession(firebaseUser, legacyPassword, verification);
       await firebase.clearFirebaseBrowserSession().catch(() => {});
       window.location.replace(method === 'password' && result.created && safeFrom === '/dashboard' ? '/onboarding' : safeFrom);
     } catch (err) {
+      if (err instanceof firebase.FirebaseSessionError && err.code === 'verification-required') {
+        if (!legacyPassword) setAwaitingVerification({ user: firebaseUser, method });
+        setError(err.message);
+        return;
+      }
       if (err instanceof firebase.FirebaseSessionError && ['link-required', 'invalid-link-password'].includes(err.code)) {
         setPendingLink({ user: firebaseUser, method });
         setError(err.code === 'invalid-link-password' ? err.message : null);
@@ -118,7 +135,7 @@ function LoginForm() {
     } finally {
       setLinkPassword('');
     }
-  }, [safeFrom]);
+  }, [safeFrom, takeToken]);
 
   useEffect(() => {
     if (!firebaseWebConfigured) return;
@@ -234,6 +251,7 @@ function LoginForm() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-auth-verification': takeToken(),
           ...(tabId ? { 'X-Tab-Id': tabId } : {}),
         },
         body: JSON.stringify({ email: cleanEmail, password, tabId }),
@@ -265,8 +283,8 @@ function LoginForm() {
       }
 
       window.location.replace(safeFrom);
-    } catch {
-      setError('Unable to connect to the authentication server. Please check your connection and retry.');
+    } catch (err) {
+      setError(err instanceof Error && err.message === 'Complete the verification to continue.' ? err.message : 'Unable to connect to the authentication server. Please check your connection and retry.');
       setIsLoading(false);
     }
   };
@@ -407,7 +425,14 @@ function LoginForm() {
             </div>
           )}
 
-          {pendingLink ? (
+          {verificationWidget}
+          {awaitingVerification ? (
+            <button type="button" className="btn-primary w-full min-h-11" disabled={firebaseBusy} onClick={async () => {
+              setFirebaseBusy(true);
+              try { await completeFirebaseLogin(awaitingVerification.user, awaitingVerification.method); }
+              finally { setFirebaseBusy(false); }
+            }}>Finish signing in</button>
+          ) : pendingLink ? (
             <form onSubmit={handleLink} className="space-y-4">
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
                 Enter your existing Smart Resume AI password once to connect this sign-in to your account.

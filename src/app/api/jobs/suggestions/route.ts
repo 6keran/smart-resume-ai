@@ -1,10 +1,17 @@
+import { PayloadTooLargeError, readJsonBody } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getJobSearchSuggestions, JobSearchSuggestionField } from '@/server/services/jobs/suggestions';
+import { getUserFromRequest } from '@/lib/userSession';
 
 const MAX_REQUEST_BYTES = 2_048;
 const MAX_QUERY_LENGTH = 80;
 
 export async function POST(req: Request) {
+  const user = await getUserFromRequest(req);
+  if (!user) {
+    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+  }
+
   const contentLength = Number(req.headers.get('content-length') || 0);
   if (contentLength > MAX_REQUEST_BYTES) {
     return NextResponse.json({ message: 'Suggestion request is too large.' }, { status: 413 });
@@ -12,12 +19,9 @@ export async function POST(req: Request) {
 
   let body: unknown;
   try {
-    const rawBody = await req.text();
-    if (rawBody.length > MAX_REQUEST_BYTES) {
-      return NextResponse.json({ message: 'Suggestion request is too large.' }, { status: 413 });
-    }
-    body = JSON.parse(rawBody);
-  } catch {
+    body = await readJsonBody(req, MAX_REQUEST_BYTES);
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) return NextResponse.json({ message: 'Suggestion request is too large.' }, { status: 413 });
     return NextResponse.json({ message: 'Invalid suggestion request.' }, { status: 400 });
   }
 

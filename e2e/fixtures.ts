@@ -9,7 +9,15 @@ type BrowserDiagnostics = {
 };
 
 export const test = base.extend<{ diagnostics: BrowserDiagnostics }>({
-  diagnostics: [async ({ page }, use, testInfo) => {
+  page: async ({ page, storageState }, run) => {
+    if (process.env.E2E_STORAGE_STATE_PATH && storageState === process.env.E2E_STORAGE_STATE_PATH) {
+      const tabId = process.env.PLAYWRIGHT_RUN_ID!;
+      await page.addInitScript(id => sessionStorage.setItem('sra_tab_id', id), tabId);
+      await page.context().setExtraHTTPHeaders({ 'X-Tab-Id': tabId });
+    }
+    await run(page);
+  },
+  diagnostics: [async ({ page }, run, testInfo) => {
     const diagnostics: BrowserDiagnostics = { consoleErrors: [], failedRequests: [], httpErrors: [] };
     page.on('console', (message) => {
       if (message.type() === 'error') diagnostics.consoleErrors.push(message.text());
@@ -20,7 +28,7 @@ export const test = base.extend<{ diagnostics: BrowserDiagnostics }>({
       if (response.status() >= 400) diagnostics.httpErrors.push({ status: response.status(), url: response.url() });
     });
 
-    await use(diagnostics);
+    await run(diagnostics);
 
     const artifactName = `${testInfo.project.name}-${testInfo.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
     const screenshotPath = path.join(process.cwd(), 'test-results', 'screenshots', `${artifactName}.png`);

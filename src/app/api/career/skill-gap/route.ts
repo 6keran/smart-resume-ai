@@ -1,3 +1,5 @@
+import { userAiLimit } from '@/lib/rateLimit';
+import { readRequestObject } from '@/lib/requestLimits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/userSession';
 import { performSkillGapAnalysis, getCareerProfileSummary } from '@/server/services/careerIntelligence';
@@ -5,14 +7,15 @@ import { performSkillGapAnalysis, getCareerProfileSummary } from '@/server/servi
 export async function POST(req: Request) {
   try {
     const user = await getUserFromRequest(req).catch(() => null);
-    const body = await req.json().catch(() => ({}));
+    if (!user) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+    const body = await readRequestObject(req, { allowEmpty: true });
+    if (body instanceof Response) return body;
     const { currentSkills, jobDescription } = body;
     let targetRole = typeof body.targetRole === 'string' ? body.targetRole.trim() : '';
 
     let skillsList: string[] = Array.isArray(currentSkills) ? currentSkills : [];
 
-    // If candidate is logged in, reuse profile goal and skills when omitted
-    if (user && (!targetRole || skillsList.length === 0)) {
+    if (!targetRole || skillsList.length === 0) {
       try {
         const summary = await getCareerProfileSummary(user.id);
         if (!targetRole) targetRole = (summary.targetRole || '').trim();
@@ -36,6 +39,8 @@ export async function POST(req: Request) {
       });
     }
 
+    const limited = await userAiLimit(user.id);
+    if (limited) return limited;
     const result = await performSkillGapAnalysis(skillsList, targetRole, jobDescription);
     return NextResponse.json({ success: true, goalSet: true, result, analysis: result });
   } catch (err: any) {
