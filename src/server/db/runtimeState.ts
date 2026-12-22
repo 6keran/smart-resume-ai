@@ -1,6 +1,46 @@
 import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
-import { getDb } from './adapter';
+import { getDatabaseCacheKey, getDb, type DatabaseClient } from './adapter';
+
+const ensuredRuntimeStateByKey = new Map<string, Promise<void>>();
+
+/**
+ * Lazily ensure `runtime_state` exists before rate-limit, lease, cooldown, or cache queries.
+ * Safe against concurrent serverless cold starts and schema switches in tests.
+ */
+export async function ensureRuntimeStateTable(db: DatabaseClient = getDb()): Promise<void> {
+  const cacheKey = getDatabaseCacheKey();
+  const existing = ensuredRuntimeStateByKey.get(cacheKey);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      await db.exec(`
+        CREATE TABLE IF NOT EXISTS runtime_state (
+          scope TEXT NOT NULL,
+          entry_key TEXT NOT NULL,
+          value TEXT NOT NULL,
+          expires_at BIGINT NOT NULL,
+          PRIMARY KEY (scope, entry_key)
+        );
+        CREATE INDEX IF NOT EXISTS idx_runtime_state_expiry ON runtime_state (scope, expires_at);
+      `);
+    } catch (error) {
+      const code = typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+      // Two lambdas racing CREATE TABLE IF NOT EXISTS on Postgres can raise 23505/42P07; table exists.
+      if (code === '23505' || code === '42P07') {
+        return;
+      }
+      ensuredRuntimeStateByKey.delete(cacheKey);
+      throw error;
+    }
+  })();
+
+  ensuredRuntimeStateByKey.set(cacheKey, promise);
+  return promise;
+}
 
 export function stateKey(parts: string[]): string {
   return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
@@ -8,7 +48,9 @@ export function stateKey(parts: string[]): string {
 
 // Each bucket has one lockable row, shared by all application workers.
 export async function consumeQuota(key: string, limit: number, windowMs: number, clock = Date.now) {
-  return getDb().transaction(async tx => {
+  const db = getDb();
+  await ensureRuntimeStateTable(db);
+  return db.transaction(async tx => {
     const start = clock();
     await tx.prepare("DELETE FROM runtime_state WHERE scope = 'quota' AND expires_at <= ?").run(start);
     const row = await tx.prepare(`
@@ -31,6 +73,7 @@ export async function consumeQuota(key: string, limit: number, windowMs: number,
 
 export async function acquireChatLease(userId: string) {
   const db = getDb();
+  await ensureRuntimeStateTable(db);
   const now = Date.now();
   const token = randomUUID();
   const key = stateKey([userId]);

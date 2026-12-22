@@ -1,4 +1,5 @@
 import { getDb } from '@/server/db/adapter';
+import { ensureRuntimeStateTable } from '@/server/db/runtimeState';
 
 export type NaukriUnavailableReason = 'challenge' | 'restricted';
 
@@ -37,9 +38,11 @@ export class NaukriProviderCooldown {
   }
 
   async block(reason: NaukriUnavailableReason, statusCode: number): Promise<NaukriCooldownStatus> {
+    const db = getDb();
+    await ensureRuntimeStateTable(db);
     const now = this.now();
     const until = now + this.cooldownMs;
-    await getDb().prepare(`
+    await db.prepare(`
       INSERT INTO runtime_state (scope, entry_key, value, expires_at) VALUES ('cooldown', 'naukri', ?, ?)
       ON CONFLICT (scope, entry_key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at
       WHERE runtime_state.expires_at <= excluded.expires_at
@@ -48,8 +51,10 @@ export class NaukriProviderCooldown {
   }
 
   async getStatus(): Promise<NaukriCooldownStatus | null> {
+    const db = getDb();
+    await ensureRuntimeStateTable(db);
     const now = this.now();
-    const row = await getDb().prepare("SELECT value, expires_at FROM runtime_state WHERE scope = 'cooldown' AND entry_key = 'naukri' AND expires_at > ?").get(now);
+    const row = await db.prepare("SELECT value, expires_at FROM runtime_state WHERE scope = 'cooldown' AND entry_key = 'naukri' AND expires_at > ?").get(now);
     return row ? { ...JSON.parse(row.value), remainingMs: row.expires_at - now, retryAt: new Date(row.expires_at).toISOString() } : null;
   }
 
@@ -59,7 +64,9 @@ export class NaukriProviderCooldown {
   }
 
   async clear() {
-    await getDb().prepare("DELETE FROM runtime_state WHERE scope = 'cooldown' AND entry_key = 'naukri'").run();
+    const db = getDb();
+    await ensureRuntimeStateTable(db);
+    await db.prepare("DELETE FROM runtime_state WHERE scope = 'cooldown' AND entry_key = 'naukri'").run();
   }
 }
 

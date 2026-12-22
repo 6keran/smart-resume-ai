@@ -1,5 +1,5 @@
 import { getDb } from '@/server/db/adapter';
-import { stateKey } from '@/server/db/runtimeState';
+import { ensureRuntimeStateTable, stateKey } from '@/server/db/runtimeState';
 import type { NormalizedJob } from './types';
 
 export interface JobSearchCacheEntry {
@@ -13,15 +13,19 @@ class JobSearchCache {
   }
 
   async getEntry(provider: string, keywords = '', location = '', radius = 0, page?: number): Promise<JobSearchCacheEntry | null> {
-    const row = await getDb().prepare("SELECT value FROM runtime_state WHERE scope = 'job-cache' AND entry_key = ? AND expires_at > ?")
+    const db = getDb();
+    await ensureRuntimeStateTable(db);
+    const row = await db.prepare("SELECT value FROM runtime_state WHERE scope = 'job-cache' AND entry_key = ? AND expires_at > ?")
       .get(this.key(provider, keywords, location, radius, page), Date.now());
     return row ? JSON.parse(row.value) as JobSearchCacheEntry : null;
   }
 
   async set(provider: string, jobs: NormalizedJob[], keywords = '', location = '', radius = 0, page?: number) {
+    const db = getDb();
+    await ensureRuntimeStateTable(db);
     const now = Date.now();
     const key = this.key(provider, keywords, location, radius, page);
-    await getDb().transaction(async tx => {
+    await db.transaction(async tx => {
       if (tx.dialect === 'postgres') await tx.prepare("SELECT pg_advisory_xact_lock(hashtext('sra-job-cache'))").get();
       await tx.prepare(`
         INSERT INTO runtime_state (scope, entry_key, value, expires_at) VALUES ('job-cache', ?, ?, ?)
@@ -34,7 +38,9 @@ class JobSearchCache {
   }
 
   async clear() {
-    await getDb().prepare("DELETE FROM runtime_state WHERE scope = 'job-cache'").run();
+    const db = getDb();
+    await ensureRuntimeStateTable(db);
+    await db.prepare("DELETE FROM runtime_state WHERE scope = 'job-cache'").run();
   }
 }
 
