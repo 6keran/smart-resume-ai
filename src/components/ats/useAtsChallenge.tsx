@@ -23,7 +23,7 @@ export function useTurnstileChallenge(action: 'ats_scan' | 'auth_login' | 'auth_
   const widget = useRef<string | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   const required = enabled && Boolean(siteKey);
   useEffect(() => {
     if (!required || !ready || !siteKey || !container || !window.turnstile) return;

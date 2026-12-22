@@ -2,6 +2,8 @@ import 'server-only';
 
 type AuthAction = 'auth_login' | 'auth_register';
 
+let warnedUnconfigured = false;
+
 export function verifyAtsChallenge(req: Request) {
   return verifyChallenge(req, 'ats_scan');
 }
@@ -11,9 +13,15 @@ export function verifyAuthChallenge(req: Request, action: AuthAction) {
 }
 
 async function verifyChallenge(req: Request, action: 'ats_scan' | AuthAction): Promise<Response | null> {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  const configured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
-  if (!secret && !configured && process.env.NODE_ENV !== 'production' && !process.env.VERCEL) return null;
+  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+  const configured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim());
+  if (!secret && !configured) {
+    if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !warnedUnconfigured) {
+      warnedUnconfigured = true;
+      console.warn('[Smart Resume AI] Turnstile keys are not configured; allowing requests through with rate-limit protection active.');
+    }
+    return null;
+  }
   const scan = action === 'ats_scan';
   const unavailable = () => Response.json({ message: scan ? 'Free scan verification is unavailable. Sign in or try again later.' : 'Account verification is unavailable. Please try again later.' }, { status: 503 });
   if (!secret || !configured) return unavailable();
