@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { useTurnstileChallenge } from '@/components/ats/useAtsChallenge';
 import { getUserAuthDestination } from '@/lib/userAuthDestination';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 function ForgotPasswordForm() {
   const searchParams = useSearchParams();
@@ -453,9 +452,6 @@ function ForgotPasswordForm() {
 export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center px-4 sm:px-6 lg:px-8 py-10 bg-[var(--bg-primary)] text-[var(--text-primary)] relative overflow-hidden">
-      <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-2">
-        <ThemeToggle variant="segmented" />
-      </div>
       <Suspense
         fallback={
           <div className="flex items-center justify-center py-24">
