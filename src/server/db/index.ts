@@ -183,6 +183,16 @@ async function ensureAuthSchema(db: ReturnType<typeof getDb>): Promise<void> {
           used_at TEXT,
           created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS password_reset_otps (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          email TEXT NOT NULL,
+          otp_hash TEXT NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          expires_at TEXT NOT NULL,
+          used_at TEXT,
+          created_at TEXT NOT NULL
+        );
       `);
 
       const requiredUsersColumns: Array<[string, string]> = [
@@ -227,6 +237,8 @@ async function ensureAuthSchema(db: ReturnType<typeof getDb>): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at);
         CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_tokens(user_id);
         CREATE INDEX IF NOT EXISTS idx_password_reset_token ON password_reset_tokens(token_hash);
+        CREATE INDEX IF NOT EXISTS idx_password_reset_otps_email ON password_reset_otps(email);
+        CREATE INDEX IF NOT EXISTS idx_password_reset_otps_expires ON password_reset_otps(expires_at);
       `);
       authSessionsSchemaEnsured = true;
     } catch (error) {
@@ -964,6 +976,188 @@ export async function resetPasswordWithToken(rawToken: string, newPassword: stri
   });
 
   return { userId };
+}
+
+const PASSWORD_RESET_OTP_TTL_MS = 10 * 60 * 1000;
+const MAX_PASSWORD_RESET_OTP_ATTEMPTS = 5;
+
+export class InvalidPasswordResetOtpError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidPasswordResetOtpError';
+  }
+}
+
+export async function createPasswordResetOtp(emailRaw: string): Promise<{
+  userId: string;
+  name: string;
+  email: string;
+  otp: string;
+  expiresAt: string;
+} | null> {
+  const email = (emailRaw || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return null;
+  }
+
+  const db = getDb();
+  await ensureAuthSchema(db);
+
+  const user = (await db.prepare(`
+    SELECT id, name, email, is_active
+    FROM users
+    WHERE LOWER(email) = ?
+    ORDER BY
+      CASE WHEN password_hash IS NOT NULL AND length(trim(password_hash)) > 0 THEN 1 ELSE 0 END DESC,
+      updated_at DESC
+    LIMIT 1
+  `).get(email)) as { id: string; name: string; email: string | null; is_active: number | null } | undefined;
+
+  if (!user || !user.email || Number(user.is_active) === 0) {
+    return null;
+  }
+
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const otpHash = hashSessionToken(otp);
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + PASSWORD_RESET_OTP_TTL_MS).toISOString();
+
+  await db.transaction(async (tx) => {
+    await lockUserEmail(tx, email);
+    await tx.prepare('DELETE FROM password_reset_otps WHERE expires_at < ?').run(now);
+    await tx
+      .prepare('UPDATE password_reset_otps SET used_at = ? WHERE (user_id = ? OR LOWER(email) = ?) AND used_at IS NULL')
+      .run(now, user.id, email);
+    await tx.prepare(`
+      INSERT INTO password_reset_otps (id, user_id, email, otp_hash, attempts, expires_at, used_at, created_at)
+      VALUES (?, ?, ?, ?, 0, ?, NULL, ?)
+    `).run(`protp_${crypto.randomUUID()}`, user.id, email, otpHash, expiresAt, now);
+  });
+
+  await logAuditEvent({
+    eventType: 'PASSWORD_RESET_OTP_REQUESTED',
+    actorType: 'USER',
+    actorId: user.id,
+    description: 'Password reset OTP requested.',
+    metadata: { userId: user.id },
+  });
+
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    otp,
+    expiresAt,
+  };
+}
+
+export async function resetPasswordWithOtp(
+  emailRaw: string,
+  otpRaw: string,
+  newPassword: string,
+): Promise<{ userId: string }> {
+  const email = (emailRaw || '').trim().toLowerCase();
+  const otp = (otpRaw || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(otp)) {
+    throw new InvalidPasswordResetOtpError('Please provide a valid email address and 6-digit OTP.');
+  }
+
+  await checkNewPassword(newPassword);
+  const newPasswordHash = await hashPassword(newPassword);
+  const candidateHash = Buffer.from(hashSessionToken(otp), 'hex');
+  const db = getDb();
+  await ensureAuthSchema(db);
+
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+
+  const outcome = await db.transaction(async (tx): Promise<
+    | { ok: true; userId: string }
+    | { ok: false; message: string }
+  > => {
+    await lockUserEmail(tx, email);
+    const otpRow = (await tx.prepare(`
+      SELECT id, user_id, otp_hash, attempts, expires_at, used_at
+      FROM password_reset_otps
+      WHERE LOWER(email) = ? AND used_at IS NULL
+      ORDER BY created_at DESC
+      LIMIT 1 FOR UPDATE
+    `).get(email)) as
+      | { id: string; user_id: string; otp_hash: string; attempts: number; expires_at: string; used_at: string | null }
+      | undefined;
+
+    if (!otpRow || new Date(otpRow.expires_at).getTime() <= nowMs) {
+      if (otpRow) {
+        await tx.prepare('UPDATE password_reset_otps SET used_at = ? WHERE id = ? AND used_at IS NULL').run(now, otpRow.id);
+      }
+      return { ok: false, message: 'Invalid or expired OTP. Please request a new 6-digit OTP.' };
+    }
+
+    const currentAttempts = Number(otpRow.attempts) || 0;
+    if (currentAttempts >= MAX_PASSWORD_RESET_OTP_ATTEMPTS) {
+      await tx.prepare('UPDATE password_reset_otps SET used_at = ? WHERE id = ? AND used_at IS NULL').run(now, otpRow.id);
+      return { ok: false, message: 'Too many failed OTP attempts. Please request a new 6-digit OTP.' };
+    }
+
+    const storedHash = Buffer.from(otpRow.otp_hash, 'hex');
+    const matched = storedHash.length === candidateHash.length && crypto.timingSafeEqual(storedHash, candidateHash);
+    if (!matched) {
+      const nextAttempts = currentAttempts + 1;
+      const lockedAt = nextAttempts >= MAX_PASSWORD_RESET_OTP_ATTEMPTS ? now : null;
+      await tx
+        .prepare('UPDATE password_reset_otps SET attempts = ?, used_at = COALESCE(?, used_at) WHERE id = ?')
+        .run(nextAttempts, lockedAt, otpRow.id);
+      return {
+        ok: false,
+        message: nextAttempts >= MAX_PASSWORD_RESET_OTP_ATTEMPTS
+          ? 'Too many failed OTP attempts. Please request a new 6-digit OTP.'
+          : 'Invalid 6-digit OTP. Please check the code and try again.',
+      };
+    }
+
+    const userRow = (await tx.prepare('SELECT id, is_active FROM users WHERE id = ? FOR UPDATE').get(otpRow.user_id)) as
+      | { id: string; is_active: number | null }
+      | undefined;
+    if (!userRow || Number(userRow.is_active) === 0) {
+      await tx.prepare('UPDATE password_reset_otps SET used_at = ? WHERE id = ? AND used_at IS NULL').run(now, otpRow.id);
+      return { ok: false, message: 'Invalid or expired OTP. Please request a new 6-digit OTP.' };
+    }
+
+    const marked = await tx
+      .prepare('UPDATE password_reset_otps SET used_at = ? WHERE id = ? AND used_at IS NULL')
+      .run(now, otpRow.id);
+    if (!marked.changes) {
+      return { ok: false, message: 'Invalid or expired OTP. Please request a new 6-digit OTP.' };
+    }
+
+    const rotatedSessionToken = `tab_scoped_${crypto.randomUUID()}`;
+    await tx.prepare(`
+      UPDATE users
+      SET password_hash = ?, session_token = ?, updated_at = ?
+      WHERE id = ?
+    `).run(newPasswordHash, rotatedSessionToken, now, userRow.id);
+
+    await tx
+      .prepare("DELETE FROM auth_sessions WHERE actor_type = 'USER' AND actor_id = ?")
+      .run(userRow.id);
+
+    return { ok: true, userId: userRow.id };
+  });
+
+  if (!outcome.ok) {
+    throw new InvalidPasswordResetOtpError(outcome.message);
+  }
+
+  await logAuditEvent({
+    eventType: 'PASSWORD_RESET_COMPLETED',
+    actorType: 'USER',
+    actorId: outcome.userId,
+    description: 'User password was reset via 6-digit email OTP.',
+    metadata: { userId: outcome.userId },
+  });
+
+  return { userId: outcome.userId };
 }
 
 type FirebaseAccountRow = {

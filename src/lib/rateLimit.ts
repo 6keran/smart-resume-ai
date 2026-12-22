@@ -29,6 +29,15 @@ export function checkAuthRateLimit(req: Request, action: keyof typeof authLimits
   return consumeQuota(stateKey(['auth', action, extractTrustedClientIp(req.headers)]), options.limit ?? limit, options.windowMs ?? windowMs);
 }
 
+export function checkEmailAuthRateLimit(action: 'forgot_password' | 'reset_password', email: string, options: RateLimitOptions = {}) {
+  const [limit, windowMs] = authLimits[action];
+  return consumeQuota(
+    stateKey(['auth-email', action, email.trim().toLowerCase()]),
+    options.limit ?? limit,
+    options.windowMs ?? windowMs,
+  );
+}
+
 export function checkParseResumeRateLimit(userId: string, req?: Request, options: RateLimitOptions = {}) {
   return consumeQuota(stateKey(['parse', userId || (req && extractTrustedClientIp(req.headers)) || 'unknown']), options.limit ?? 10, options.windowMs ?? 600_000);
 }

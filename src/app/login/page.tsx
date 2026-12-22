@@ -13,6 +13,7 @@ import {
   ArrowRight,
   Loader2,
   AlertCircle,
+  CheckCircle2,
   FileSearch,
   Wand2,
   BadgeCheck,
@@ -57,6 +58,7 @@ const CAREER_JOURNEY = [
 function LoginForm() {
   const searchParams = useSearchParams();
   const safeFrom = getUserAuthDestination(searchParams.get('from'));
+  const resetDone = searchParams.get('reset') === '1';
 
   const { user, loading: userLoading, refreshUser } = useUserProfile();
   const { element: verificationWidget, takeToken } = useTurnstileChallenge('auth_login');
@@ -385,6 +387,18 @@ function LoginForm() {
               Sign in to your career workspace.
             </p>
           </div>
+
+          {resetDone && !error && (
+            <div
+              className="mb-5 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[var(--text-primary)] text-xs flex items-start gap-2.5"
+              role="status"
+            >
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <span className="leading-relaxed font-medium">
+                Your password has been updated. Sign in with your new password.
+              </span>
+            </div>
+          )}
 
           {/* Error Banner */}
           {error && (

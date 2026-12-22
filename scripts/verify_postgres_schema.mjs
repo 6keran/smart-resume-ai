@@ -64,6 +64,7 @@ const REQUIRED_TABLES = [
   'users',
   'auth_sessions',
   'password_reset_tokens',
+  'password_reset_otps',
   'visitors',
   'resumes',
   'resume_analyses',
@@ -247,6 +248,16 @@ const CRITICAL_COLUMNS = {
     'used_at',
     'created_at',
   ],
+  password_reset_otps: [
+    'id',
+    'user_id',
+    'email',
+    'otp_hash',
+    'attempts',
+    'expires_at',
+    'used_at',
+    'created_at',
+  ],
   audit_events: [
     'id',
     'event_type',
@@ -297,6 +308,10 @@ const CRITICAL_INDEXES = {
   password_reset_tokens: [
     'idx_password_reset_user',
     'idx_password_reset_token',
+  ],
+  password_reset_otps: [
+    'idx_password_reset_otps_email',
+    'idx_password_reset_otps_expires',
   ],
   audit_events: [
     'idx_audit_created',
