@@ -15,12 +15,16 @@ const firebaseEmulatorConfigured = Boolean(
 const firebaseExplicitlyEnabled =
   process.env.NEXT_PUBLIC_ENABLE_FIREBASE_AUTH === 'true' || firebaseEmulatorConfigured;
 
-export const firebaseWebConfigured = Boolean(
-  firebaseExplicitlyEnabled &&
+export const firebaseGoogleConfigured = Boolean(
   firebaseWebConfig.apiKey &&
   firebaseWebConfig.authDomain &&
   firebaseWebConfig.projectId &&
   firebaseWebConfig.appId,
+);
+
+export const firebaseWebConfigured = Boolean(
+  firebaseExplicitlyEnabled &&
+  firebaseGoogleConfigured,
 );
 
 export const GOOGLE_REDIRECT_KEY = 'sra_firebase_google_redirect';

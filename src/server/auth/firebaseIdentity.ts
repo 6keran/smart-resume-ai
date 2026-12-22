@@ -1,7 +1,7 @@
 import 'server-only';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth, type Auth, type DecodedIdToken } from 'firebase-admin/auth';
-import { firebaseWebConfig, firebaseWebConfigured } from '@/lib/firebaseConfig';
+import { firebaseGoogleConfigured, firebaseWebConfig } from '@/lib/firebaseConfig';
 
 export type FirebaseProvider = 'google.com' | 'password';
 
@@ -79,7 +79,7 @@ function logAdminError(stage: 'initialization' | 'token verification', error: un
 
 function getFirebaseAdminAuth(): Auth {
   const projectId = firebaseWebConfig.projectId;
-  if (!firebaseWebConfigured || !projectId) {
+  if (!firebaseGoogleConfigured || !projectId) {
     throw new Error('Set the Firebase web app variables, including NEXT_PUBLIC_FIREBASE_PROJECT_ID, in the project environment.');
   }
 

@@ -22,14 +22,14 @@ import {
   type User,
 } from 'firebase/auth';
 import type { UserProfileData } from '@/components/user/UserContext';
-import { firebaseWebConfig, firebaseWebConfigured, GOOGLE_REDIRECT_KEY } from './firebaseConfig';
+import { firebaseGoogleConfigured, firebaseWebConfig, GOOGLE_REDIRECT_KEY } from './firebaseConfig';
 
 let auth: Auth | undefined;
 let redirectResult: Promise<User | null> | undefined;
 
 function getFirebaseAuth(): Auth {
   if (auth) return auth;
-  if (!firebaseWebConfigured) throw new Error('Firebase sign-in is unavailable.');
+  if (!firebaseGoogleConfigured) throw new Error('Firebase sign-in is unavailable.');
 
   const appName = 'smart-resume-auth';
   const app = getApps().find((existing) => existing.name === appName) ?? initializeApp(firebaseWebConfig, appName);
@@ -171,7 +171,13 @@ export async function exchangeFirebaseSession(firebaseUser: User, legacyPassword
   created: boolean;
 }> {
   const idToken = await firebaseUser.getIdToken();
-  const tabId = window.__sraTabSession?.getTabId() ?? sessionStorage.getItem('sra_tab_id');
+  let tabId = window.__sraTabSession?.getTabId() ?? sessionStorage.getItem('sra_tab_id');
+  if (!tabId) {
+    tabId = `t_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
+    try {
+      sessionStorage.setItem('sra_tab_id', tabId);
+    } catch {}
+  }
   const response = await fetch('/api/auth/firebase', {
     method: 'POST',
     cache: 'no-store',

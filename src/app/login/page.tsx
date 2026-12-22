@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useUserProfile } from '@/components/user/UserContext';
 import { useTurnstileChallenge } from '@/components/ats/useAtsChallenge';
-import { firebaseWebConfigured, GOOGLE_REDIRECT_KEY } from '@/lib/firebaseConfig';
+import { firebaseGoogleConfigured, firebaseWebConfigured, GOOGLE_REDIRECT_KEY } from '@/lib/firebaseConfig';
 import { getUserAuthDestination } from '@/lib/userAuthDestination';
 
 import { motion } from 'framer-motion';
@@ -138,7 +138,7 @@ function LoginForm() {
   }, [safeFrom, takeToken]);
 
   useEffect(() => {
-    if (!firebaseWebConfigured) return;
+    if (!firebaseGoogleConfigured) return;
     try {
       if (sessionStorage.getItem(GOOGLE_REDIRECT_KEY) !== '1') return;
     } catch {
@@ -460,7 +460,7 @@ function LoginForm() {
             </form>
           ) : (
           <>
-          {firebaseWebConfigured && (
+          {firebaseGoogleConfigured && (
             <>
               <button
                 type="button"
