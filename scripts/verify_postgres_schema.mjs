@@ -312,6 +312,7 @@ const CRITICAL_INDEXES = {
   password_reset_otps: [
     'idx_password_reset_otps_email',
     'idx_password_reset_otps_expires',
+    'idx_password_reset_otps_email_expires',
   ],
   audit_events: [
     'idx_audit_created',

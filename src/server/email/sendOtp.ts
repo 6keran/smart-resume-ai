@@ -17,11 +17,12 @@ export async function sendOtpEmail({
   const from =
     process.env.EMAIL_FROM?.trim() ||
     process.env.RESEND_FROM_EMAIL?.trim() ||
-    process.env.SMTP_FROM?.trim();
+    process.env.SMTP_FROM?.trim() ||
+    'Smart Resume <onboarding@resend.dev>';
 
-  if (!resendApiKey || !from) {
+  if (!resendApiKey) {
     console.warn(
-      `[Password Reset OTP] RESEND_API_KEY or EMAIL_FROM is not configured; skipped sending OTP email for user ${userId}.`,
+      `[Password Reset OTP] RESEND_API_KEY is not configured; skipped sending OTP email for user ${userId}.`,
     );
     return { delivered: false };
   }
@@ -34,6 +35,7 @@ export async function sendOtpEmail({
     headers: {
       Authorization: `Bearer ${resendApiKey}`,
       'Content-Type': 'application/json',
+      'User-Agent': 'smart-resume-ai/1.0',
     },
     body: JSON.stringify({
       from,

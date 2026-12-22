@@ -239,6 +239,7 @@ async function ensureAuthSchema(db: ReturnType<typeof getDb>): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_password_reset_token ON password_reset_tokens(token_hash);
         CREATE INDEX IF NOT EXISTS idx_password_reset_otps_email ON password_reset_otps(email);
         CREATE INDEX IF NOT EXISTS idx_password_reset_otps_expires ON password_reset_otps(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_password_reset_otps_email_expires ON password_reset_otps(email, expires_at);
       `);
       authSessionsSchemaEnsured = true;
     } catch (error) {
@@ -865,16 +866,21 @@ export async function createPasswordResetToken(emailRaw: string): Promise<{
   await ensureAuthSchema(db);
 
   const user = (await db.prepare(`
-    SELECT id, name, email, is_active
+    SELECT id, name, email, password_hash, is_active
     FROM users
     WHERE LOWER(email) = ?
     ORDER BY
       CASE WHEN password_hash IS NOT NULL AND length(trim(password_hash)) > 0 THEN 1 ELSE 0 END DESC,
       updated_at DESC
     LIMIT 1
-  `).get(email)) as { id: string; name: string; email: string | null; is_active: number | null } | undefined;
+  `).get(email)) as { id: string; name: string; email: string | null; password_hash: string | null; is_active: number | null } | undefined;
 
-  if (!user || !user.email || Number(user.is_active) === 0) {
+  const hasPassword = Boolean(
+    user?.password_hash &&
+    user.password_hash.trim() &&
+    user.password_hash !== FIREBASE_ONLY_PASSWORD_HASH,
+  );
+  if (!user || !user.email || Number(user.is_active) === 0 || !hasPassword) {
     return null;
   }
 
@@ -1004,16 +1010,21 @@ export async function createPasswordResetOtp(emailRaw: string): Promise<{
   await ensureAuthSchema(db);
 
   const user = (await db.prepare(`
-    SELECT id, name, email, is_active
+    SELECT id, name, email, password_hash, is_active
     FROM users
     WHERE LOWER(email) = ?
     ORDER BY
       CASE WHEN password_hash IS NOT NULL AND length(trim(password_hash)) > 0 THEN 1 ELSE 0 END DESC,
       updated_at DESC
     LIMIT 1
-  `).get(email)) as { id: string; name: string; email: string | null; is_active: number | null } | undefined;
+  `).get(email)) as { id: string; name: string; email: string | null; password_hash: string | null; is_active: number | null } | undefined;
 
-  if (!user || !user.email || Number(user.is_active) === 0) {
+  const hasPassword = Boolean(
+    user?.password_hash &&
+    user.password_hash.trim() &&
+    user.password_hash !== FIREBASE_ONLY_PASSWORD_HASH,
+  );
+  if (!user || !user.email || Number(user.is_active) === 0 || !hasPassword) {
     return null;
   }
 

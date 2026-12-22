@@ -745,6 +745,7 @@ export const TABLE_SCHEMAS = [
       );
       CREATE INDEX IF NOT EXISTS idx_password_reset_otps_email ON password_reset_otps(email);
       CREATE INDEX IF NOT EXISTS idx_password_reset_otps_expires ON password_reset_otps(expires_at);
+      CREATE INDEX IF NOT EXISTS idx_password_reset_otps_email_expires ON password_reset_otps(email, expires_at);
     `,
   },
 ];
