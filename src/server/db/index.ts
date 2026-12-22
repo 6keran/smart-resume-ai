@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { externalJobUrl } from '@/lib/jobUrl';
 import { checkNewPassword } from '@/lib/passwordPolicy';
 import { PayloadTooLargeError } from '@/lib/requestLimits';
-import { closeDb as closeAdapter, getDb, type DatabaseClient } from './adapter';
+import { closeDb as closeAdapter, getDatabaseCacheKey, getDb, type DatabaseClient } from './adapter';
 import { readLearningSchema } from './learningSchema.mjs';
 import { isClientDraftResumeId } from '@/types/resume';
 import { TAB_SESSION_TTL_SECONDS } from '@/lib/sessionAuth';
@@ -65,6 +65,7 @@ export const getValidatedSessionSecret = getAdminSessionSecret;
 
 export async function closeDb(): Promise<void> {
   authSessionsSchemaEnsured = false;
+  ensuredAuthSchemaByKey.clear();
   await closeAdapter();
 }
 
@@ -113,6 +114,127 @@ const DUMMY_PASSWORD_HASH =
   '959677c02de69c4d57b6e67b102212cb:0bb3e8be54605451f45742628d3dba3d9061b186615397cd62e6f22234cf394ccf6f5933c9eabd3a2364470b543f3e8b8ef087dc27d787a338b8628ae4cbf0f4';
 
 let authSessionsSchemaEnsured = false;
+const ensuredAuthSchemaByKey = new Map<string, Promise<void>>();
+
+/**
+ * Lazily ensure auth tables, columns, and indexes (`users`, `admin_users`,
+ * `auth_sessions`, `audit_events`) exist before registration/login queries run.
+ */
+async function ensureAuthSchema(db: ReturnType<typeof getDb>): Promise<void> {
+  const cacheKey = getDatabaseCacheKey();
+  const existing = ensuredAuthSchemaByKey.get(cacheKey);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      await db.exec(`
+        CREATE TABLE IF NOT EXISTS users (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          email TEXT,
+          session_token TEXT UNIQUE NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          last_active_at TEXT NOT NULL,
+          password_hash TEXT,
+          role TEXT DEFAULT 'USER',
+          is_active INTEGER DEFAULT 1,
+          last_login_at TEXT,
+          firebase_uid TEXT,
+          auth_provider TEXT,
+          photo_url TEXT
+        );
+        CREATE TABLE IF NOT EXISTS admin_users (
+          id TEXT PRIMARY KEY,
+          email TEXT UNIQUE NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT DEFAULT 'ADMIN',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          last_login_at TEXT,
+          session_token TEXT,
+          is_active INTEGER DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS auth_sessions (
+          id TEXT PRIMARY KEY,
+          actor_type TEXT NOT NULL,
+          actor_id TEXT NOT NULL,
+          tab_id TEXT NOT NULL,
+          token_hash TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          revoked_at TEXT,
+          created_at TEXT NOT NULL,
+          last_active_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS audit_events (
+          id TEXT PRIMARY KEY,
+          event_type TEXT NOT NULL,
+          actor_type TEXT NOT NULL,
+          actor_id TEXT,
+          description TEXT NOT NULL,
+          metadata_json TEXT,
+          created_at TEXT NOT NULL
+        );
+      `);
+
+      const requiredUsersColumns: Array<[string, string]> = [
+        ['password_hash', 'TEXT'],
+        ['role', "TEXT DEFAULT 'USER'"],
+        ['is_active', 'INTEGER DEFAULT 1'],
+        ['last_login_at', 'TEXT'],
+        ['firebase_uid', 'TEXT'],
+        ['auth_provider', 'TEXT'],
+        ['photo_url', 'TEXT'],
+      ];
+      const requiredAdminColumns: Array<[string, string]> = [
+        ['session_token', 'TEXT'],
+      ];
+
+      if (db.dialect === 'postgres') {
+        await db.exec(`
+          ${requiredUsersColumns.map(([name, type]) => `ALTER TABLE users ADD COLUMN IF NOT EXISTS ${name} ${type};`).join('\n          ')}
+          ${requiredAdminColumns.map(([name, type]) => `ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS ${name} ${type};`).join('\n          ')}
+        `);
+      } else {
+        for (const [table, cols] of [['users', requiredUsersColumns], ['admin_users', requiredAdminColumns]] as const) {
+          const existingCols = new Set(
+            ((await db.prepare('SELECT name FROM pragma_table_info(?)').all(table)) as Array<{ name: string }>).map(c => c.name),
+          );
+          for (const [name, type] of cols) {
+            if (!existingCols.has(name)) {
+              await db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type};`);
+            }
+          }
+        }
+      }
+
+      await db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_users_token ON users(session_token);
+        CREATE INDEX IF NOT EXISTS idx_users_name ON users(name);
+        CREATE INDEX IF NOT EXISTS idx_users_lower_email ON users(LOWER(email));
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_users_firebase_uid ON users(firebase_uid);
+        CREATE INDEX IF NOT EXISTS idx_auth_sessions_actor ON auth_sessions(actor_type, actor_id);
+        CREATE INDEX IF NOT EXISTS idx_auth_sessions_tab ON auth_sessions(actor_type, tab_id);
+        CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token_hash);
+        CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at);
+      `);
+      authSessionsSchemaEnsured = true;
+    } catch (error) {
+      const code = typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+      if (code === '23505' || code === '42P07') {
+        authSessionsSchemaEnsured = true;
+        return;
+      }
+      ensuredAuthSchemaByKey.delete(cacheKey);
+      throw error;
+    }
+  })();
+
+  ensuredAuthSchemaByKey.set(cacheKey, promise);
+  return promise;
+}
 
 async function ensureAuthSessionsTable(db: ReturnType<typeof getDb>): Promise<void> {
   if (authSessionsSchemaEnsured) return;
@@ -572,7 +694,7 @@ export async function registerUser(data: {
   const passwordHash = await hashPassword(data.password);
   const db = getDb();
   const tabId = data.tabId?.trim() || undefined;
-  if (tabId) await ensureAuthSessionsTable(db);
+  await ensureAuthSchema(db);
 
   const { user, sessionToken } = await db.transaction(async (tx) => {
     await lockUserEmail(tx, email);
@@ -632,6 +754,7 @@ export async function loginUser(data: {
   sessionToken: string;
 }> {
   const db = getDb();
+  await ensureAuthSchema(db);
   const trimmedEmail = (data.email || '').trim().toLowerCase();
   const trimmedPass = data.password || '';
 
@@ -730,7 +853,7 @@ export async function loginWithFirebaseIdentity(
   { tabId, legacyPassword }: { tabId: string; legacyPassword?: string; visitorId?: string },
 ): Promise<{ user: UserProfile; sessionToken: string; created: boolean }> {
   const db = getDb();
-  await ensureAuthSessionsTable(db);
+  await ensureAuthSchema(db);
 
   const result = await db.transaction(async (tx) => {
     await lockUserEmail(tx, identity.email);

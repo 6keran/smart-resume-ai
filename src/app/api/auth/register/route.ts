@@ -75,7 +75,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: errorMsg }, { status: 400 });
     }
 
-    // Unexpected or database errors: fail safely without leaking SQL/internals
+    // Unexpected or database errors: log server-side without leaking SQL/internals
+    console.error('[Auth Register] Unexpected registration error:', err);
     return NextResponse.json(
       { message: 'Registration service temporarily unavailable. Please try again later.' },
       { status: 500 }
