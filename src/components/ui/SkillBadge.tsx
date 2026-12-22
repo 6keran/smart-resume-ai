@@ -23,22 +23,22 @@ export function SkillBadge({
       label: 'Verified',
       icon: CheckCircle2,
       badgeClass:
-        'bg-[#16845B]/10 text-[#16845B] border-[#16845B]/30 hover:border-[#16845B]/60 shadow-xs',
-      iconClass: 'text-[#16845B]',
+        'bg-[var(--color-success-tint)] text-[var(--color-success)] border-[var(--color-success)]/30 hover:border-[var(--color-success)]/50',
+      iconClass: 'text-[var(--color-success)]',
     },
     claimed: {
       label: 'Claimed',
       icon: Clock,
       badgeClass:
-        'bg-[#A96812]/10 text-[#A96812] border-[#A96812]/30 hover:border-[#A96812]/60 shadow-xs',
-      iconClass: 'text-[#A96812]',
+        'bg-[var(--color-warning-tint)] text-[var(--color-warning)] border-[var(--color-warning)]/30 hover:border-[var(--color-warning)]/50',
+      iconClass: 'text-[var(--color-warning)]',
     },
     'not-verified': {
-      label: 'Not Verified',
+      label: 'Not verified',
       icon: HelpCircle,
       badgeClass:
-        'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border-color)] hover:border-[var(--border-hover)]',
-      iconClass: 'text-[var(--text-secondary)]',
+        'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] border-[var(--color-border-hairline)] hover:border-[var(--color-border)]',
+      iconClass: 'text-[var(--color-text-tertiary)]',
     },
   }[status];
 
@@ -48,18 +48,18 @@ export function SkillBadge({
     <div
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all duration-200 select-none',
+        'inline-flex items-center gap-2 px-3 py-1.5 rounded-control border text-caption font-medium transition-colors duration-150 select-none',
         config.badgeClass,
-        onClick && 'cursor-pointer hover:scale-[1.02]',
+        onClick && 'cursor-pointer',
         className
       )}
     >
-      <Icon className={cn('w-3.5 h-3.5', config.iconClass)} />
-      <span className="font-semibold text-[var(--text-primary)]">{skill}</span>
-      <span className="opacity-80">·</span>
-      <span className="text-[11px] uppercase tracking-wider">{config.label}</span>
+      <Icon className={cn('w-4 h-4 shrink-0', config.iconClass)} strokeWidth={1.5} aria-hidden="true" />
+      <span className="font-medium text-[var(--color-text)]">{skill}</span>
+      <span className="opacity-60">·</span>
+      <span className="text-caption">{config.label}</span>
       {score !== undefined && status === 'verified' && (
-        <span className="ml-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-[10px] font-bold">
+        <span className="ml-1 font-mono tabular-nums text-caption font-medium">
           {score}/10
         </span>
       )}

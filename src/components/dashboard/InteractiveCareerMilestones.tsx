@@ -121,7 +121,7 @@ export default function InteractiveCareerMilestones({
               key={tab.key}
               type="button"
               onClick={() => setFilter(tab.key)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-all cursor-pointer whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors cursor-pointer whitespace-nowrap ${
                 filter === tab.key
                   ? 'bg-[var(--accent)] text-white font-bold shadow-xs'
                   : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)]'

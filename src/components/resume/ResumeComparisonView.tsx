@@ -78,17 +78,17 @@ export function ResumeComparisonView({
       aria-label="Resume Comparison View"
     >
       {/* 1. Header Metrics & Controls */}
-      <div className="bg-white rounded-2xl border border-[#E5E8ED] p-6 shadow-xs space-y-4">
+      <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-6 shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#3157C8] flex items-center justify-center border border-blue-100">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-subtle)] text-[var(--accent)] flex items-center justify-center border border-[var(--accent)]/20">
               <Split className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-[18px] font-bold text-[#20242B]">
+              <h3 className="text-[18px] font-bold text-[var(--text-primary)]">
                 Resume Comparison: Original vs. Tailored
               </h3>
-              <p className="text-[13px] text-[#626B78]">
+              <p className="text-[13px] text-[var(--text-secondary)]">
                 Review side-by-side modifications before applying enhancements to your active resume.
               </p>
             </div>
@@ -96,14 +96,14 @@ export function ResumeComparisonView({
 
           {/* View Mode Toggle & Batch Apply */}
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="inline-flex items-center p-1 rounded-xl bg-[#F6F7F9] border border-[#E5E8ED] text-[13px]">
+            <div className="inline-flex items-center p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[13px]">
               <button
                 type="button"
                 onClick={() => setViewMode('split')}
                 className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
                   viewMode === 'split'
-                    ? 'bg-white text-[#20242B] shadow-xs font-semibold'
-                    : 'text-[#626B78] hover:text-[#20242B]'
+                    ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs font-semibold'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Split View
@@ -113,8 +113,8 @@ export function ResumeComparisonView({
                 onClick={() => setViewMode('unified')}
                 className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
                   viewMode === 'unified'
-                    ? 'bg-white text-[#20242B] shadow-xs font-semibold'
-                    : 'text-[#626B78] hover:text-[#20242B]'
+                    ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs font-semibold'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 Unified Diff
@@ -125,7 +125,7 @@ export function ResumeComparisonView({
               <button
                 type="button"
                 onClick={handleApplyEverything}
-                className="px-4 py-2 rounded-xl bg-[#3157C8] hover:bg-[#2447AB] text-white text-[13px] font-semibold transition-all inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>Accept All ({bullets.length + (comparison.tailoredSummary ? 1 : 0)})</span>
@@ -138,18 +138,18 @@ export function ResumeComparisonView({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
           <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center justify-between">
             <span className="text-[13px] font-bold text-emerald-900 flex items-center gap-1.5">
-              <Plus className="w-4 h-4 text-[#16845B]" />
+              <Plus className="w-4 h-4 text-[var(--color-success)]" />
               <span>Added Keywords</span>
             </span>
-            <span className="text-[16px] font-bold text-[#16845B]">+{addedKeywords.length}</span>
+            <span className="text-[16px] font-bold text-[var(--color-success)]">+{addedKeywords.length}</span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-blue-50/80 border border-blue-200 flex items-center justify-between">
-            <span className="text-[13px] font-bold text-blue-900 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-[#3157C8]" />
+          <div className="p-3.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent)]/20 flex items-center justify-between">
+            <span className="text-[13px] font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-[var(--accent)]" />
               <span>Improved Bullets</span>
             </span>
-            <span className="text-[16px] font-bold text-[#3157C8]">+{bullets.length}</span>
+            <span className="text-[16px] font-bold text-[var(--accent)]">+{bullets.length}</span>
           </div>
 
           <div className="p-3.5 rounded-xl bg-red-50/80 border border-red-200 flex items-center justify-between">
@@ -219,18 +219,18 @@ export function ResumeComparisonView({
 
       {/* 3. Summary Comparison */}
       {comparison.tailoredSummary && (
-        <div className="bg-white rounded-2xl border border-[#E5E8ED] p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-[#E5E8ED] pb-3">
-            <span className="text-[16px] font-bold text-[#20242B]">Professional Summary Optimization</span>
+        <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-6 shadow-xs space-y-4">
+          <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
+            <span className="text-[16px] font-bold text-[var(--text-primary)]">Professional Summary Optimization</span>
             {onApplySummary && (
               <button
                 type="button"
                 onClick={handleApplySum}
                 disabled={summaryApplied}
-                className={`px-3 py-1.5 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                   summaryApplied
-                    ? 'bg-emerald-50 text-[#16845B] border border-emerald-200'
-                    : 'bg-[#3157C8] hover:bg-[#2447AB] text-white'
+                    ? 'bg-emerald-50 text-[var(--color-success)] border border-emerald-200'
+                    : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'
                 }`}
               >
                 {summaryApplied ? (
@@ -284,17 +284,17 @@ export function ResumeComparisonView({
       )}
 
       {/* 4. Experience & Project Bullet Point Comparison */}
-      <div className="bg-white rounded-2xl border border-[#E5E8ED] p-6 shadow-xs space-y-5">
-        <div className="flex items-center justify-between border-b border-[#E5E8ED] pb-3">
+      <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-6 shadow-xs space-y-5">
+        <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
           <div>
-            <h4 className="text-[16px] font-bold text-[#20242B]">
+            <h4 className="text-[16px] font-bold text-[var(--text-primary)]">
               Bullet Point Enhancements ({bullets.length})
             </h4>
-            <p className="text-[13px] text-[#626B78]">
+            <p className="text-[13px] text-[var(--text-secondary)]">
               Rewritten with the XYZ impact formula: Accomplished [X], as measured by [Y], by doing [Z].
             </p>
           </div>
-          <span className="text-[13px] font-semibold text-[#16845B]">
+          <span className="text-[13px] font-semibold text-[var(--color-success)]">
             {appliedBullets.size} of {bullets.length} Applied
           </span>
         </div>
@@ -307,10 +307,10 @@ export function ResumeComparisonView({
               return (
                 <div
                   key={b.id || idx}
-                  className="p-4 sm:p-5 rounded-xl border border-[#E5E8ED] bg-[#FAFAFA] space-y-3.5 hover:border-blue-200 transition-colors"
+                  className="p-4 sm:p-5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] space-y-3.5 hover:border-[var(--accent)]/40 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className="text-[12px] font-bold uppercase tracking-wider text-[#3157C8] bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-100">
+                    <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--accent)] bg-[var(--accent-subtle)] px-2.5 py-0.5 rounded-md border border-[var(--accent)]/20">
                       {b.section}
                     </span>
 
@@ -319,10 +319,10 @@ export function ResumeComparisonView({
                         type="button"
                         onClick={() => handleApplySingle(idx, b)}
                         disabled={isApplied}
-                        className={`px-3 py-1 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer ${
+                        className={`px-3 py-1 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
                           isApplied
-                            ? 'bg-emerald-50 text-[#16845B] border border-emerald-200'
-                            : 'bg-white hover:bg-blue-50 border border-[#E5E8ED] text-[#20242B]'
+                            ? 'bg-emerald-50 text-[var(--color-success)] border border-emerald-200'
+                            : 'bg-[var(--bg-card)] hover:bg-[var(--accent-subtle)] border border-[var(--border-color)] text-[var(--text-primary)]'
                         }`}
                       >
                         {isApplied ? (
@@ -373,8 +373,8 @@ export function ResumeComparisonView({
                   )}
 
                   {b.improvementExplanation && (
-                    <div className="text-[12px] text-[#626B78] flex items-center gap-1.5 pt-1 border-t border-[#E5E8ED]">
-                      <Info className="w-3.5 h-3.5 text-[#3157C8] shrink-0" />
+                    <div className="text-[12px] text-[var(--text-secondary)] flex items-center gap-1.5 pt-1 border-t border-[var(--border-color)]">
+                      <Info className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
                       <span>{b.improvementExplanation}</span>
                     </div>
                   )}

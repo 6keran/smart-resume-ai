@@ -1,6 +1,10 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import NextLink from 'next/link';
+import { Theme } from '@astryxdesign/core/theme';
+import { LinkProvider, type LinkComponentType } from '@astryxdesign/core/Link';
+import { themes, defaultThemeSlug } from '@/astryx-themes';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -59,14 +63,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const value: ThemeContextType = {
     theme,
-    resolvedTheme: (theme === 'dark' ? 'dark' : 'light'),
+    resolvedTheme: isDark ? 'dark' : 'light',
     isDark,
     toggleTheme,
     setTheme,
     mounted,
   };
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <Theme theme={themes[defaultThemeSlug]} mode={isDark ? 'dark' : 'light'}>
+        <LinkProvider component={NextLink as unknown as LinkComponentType}>
+          {children}
+        </LinkProvider>
+      </Theme>
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): ThemeContextType {

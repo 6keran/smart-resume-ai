@@ -6,6 +6,7 @@ import Script from 'next/script';
 import { MotionConfig } from 'framer-motion';
 import './globals.css';
 import './reference-experience.css';
+import '@/astryx-themes';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { ResumeProvider } from '@/context/ResumeContext';
 import { CareerProvider } from '@/context/CareerContext';
@@ -78,6 +79,7 @@ function isPublicLayoutPath(pathname: string): boolean {
     pathname === '/analyzer' ||
     pathname === '/resume-analyzer' ||
     pathname === '/ats-score' ||
+    pathname === '/workspace' ||
     pathname.startsWith('/skills/certificate/')
   );
 }

@@ -131,7 +131,7 @@ export default function AdminSkillsPage() {
         <div className="flex flex-wrap items-center gap-3 shrink-0 max-w-full">
           <Link
             href="/admin/assessments?tab=questions"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold shadow-md transition-all"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold shadow-xs transition-colors"
           >
             <Layers className="w-3.5 h-3.5" />
             Open Question Bank
@@ -140,7 +140,7 @@ export default function AdminSkillsPage() {
           <button
             onClick={fetchSkills}
             disabled={loading}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] transition-all active:scale-95 shadow-sm"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] transition-colors shadow-xs"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -197,7 +197,7 @@ export default function AdminSkillsPage() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleToggleStatus(s.id, s.is_active)}
-                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-all ${
+                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-colors ${
                         s.is_active
                           ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                           : 'bg-slate-500/15 text-slate-400 border border-slate-500/30'

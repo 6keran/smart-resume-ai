@@ -317,7 +317,7 @@ export default function SkillVerificationPage() {
                     <motion.div
                       layout
                       key={userSkill.id}
-                      className="reference-panel bg-white rounded-2xl border border-[var(--border-color)] hover:border-[var(--accent)] hover:shadow-md transition-all p-5 flex flex-col justify-between space-y-4 shadow-sm"
+                      className="reference-panel bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] hover:border-[var(--accent)] hover:shadow-md transition-[border-color,box-shadow] p-5 flex flex-col justify-between space-y-4 shadow-xs"
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
@@ -358,7 +358,7 @@ export default function SkillVerificationPage() {
                           </div>
                           <div className="w-full bg-[var(--border-color)] h-2 rounded-full overflow-hidden">
                             <div
-                              className={`h-full rounded-full transition-all duration-500 ${
+                              className={`h-full rounded-full transition-[width] duration-500 ${
                                 isVerified ? 'bg-[#16845B]' : 'bg-[var(--accent)]'
                               }`}
                               style={{ width: `${userSkill.score ? userSkill.score * 10 : 0}%` }}
@@ -420,7 +420,7 @@ export default function SkillVerificationPage() {
                 return (
                   <div
                     key={sk.name}
-                    className="reference-panel p-5 rounded-2xl border border-[var(--border-color)] bg-white hover:border-[var(--accent)] hover:shadow-md shadow-sm flex flex-col justify-between gap-4 text-left transition-all"
+                    className="reference-panel p-5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent)] hover:shadow-md shadow-xs flex flex-col justify-between gap-4 text-left transition-[border-color,box-shadow]"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
@@ -772,14 +772,14 @@ export default function SkillVerificationPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.98, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 8 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="reference-panel w-full max-w-md rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 sm:p-7 shadow-xl space-y-5 text-left relative overflow-hidden"
+              className="reference-panel w-full max-w-md rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 sm:p-7 shadow-md space-y-5 text-left relative overflow-hidden"
             >
               <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
                 <h3 className="text-base font-bold text-[var(--text-primary)]">Add Skill To Profile</h3>
@@ -874,14 +874,14 @@ export default function SkillVerificationPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.98, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 8 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="reference-panel w-full max-w-sm rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 sm:p-7 shadow-xl space-y-4 text-center relative overflow-hidden"
+              className="reference-panel w-full max-w-sm rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 sm:p-7 shadow-md space-y-4 text-center relative overflow-hidden"
             >
               <div className="w-12 h-12 rounded-xl bg-rose-500/10 text-rose-500 mx-auto flex items-center justify-center border border-rose-500/20 shadow-xs">
                 <Trash2 className="w-5 h-5" />
@@ -931,7 +931,7 @@ export default function SkillVerificationPage() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.2 }}
-            className="reference-panel fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-medium bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-primary)]"
+            className="reference-panel fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-md border text-xs font-medium bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-primary)]"
           >
             {toast.type === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />

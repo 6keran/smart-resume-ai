@@ -43,7 +43,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               isPill ? 'search-pill' : 'saas-input',
               leftIcon && 'pl-10',
               (rightIcon || onClear) && 'pr-10',
-              error && 'border-[var(--color-error)] focus:border-[var(--color-error)] focus:shadow-[0_0_0_3px_rgba(240,100,100,0.2)]',
+              error && 'border-[var(--color-error)] focus:border-[var(--color-error)] focus:shadow-[0_0_0_3px_rgba(220,38,38,0.16)]',
               className
             )}
             {...props}
@@ -52,10 +52,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             <button
               type="button"
               onClick={onClear}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-control text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors"
               aria-label="Clear input"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           )}
           {!onClear && rightIcon && (
@@ -64,7 +64,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             </div>
           )}
         </div>
-        {error && <span className="text-xs text-[var(--color-error)] px-1">{error}</span>}
+        {error && <span className="text-caption text-[var(--color-error)] px-1">{error}</span>}
       </div>
     );
   }
@@ -77,11 +77,11 @@ export interface SearchInputProps extends Omit<InputProps, 'leftIcon' | 'rounded
 }
 
 export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
-  ({ placeholder = 'Search...', className, ...props }, ref) => {
+  ({ placeholder = 'Search', className, ...props }, ref) => {
     return (
       <Input
         ref={ref}
-        rounded="full"
+        rounded="xl"
         leftIcon={<Search className="w-4 h-4" />}
         placeholder={placeholder}
         className={cn('search-pill', className)}
@@ -92,4 +92,3 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
 );
 
 SearchInput.displayName = 'SearchInput';
-

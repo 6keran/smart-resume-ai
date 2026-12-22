@@ -355,7 +355,7 @@ function LoginForm() {
               return (
                 <div
                   key={item.title}
-                  className="flex items-center gap-2.5 p-3 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] hover:border-[var(--accent)]/40 hover:bg-[var(--glass-bg-elevated)] backdrop-blur-md shadow-xs transition-all duration-200"
+                  className="flex items-center gap-2.5 p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent)]/40 hover:bg-[var(--bg-secondary)] shadow-xs transition-[border-color,background-color] duration-200"
                 >
                   <div className="w-7 h-7 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/20 flex items-center justify-center shrink-0">
                     <Icon className="w-3.5 h-3.5" />
@@ -387,7 +387,7 @@ function LoginForm() {
         transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
         className="lg:col-span-5 w-full max-w-md mx-auto"
       >
-        <div className="reference-auth-form reference-panel rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-7 sm:p-9 shadow-xl relative overflow-hidden transition-all duration-300">
+        <div className="reference-auth-form reference-panel rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] p-7 sm:p-9 shadow-sm relative overflow-hidden transition-[border-color,box-shadow] duration-200">
           {/* Mobile brand header (shown only when left hero is stacked) */}
           <div className="lg:hidden flex items-center justify-center gap-2.5 mb-6 pb-4 border-b border-[var(--border-color)]">
             <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white shadow-sm">
@@ -416,7 +416,7 @@ function LoginForm() {
           {/* Error Banner */}
           {error && (
             <div
-              className="mb-5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-[#C43D43] text-xs flex items-start gap-2.5 backdrop-blur-xs"
+              className="mb-5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-[var(--color-error)] text-xs flex items-start gap-2.5"
               role="alert"
               id="auth-error"
             >
@@ -460,28 +460,31 @@ function LoginForm() {
             </form>
           ) : (
           <>
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={!mounted || !firebaseWebConfigured || firebaseBusy || isLoading}
-            title={firebaseWebConfigured ? undefined : 'Google sign-in is unavailable'}
-            className="btn-secondary flex h-11 w-full items-center justify-center gap-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {firebaseBusy ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : (
-              <svg aria-hidden="true" viewBox="0 0 48 48" className="h-[18px] w-[18px]">
-                <path fill="#4285F4" d="M43.61 24.46c0-1.4-.12-2.74-.36-4.03H24v7.63h11a9.4 9.4 0 0 1-4.08 6.17v5.13h6.61c3.87-3.56 6.08-8.8 6.08-14.9Z" />
-                <path fill="#34A853" d="M24 44c5.51 0 10.13-1.83 13.5-4.64l-6.61-5.13c-1.83 1.23-4.16 1.97-6.89 1.97-5.33 0-9.85-3.6-11.47-8.44H5.71v5.3A20 20 0 0 0 24 44Z" />
-                <path fill="#FBBC05" d="M12.53 27.76A12 12 0 0 1 11.9 24c0-1.3.22-2.56.62-3.76v-5.3H5.71a20 20 0 0 0 0 18.12l6.82-5.3Z" />
-                <path fill="#EA4335" d="M24 11.8c3.01 0 5.7 1.03 7.83 3.06l5.85-5.85C34.13 5.71 29.51 4 24 4A20 20 0 0 0 5.71 14.94l6.82 5.3C14.15 15.4 18.67 11.8 24 11.8Z" />
-              </svg>
-            )}
-            Continue with Google
-          </button>
-          <div className="my-5 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
-            <span className="flex-1 border-t border-[var(--border-color)]" />
-            <span>or sign in with email</span>
-            <span className="flex-1 border-t border-[var(--border-color)]" />
-          </div>
+          {firebaseWebConfigured && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={!mounted || firebaseBusy || isLoading}
+                className="btn-secondary flex h-11 w-full items-center justify-center gap-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {firebaseBusy ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden="true" /> : (
+                  <svg aria-hidden="true" viewBox="0 0 48 48" className="h-[18px] w-[18px]">
+                    <path fill="#4285F4" d="M43.61 24.46c0-1.4-.12-2.74-.36-4.03H24v7.63h11a9.4 9.4 0 0 1-4.08 6.17v5.13h6.61c3.87-3.56 6.08-8.8 6.08-14.9Z" />
+                    <path fill="#34A853" d="M24 44c5.51 0 10.13-1.83 13.5-4.64l-6.61-5.13c-1.83 1.23-4.16 1.97-6.89 1.97-5.33 0-9.85-3.6-11.47-8.44H5.71v5.3A20 20 0 0 0 24 44Z" />
+                    <path fill="#FBBC05" d="M12.53 27.76A12 12 0 0 1 11.9 24c0-1.3.22-2.56.62-3.76v-5.3H5.71a20 20 0 0 0 0 18.12l6.82-5.3Z" />
+                    <path fill="#EA4335" d="M24 11.8c3.01 0 5.7 1.03 7.83 3.06l5.85-5.85C34.13 5.71 29.51 4 24 4A20 20 0 0 0 5.71 14.94l6.82 5.3C14.15 15.4 18.67 11.8 24 11.8Z" />
+                  </svg>
+                )}
+                Continue with Google
+              </button>
+              <div className="my-5 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+                <span className="flex-1 border-t border-[var(--border-color)]" />
+                <span>or sign in with email</span>
+                <span className="flex-1 border-t border-[var(--border-color)]" />
+              </div>
+            </>
+          )}
 
           <form
             onSubmit={handleSubmit}
@@ -513,7 +516,7 @@ function LoginForm() {
                   placeholder="name@example.com"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? 'auth-error' : undefined}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--input-bg)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 shadow-xs transition-all"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[var(--input-bg)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 shadow-xs transition-colors"
                 />
               </div>
             </div>
@@ -553,7 +556,7 @@ function LoginForm() {
                   placeholder="••••••••••••"
                   aria-invalid={Boolean(error)}
                   aria-describedby={error ? 'auth-error' : undefined}
-                  className="w-full pl-10 pr-11 py-2.5 rounded-xl bg-[var(--input-bg)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 shadow-xs transition-all"
+                  className="w-full pl-10 pr-11 py-2.5 rounded-xl bg-[var(--input-bg)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 shadow-xs transition-colors"
                 />
                 <button
                   type="button"
@@ -577,7 +580,7 @@ function LoginForm() {
               type="submit"
               data-magnetic="true"
               disabled={isLoading || firebaseBusy}
-              className="btn-primary w-full mt-2 h-[44px] px-4 text-sm font-semibold shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 hover:shadow-lg transition-all"
+              className="btn-primary w-full mt-2 h-[44px] px-4 text-sm font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
             >
               {isLoading ? (
                 <>
@@ -685,7 +688,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShowForgotModal(false)}
-                className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-all cursor-pointer shadow-sm"
+                className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors cursor-pointer shadow-xs"
               >
                 Understood
               </button>

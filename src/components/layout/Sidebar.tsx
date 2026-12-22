@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { motion } from 'framer-motion';
 import {
   Home,
   FileText,
@@ -16,13 +15,11 @@ import {
   Wand2,
   Target,
   BarChart3,
-  Sparkles,
   Code2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
-
 import { useUserProfile } from '@/components/user/UserContext';
+import { BrandMark } from '@/components/ui/BrandMark';
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -34,6 +31,7 @@ export function Sidebar() {
     pathname?.startsWith('/skills/assess/') ||
     pathname?.startsWith('/admin') ||
     pathname?.startsWith('/dashboard') ||
+    pathname?.startsWith('/workspace') ||
     pathname === '/login' ||
     pathname === '/register' ||
     pathname === '/faq' ||
@@ -42,18 +40,18 @@ export function Sidebar() {
     return null;
   }
 
-  const primaryNavItems: { label: string; href: string; icon: any; badge?: string }[] = [
+  const primaryNavItems: { label: string; href: string; icon: React.ElementType }[] = [
     { label: 'Home', href: '/', icon: Home },
     { label: 'ATS Score', href: '/ats-score', icon: BarChart3 },
     { label: 'Resume Analyzer', href: '/analyzer', icon: FileText },
-    { label: 'Project Mentor', href: '/projects', icon: Code2, badge: 'New' },
+    { label: 'Project Mentor', href: '/projects', icon: Code2 },
     { label: 'Skill Assessments', href: '/skills', icon: BadgeCheck },
     { label: 'Resume Builder', href: '/builder', icon: FileEdit },
     { label: 'Job Search', href: '/jobs', icon: BriefcaseBusiness },
     { label: 'Feedback', href: '/feedback', icon: MessageSquare },
   ];
 
-  const secondaryTools = [
+  const secondaryTools: { label: string; href: string; icon: React.ElementType }[] = [
     { label: 'Resume Improver', href: '/improver', icon: Wand2 },
     { label: 'Job Match', href: '/job-match', icon: Target },
   ];
@@ -62,26 +60,21 @@ export function Sidebar() {
     <aside
       data-no-print="true"
       className={cn(
-        'app-sidebar hidden md:flex flex-col glass-sidebar border border-[var(--border-color)] transition-[width] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] relative z-30 shrink-0 h-[calc(100vh-1.5rem)] sticky top-3 my-3 ml-3 rounded-[26px] overflow-hidden no-print select-none',
-        collapsed ? 'w-[72px]' : 'w-64'
+        'app-sidebar hidden md:flex flex-col bg-[var(--color-bg-subtle-2)] border-r border-[var(--color-border-hairline)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] relative z-30 shrink-0 h-screen sticky top-0 no-print select-none',
+        collapsed ? 'w-[72px]' : 'w-60'
       )}
     >
       {/* Brand Header */}
-      <div className="h-16 flex items-center justify-between px-4 border-b border-[var(--glass-border)] shrink-0">
-        <Link href="/" className="flex items-center overflow-hidden group min-w-0">
-          {!collapsed ? (
+      <div className="h-14 flex items-center justify-between px-4 border-b border-[var(--color-border-hairline)] shrink-0">
+        <Link href="/" className="flex items-center gap-2.5 overflow-hidden min-w-0">
+          <BrandMark size={28} />
+          {!collapsed && (
             <div className="flex flex-col leading-tight overflow-hidden">
-              <span className="font-bold tracking-tight text-[16.5px] text-[var(--text-primary)] leading-tight whitespace-nowrap">
+              <span className="font-semibold tracking-tight text-body-lg text-[var(--color-text)] whitespace-nowrap">
                 Smart Resume
               </span>
-              <span className="text-[11px] tracking-wider font-medium text-[var(--accent)] uppercase whitespace-nowrap opacity-80">
-                Career Platform
-              </span>
-            </div>
-          ) : (
-            <div className="w-8 h-8 rounded-lg bg-[var(--accent)]/10 flex items-center justify-center">
-              <span className="font-bold text-[15px] text-[var(--accent)] tracking-tight">
-                SR
+              <span className="text-caption text-[var(--color-text-secondary)] whitespace-nowrap">
+                Career workspace
               </span>
             </div>
           )}
@@ -90,23 +83,27 @@ export function Sidebar() {
 
       {/* Collapse Toggle Button */}
       <button
+        type="button"
         onClick={() => setCollapsed(!collapsed)}
-        className="absolute -right-3 top-20 w-6 h-6 rounded-full bg-[var(--bg-elevated)] border border-[var(--glass-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--glass-border-hover)] flex items-center justify-center shadow-[var(--shadow-sm)] active:scale-95 transition-all duration-200 z-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+        className="absolute -right-3 top-16 w-6 h-6 rounded-full bg-[var(--color-bg-subtle-2)] border border-[var(--color-border-hairline)] text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:border-[var(--color-border)] flex items-center justify-center transition-colors z-40 cursor-pointer"
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
       >
-        {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+        {collapsed ? (
+          <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+        ) : (
+          <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+        )}
       </button>
 
       {/* Navigation List */}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-        {/* Platform Section */}
         <div className="w-full">
           {!collapsed && (
-            <p className="px-3 text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-2.5 select-none">
+            <p className="px-3 text-caption font-medium text-[var(--color-text-tertiary)] mb-2 select-none">
               Platform
             </p>
           )}
-          <nav className="w-full space-y-1">
+          <nav className="w-full space-y-1" aria-label="Primary sidebar navigation">
             {primaryNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -116,45 +113,30 @@ export function Sidebar() {
                   key={item.href}
                   href={item.href}
                   title={collapsed ? item.label : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'w-full h-10 flex items-center rounded-lg text-[15px] font-medium transition-colors duration-150 group relative select-none z-0',
-                    collapsed ? 'justify-center px-0' : 'justify-start gap-3 px-3.5',
+                    'w-full h-9 flex items-center rounded-control text-body font-medium transition-colors duration-150 select-none',
+                    collapsed ? 'justify-center px-0' : 'justify-start gap-2.5 px-3',
                     isActive
-                      ? 'text-[var(--text-primary)] font-semibold'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)]/60',
-                    'focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-primary)]'
+                      ? 'bg-[var(--color-bg-subtle)] text-[var(--color-text)] border border-[var(--color-border-hairline)]'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)]'
                   )}
                 >
-                  {isActive && (
-                    <motion.div
-                      layoutId="sidebar-active-indicator"
-                      className="absolute inset-0 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] shadow-xs -z-10"
-                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    />
-                  )}
-                  <div className="w-5 h-5 flex items-center justify-center shrink-0">
+                  <span className="w-5 h-5 flex items-center justify-center shrink-0">
                     <Icon
                       className={cn(
-                        'w-[18px] h-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110',
-                        isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
+                        'w-[18px] h-[18px]',
+                        isActive ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-tertiary)]'
                       )}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
                     />
-                  </div>
+                  </span>
                   {!collapsed && (
-                    <span className="truncate flex-1 text-left leading-normal">{item.label}</span>
+                    <span className="truncate flex-1 text-left">{item.label}</span>
                   )}
                   {!collapsed && isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
-                  )}
-                  {!collapsed && item.badge && !isActive && (
-                    <span
-                      className={cn(
-                        'text-[10px] px-2 py-0.5 rounded-md font-medium tracking-wide shrink-0',
-                        'bg-[var(--accent-subtle)] text-[var(--accent)]'
-                      )}
-                    >
-                      {item.badge}
-                    </span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)] shrink-0" aria-hidden="true" />
                   )}
                 </Link>
               );
@@ -162,14 +144,13 @@ export function Sidebar() {
           </nav>
         </div>
 
-        {/* Intelligence Tools Section */}
         <div className="w-full">
           {!collapsed && (
-            <p className="px-3 text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-2.5 select-none">
-              AI Tools
+            <p className="px-3 text-caption font-medium text-[var(--color-text-tertiary)] mb-2 select-none">
+              AI tools
             </p>
           )}
-          <nav className="w-full space-y-1">
+          <nav className="w-full space-y-1" aria-label="AI tools sidebar navigation">
             {secondaryTools.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -179,35 +160,30 @@ export function Sidebar() {
                   key={item.href}
                   href={item.href}
                   title={collapsed ? item.label : undefined}
+                  aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'w-full h-10 flex items-center rounded-lg text-[15px] font-medium transition-colors duration-150 group relative select-none z-0',
-                    collapsed ? 'justify-center px-0' : 'justify-start gap-3 px-3.5',
+                    'w-full h-9 flex items-center rounded-control text-body font-medium transition-colors duration-150 select-none',
+                    collapsed ? 'justify-center px-0' : 'justify-start gap-2.5 px-3',
                     isActive
-                      ? 'text-[var(--text-primary)] font-semibold'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)]/60',
-                    'focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg-primary)]'
+                      ? 'bg-[var(--color-bg-subtle)] text-[var(--color-text)] border border-[var(--color-border-hairline)]'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)]'
                   )}
                 >
-                  {isActive && (
-                    <motion.div
-                      layoutId="sidebar-active-indicator"
-                      className="absolute inset-0 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-color)] shadow-xs -z-10"
-                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                    />
-                  )}
-                  <div className="w-5 h-5 flex items-center justify-center shrink-0">
+                  <span className="w-5 h-5 flex items-center justify-center shrink-0">
                     <Icon
                       className={cn(
-                        'w-[18px] h-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110',
-                        isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
+                        'w-[18px] h-[18px]',
+                        isActive ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-tertiary)]'
                       )}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
                     />
-                  </div>
+                  </span>
                   {!collapsed && (
-                    <span className="truncate flex-1 text-left leading-normal">{item.label}</span>
+                    <span className="truncate flex-1 text-left">{item.label}</span>
                   )}
                   {!collapsed && isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)] shrink-0" aria-hidden="true" />
                   )}
                 </Link>
               );
@@ -217,11 +193,11 @@ export function Sidebar() {
       </div>
 
       {/* Sidebar Footer */}
-      <div className="p-3 border-t border-[var(--glass-border)] shrink-0">
+      <div className="p-3 border-t border-[var(--color-border-hairline)] shrink-0">
         {!collapsed && (
-          <div className="w-full flex items-center justify-between px-3 py-2 text-[12px] text-[var(--text-muted)]">
-            <span>Career Platform</span>
-            <span className="font-semibold text-[var(--accent)]">v2.0</span>
+          <div className="w-full flex items-center justify-between px-2 py-1 text-caption text-[var(--color-text-tertiary)]">
+            <span>Smart Resume AI</span>
+            <span className="font-mono tabular-nums text-[var(--color-text-secondary)]">v2.0</span>
           </div>
         )}
       </div>

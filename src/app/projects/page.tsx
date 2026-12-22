@@ -504,7 +504,7 @@ export default function ProjectMentorPage() {
                   aria-selected={mainTab === 'recommendations'}
                   type="button"
                   onClick={() => setMainTab('recommendations')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
                     mainTab === 'recommendations'
                       ? 'bg-[var(--accent)] text-white shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -523,7 +523,7 @@ export default function ProjectMentorPage() {
                       setActiveProject(guidedProjects[0]);
                     }
                   }}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
                     mainTab === 'workspace'
                       ? 'bg-[var(--accent)] text-white shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -542,7 +542,7 @@ export default function ProjectMentorPage() {
                   aria-selected={mainTab === 'portfolio'}
                   type="button"
                   onClick={() => setMainTab('portfolio')}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${
                     mainTab === 'portfolio'
                       ? 'bg-[var(--accent)] text-white shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -590,7 +590,7 @@ export default function ProjectMentorPage() {
                   <div className="flex items-center gap-2 shrink-0">
                     <Link
                       href="/guidance"
-                      className="px-3.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all font-medium text-xs sm:text-sm"
+                      className="px-3.5 py-1.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors font-medium text-xs sm:text-sm"
                     >
                       View Readiness ({studentSummary.readinessScore || 65}%)
                     </Link>
@@ -610,7 +610,7 @@ export default function ProjectMentorPage() {
                   <p className="mt-1">{recsError}</p>
                 </div>
               ) : recommendations.length === 0 ? (
-                <GlassCard className="reference-panel p-10 text-center max-w-xl mx-auto rounded-xl space-y-4 bg-white border border-[var(--border-color)]">
+                <GlassCard className="reference-panel p-10 text-center max-w-xl mx-auto rounded-xl space-y-4 bg-[var(--bg-card)] border border-[var(--border-color)]">
                   <div className="w-12 h-12 rounded-xl bg-[var(--bg-primary)] text-[var(--accent)] flex items-center justify-center mx-auto border border-[var(--border-color)]">
                     <Compass className="w-6 h-6" />
                   </div>
@@ -642,7 +642,7 @@ export default function ProjectMentorPage() {
                     <GlassCard
                       key={rec.id}
                       variant="elevated"
-                      className="p-6 rounded-xl flex flex-col justify-between border border-[var(--border-color)] space-y-4 hover:border-[var(--accent)]/50 transition-all shadow-sm group"
+                      className="p-6 rounded-xl flex flex-col justify-between border border-[var(--border-color)] space-y-4 hover:border-[var(--accent)]/50 transition-colors shadow-xs group"
                     >
                       <div className="space-y-3.5">
                         {/* Top Badges */}
@@ -861,7 +861,7 @@ export default function ProjectMentorPage() {
                             </div>
                             <div className="w-full h-2 rounded-full bg-[var(--border-color)] overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
+                                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
                                 style={{ width: `${activeProject.progressPercent}%` }}
                               />
                             </div>
@@ -916,7 +916,7 @@ export default function ProjectMentorPage() {
                           aria-selected={workspaceTab === 'milestones'}
                           type="button"
                           onClick={() => setWorkspaceTab('milestones')}
-                          className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold text-sm transition-all cursor-pointer ${
+                          className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold text-sm transition-colors cursor-pointer ${
                             workspaceTab === 'milestones'
                               ? 'border-[var(--accent)] text-[var(--accent)]'
                               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -930,7 +930,7 @@ export default function ProjectMentorPage() {
                           aria-selected={workspaceTab === 'specification'}
                           type="button"
                           onClick={() => setWorkspaceTab('specification')}
-                          className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold text-sm transition-all cursor-pointer ${
+                          className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold text-sm transition-colors cursor-pointer ${
                             workspaceTab === 'specification'
                               ? 'border-[var(--accent)] text-[var(--accent)]'
                               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -944,7 +944,7 @@ export default function ProjectMentorPage() {
                           aria-selected={workspaceTab === 'mentor'}
                           type="button"
                           onClick={() => setWorkspaceTab('mentor')}
-                          className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold text-sm transition-all cursor-pointer ${
+                          className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold text-sm transition-colors cursor-pointer ${
                             workspaceTab === 'mentor'
                               ? 'border-[var(--accent)] text-[var(--accent)]'
                               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -958,7 +958,7 @@ export default function ProjectMentorPage() {
                           aria-selected={workspaceTab === 'resume'}
                           type="button"
                           onClick={() => setWorkspaceTab('resume')}
-                          className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold text-sm transition-all cursor-pointer ${
+                          className={`flex items-center gap-2 px-4 py-2.5 border-b-2 font-semibold text-sm transition-colors cursor-pointer ${
                             workspaceTab === 'resume'
                               ? 'border-[var(--accent)] text-[var(--accent)]'
                               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -977,7 +977,7 @@ export default function ProjectMentorPage() {
                             return (
                               <GlassCard
                                 key={m.id}
-                                className={`p-5 rounded-xl border transition-all ${
+                                className={`p-5 rounded-xl border transition-colors ${
                                   m.isCompleted
                                     ? 'border-emerald-500/30 bg-emerald-500/[0.02]'
                                     : m.id === activeProject.currentMilestone
@@ -1120,7 +1120,7 @@ export default function ProjectMentorPage() {
                                 key={tab.key}
                                 type="button"
                                 onClick={() => setSpecTab(tab.key as any)}
-                                className={`text-[11px] px-3 py-1.5 rounded-lg transition-all font-medium cursor-pointer ${
+                                className={`text-[11px] px-3 py-1.5 rounded-lg transition-colors font-medium cursor-pointer ${
                                   specTab === tab.key
                                     ? 'bg-[var(--accent)] text-white shadow-xs font-semibold'
                                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1371,7 +1371,7 @@ export default function ProjectMentorPage() {
                             <button
                               type="button"
                               onClick={() => setShowCodeInput((prev) => !prev)}
-                              className={`text-[11px] px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-all ${
+                              className={`text-[11px] px-2.5 py-1 rounded-lg border font-medium cursor-pointer transition-colors ${
                                 showCodeInput
                                   ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                                   : 'bg-[var(--bg-card)] border-[var(--border-color)] text-[var(--text-secondary)]'
@@ -1619,7 +1619,7 @@ export default function ProjectMentorPage() {
                   {guidedProjects.map((p) => (
                     <GlassCard
                       key={p.id}
-                      className="p-5 rounded-xl border border-[var(--border-color)] flex flex-col justify-between space-y-4 hover:border-[var(--accent)]/40 transition-all shadow-sm"
+                      className="p-5 rounded-xl border border-[var(--border-color)] flex flex-col justify-between space-y-4 hover:border-[var(--accent)]/40 transition-colors shadow-xs"
                     >
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">

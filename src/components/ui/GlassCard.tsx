@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback } from 'react';
+import React from 'react';
 import { cn } from '@/lib/utils';
 
 interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -13,51 +13,19 @@ export function GlassCard({
   children,
   className,
   variant = 'default',
-  glow = false,
-  onPointerMove,
-  onPointerLeave,
+  glow: _glow = false,
   ...props
 }: GlassCardProps) {
-  const isInteractive = variant === 'interactive' || variant === 'liquid' || variant === 'workbench' || variant === 'bento';
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.pointerType === 'touch') return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      e.currentTarget.style.setProperty('--mouse-x', `${x}px`);
-      e.currentTarget.style.setProperty('--mouse-y', `${y}px`);
-
-      if (onPointerMove) {
-        onPointerMove(e);
-      }
-    },
-    [onPointerMove]
-  );
-
-  const handlePointerLeave = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      e.currentTarget.style.removeProperty('--mouse-x');
-      e.currentTarget.style.removeProperty('--mouse-y');
-
-      if (onPointerLeave) {
-        onPointerLeave(e);
-      }
-    },
-    [onPointerLeave]
-  );
-
   const variantStyles = {
     default: 'glass-card',
-    elevated: 'glass-card bg-[var(--glass-bg-elevated)]',
+    elevated: 'glass-card bg-[var(--bg-card)]',
     interactive: 'glass-card-interactive',
-    liquid: 'liquid-glass-card',
-    workbench: 'glass-workbench',
+    liquid: 'glass-card-interactive',
+    workbench: 'glass-card',
     hero: 'glass-hero',
-    accent: 'glass-card border-[var(--accent)]/30',
+    accent: 'glass-card border-[var(--color-accent)]/30',
     glass: 'glass-card',
-    'glass-elevated': 'glass-card bg-[var(--glass-bg-elevated)]',
+    'glass-elevated': 'glass-card bg-[var(--bg-card)]',
     bento: 'bento-card',
   };
 
@@ -65,14 +33,10 @@ export function GlassCard({
     <div
       data-reference-panel="true"
       className={cn(
-        'relative rounded-[22px] p-5 sm:p-6',
+        'relative rounded-card p-5 sm:p-6',
         variantStyles[variant],
-        glow && 'border-[var(--accent)]/40 shadow-[var(--shadow-glass-hover)]',
         className
       )}
-      onPointerMove={isInteractive ? handlePointerMove : onPointerMove}
-      onPointerLeave={isInteractive ? handlePointerLeave : onPointerLeave}
-      onPointerOut={isInteractive ? handlePointerLeave : undefined}
       {...props}
     >
       {children}

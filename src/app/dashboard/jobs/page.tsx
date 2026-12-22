@@ -110,14 +110,14 @@ export default function UserJobMatchesPage() {
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/dashboard/tools/jobs"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all shadow-md shadow-[var(--accent)]/20"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors shadow-xs"
             >
               <Search className="w-4 h-4" />
               <span>Search Available Jobs</span>
             </Link>
             <Link
               href="/dashboard/tools/job-match"
-              className="reference-panel inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] transition-all"
+              className="reference-panel inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] transition-colors"
             >
               <Sparkles className="w-4 h-4 text-[var(--accent)]" />
               <span>Run Job Match Engine</span>
@@ -134,7 +134,7 @@ export default function UserJobMatchesPage() {
             return (
               <div
                 key={item.id}
-                className="bento-card p-5 sm:p-6 transition-all duration-200 space-y-4"
+                className="bento-card p-5 sm:p-6 transition-colors duration-200 space-y-4"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[var(--border-color)] gap-3">
                   <div className="space-y-1">

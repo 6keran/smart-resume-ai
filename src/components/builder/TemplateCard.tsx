@@ -55,10 +55,10 @@ export function TemplateCard({
     <div
       id={`template-card-${template.id}`}
       data-template-id={template.id}
-      className={`group relative flex flex-col justify-between rounded-2xl border transition-all duration-200 overflow-hidden hover:-translate-y-1 active:scale-[0.99] before:pointer-events-none before:absolute before:top-0 before:left-4 before:right-4 before:h-[1px] before:bg-gradient-to-r before:from-transparent before:via-white/20 before:to-transparent ${
+      className={`group relative flex flex-col justify-between rounded-2xl border transition-[border-color,box-shadow,background-color] duration-200 overflow-hidden ${
         isSelected
-          ? 'border-[var(--accent)] bg-[var(--accent-subtle)] ring-2 ring-[var(--accent)]/30 shadow-[var(--shadow-glass-hover)] -translate-y-0.5'
-          : 'border-[var(--glass-border)] bg-[var(--glass-bg)] hover:bg-[var(--glass-bg-elevated)] hover:border-[var(--glass-border-hover)] hover:shadow-[var(--shadow-glass-hover)] backdrop-blur-xl'
+          ? 'border-[var(--accent)] bg-[var(--accent-subtle)] ring-2 ring-[var(--accent)]/30 shadow-sm'
+          : 'border-[var(--border-color)] bg-[var(--bg-card)] hover:bg-[var(--bg-secondary)] hover:border-[var(--border-hover)] shadow-xs'
       }`}
     >
       {/* Top Details & Badges */}
@@ -144,7 +144,7 @@ export function TemplateCard({
           id={`btn-preview-template-${template.id}`}
           type="button"
           onClick={() => onPreview(template.id)}
-          className="btn-secondary btn-sm flex-1 h-8 px-2.5 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs active:scale-95"
+          className="btn-secondary btn-sm flex-1 h-8 px-2.5 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs"
           title="Full Preview of this template"
         >
           <Eye className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
@@ -155,7 +155,7 @@ export function TemplateCard({
           id={`btn-select-template-${template.id}`}
           type="button"
           onClick={() => onSelect(template.id)}
-          className={`btn-sm flex-1 h-8 px-2.5 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-95 ${
+          className={`btn-sm flex-1 h-8 px-2.5 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
             isSelected
               ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
               : 'btn-primary'

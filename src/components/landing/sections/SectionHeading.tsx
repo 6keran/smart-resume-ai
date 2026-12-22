@@ -21,8 +21,13 @@ export function SectionHeading({
 }: SectionHeadingProps) {
   return (
     <div className={`${styles.newSectionHeading} ${align === 'center' ? styles.newSectionHeadingCenter : ''}`}>
-      <p className={styles.newSectionLabel}><span>{number}</span>{label}</p>
-      <h2 id={headingId}>{title} <em>{accent}</em></h2>
+      <p className={styles.newSectionLabel}>
+        <span className="tabular-nums">{number}</span>
+        {label}
+      </p>
+      <h2 id={headingId}>
+        {title} <span>{accent}</span>
+      </h2>
       {description && <p className={styles.newSectionDescription}>{description}</p>}
     </div>
   );

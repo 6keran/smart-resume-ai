@@ -146,9 +146,9 @@ export default function StudyResources() {
           <button
             type="button"
             onClick={() => setActiveTab('role_resources')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'role_resources'
-                ? 'bg-[var(--accent)] text-white shadow-sm'
+                ? 'bg-[var(--accent)] text-white shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -158,9 +158,9 @@ export default function StudyResources() {
           <button
             type="button"
             onClick={() => setActiveTab('youtube')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'youtube'
-                ? 'bg-[var(--accent)] text-white shadow-sm'
+                ? 'bg-[var(--accent)] text-white shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -170,7 +170,7 @@ export default function StudyResources() {
           <button
             type="button"
             onClick={() => setActiveTab('courses')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === 'courses'
                 ? 'bg-[var(--accent)] text-white shadow-sm'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -256,7 +256,7 @@ export default function StudyResources() {
               <button
                 key={sk}
                 onClick={() => setSelectedSkill(sk)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   selectedSkill === sk
                     ? 'bg-red-600 text-white shadow-sm ring-1 ring-red-500/30'
                     : 'border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-hover)]'
@@ -293,7 +293,7 @@ export default function StudyResources() {
                 {YOUTUBE_ROADMAPS[selectedSkill].resources.map((res) => (
                   <div
                     key={res.id}
-                    className="reference-panel p-5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] flex flex-col justify-between space-y-4 shadow-sm hover:border-[var(--accent)] transition-all group"
+                    className="reference-panel p-5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] flex flex-col justify-between space-y-4 shadow-xs hover:border-[var(--accent)] transition-colors group"
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between text-[10px]">
@@ -327,7 +327,7 @@ export default function StudyResources() {
                       href={res.youtubeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
+                      className="w-full py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors"
                     >
                       <Play className="w-3.5 h-3.5 fill-white" />
                       <span>Watch on YouTube</span>
@@ -393,7 +393,7 @@ export default function StudyResources() {
               return (
                 <div
                   key={course.id}
-                  className="reference-panel rounded-2xl border border-[var(--border-color)] bg-white p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-all duration-200 hover:border-[var(--accent)]/40 shadow-sm"
+                  className="reference-panel rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-5 sm:p-6 flex flex-col justify-between space-y-4 transition-colors duration-200 hover:border-[var(--accent)]/40 shadow-xs"
                 >
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-3">
@@ -429,7 +429,7 @@ export default function StudyResources() {
                     </div>
                     <div className="w-full h-2 rounded-full bg-[var(--bg-card)] border border-[var(--border-color)] overflow-hidden">
                       <div
-                        className="h-full bg-[var(--accent)] rounded-full transition-all duration-300"
+                        className="h-full bg-[var(--accent)] rounded-full transition-[width] duration-300"
                         style={{ width: `${course.progressPercentage}%` }}
                       />
                     </div>
@@ -450,7 +450,7 @@ export default function StudyResources() {
                       <button
                         onClick={() => handleAdvanceLesson(course)}
                         disabled={isUpdating}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-95 disabled:opacity-50 transition-all cursor-pointer shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] disabled:opacity-50 transition-colors cursor-pointer shadow-xs"
                       >
                         {isUpdating ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />

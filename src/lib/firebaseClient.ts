@@ -74,6 +74,10 @@ export function firebaseErrorMessage(error: unknown): string {
       return 'Choose a stronger password and try again.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Wait a few minutes, then try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-in is disabled in Firebase Authentication for this project. Enable Email/Password in Firebase Console or continue with Google.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized in Firebase Authentication. Open the app on localhost or add this domain in Firebase Console.';
     case 'auth/network-request-failed':
       return 'Could not connect to Firebase. Check your connection and try again.';
     default:

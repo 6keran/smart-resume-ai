@@ -456,7 +456,7 @@ export default function ResumeImproverPage() {
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-subtle)] border border-[var(--accent)]/25 text-[var(--accent)] text-[11px] font-semibold tracking-wide uppercase">
-              <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+              <Sparkles className="w-3.5 h-3.5" />
               <span>Career Intelligence Studio</span>
               <span className="w-1 h-1 rounded-full bg-[var(--accent)]" />
               <span className="text-[var(--text-secondary)] font-normal normal-case">Preserves 100% of Facts</span>
@@ -474,8 +474,8 @@ export default function ResumeImproverPage() {
           <div className="flex flex-wrap items-center gap-3 self-start md:self-auto shrink-0">
             {/* Cloud Sync State */}
             {saveState === 'saving' && (
-              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--accent-subtle)]0/10 border border-blue-500/20 text-xs text-blue-400 font-medium">
-                <span className="w-2 h-2 rounded-full bg-[var(--accent-subtle)]0 animate-pulse" />
+              <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent)]/20 text-xs text-[var(--accent)] font-medium">
+                <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
                 Saving to cloud...
               </span>
             )}
@@ -507,7 +507,7 @@ export default function ResumeImproverPage() {
       </div>
 
       {/* Content Integrity Guarantee Note */}
-      <div className="p-4 rounded-xl border border-[var(--glass-border)] bg-[var(--glass-bg)] backdrop-blur-xl flex items-start gap-3.5 shadow-xs">
+      <div className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] flex items-start gap-3.5 shadow-xs">
         <div className="p-2 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/20 shrink-0 mt-0.5">
           <ShieldCheck className="w-4 h-4" />
         </div>
@@ -654,7 +654,7 @@ export default function ResumeImproverPage() {
                         type="button"
                         onClick={() => handleAddRecommendedSkill(sk)}
                         disabled={isAdded}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                        className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                           isAdded
                             ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
                             : 'bg-[var(--bg-primary)] text-[var(--text-primary)] hover:border-[var(--accent)] border border-[var(--border-color)]'
@@ -723,7 +723,7 @@ export default function ResumeImproverPage() {
                 </span>
               </div>
 
-              <div className="relative rounded-xl border border-[var(--border-color)] focus-within:border-[var(--accent)] focus-within:shadow-[0_0_24px_rgba(79,131,241,0.18)] transition-all duration-200 bg-[var(--input-bg)] overflow-hidden">
+              <div className="relative rounded-xl border border-[var(--border-color)] focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/15 transition-colors duration-200 bg-[var(--input-bg)] overflow-hidden">
                 <textarea
                   rows={4}
                   value={customInput}
@@ -756,7 +756,7 @@ export default function ResumeImproverPage() {
                       onClick={handleImproveCustom}
                       data-magnetic="true"
                       disabled={isImprovingCustom || !customInput.trim()}
-                      className="btn-primary rounded-full px-5 py-2 text-xs font-semibold shadow-sm hover:shadow-md transition-all disabled:opacity-50 cursor-pointer"
+                      className="btn-primary rounded-full px-5 py-2 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
                     >
                       <Wand2 className={`w-3.5 h-3.5 ${isImprovingCustom ? 'animate-spin' : ''}`} />
                       <span>{isImprovingCustom ? 'Elevating...' : 'Improve Phrasing'}</span>
@@ -830,7 +830,7 @@ export default function ResumeImproverPage() {
                   <button
                     type="button"
                     onClick={handleCopyImproved}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--glass-bg)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95 transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--glass-bg)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                   >
                     {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{isCopied ? 'Copied' : 'Copy'}</span>
@@ -839,7 +839,7 @@ export default function ResumeImproverPage() {
                   <button
                     type="button"
                     onClick={handleApplyCustomToResume}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold active:scale-95 transition-all shadow-xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Apply to Resume</span>
@@ -904,7 +904,7 @@ export default function ResumeImproverPage() {
                 key={tab}
                 type="button"
                 onClick={() => setActiveTab(tab)}
-                className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize tracking-wide transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize tracking-wide transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   activeTab === tab
                     ? 'text-white'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -954,7 +954,7 @@ export default function ResumeImproverPage() {
           <div className="pt-2">
             <Link
               href="/analyzer"
-              className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-all shadow-[0_4px_16px_rgba(79,131,241,0.25)] active:scale-95"
+              className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors shadow-xs"
             >
               <Sparkles className="w-4 h-4" />
               <span>Analyze Resume to Generate Improvements</span>
@@ -971,7 +971,7 @@ export default function ResumeImproverPage() {
             return (
               <div
                 key={item.id}
-                className={`bg-white rounded-2xl border border-[var(--border-color)] p-5 sm:p-6 space-y-4 shadow-sm transition-all ${
+                className={`bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-5 sm:p-6 space-y-4 shadow-xs transition-colors ${
                   isRejected
                     ? 'opacity-60'
                     : isAppliedToResume
@@ -1050,7 +1050,7 @@ export default function ResumeImproverPage() {
                               setEditingSuggestionId(item.id);
                               setEditTextValue(item.improvedContent);
                             }}
-                            className="text-[11px] font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+                            className="text-[11px] font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer"
                           >
                             <Edit2 className="w-3 h-3" />
                             Edit
@@ -1064,21 +1064,21 @@ export default function ResumeImproverPage() {
                             rows={3}
                             value={editTextValue}
                             onChange={(e) => setEditTextValue(e.target.value)}
-                            className="w-full p-2.5 rounded-lg bg-[var(--input-bg)] border border-[var(--accent)] text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20 transition-all shadow-xs"
+                            className="w-full p-2.5 rounded-lg bg-[var(--input-bg)] border border-[var(--accent)] text-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20 transition-colors shadow-xs"
                             placeholder="Edit suggested wording..."
                           />
                           <div className="flex items-center justify-end gap-2 pt-1">
                             <button
                               type="button"
                               onClick={() => setEditingSuggestionId(null)}
-                              className="px-2.5 py-1 rounded-lg text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] border border-[var(--glass-border)] active:scale-95 transition-all cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] border border-[var(--glass-border)] transition-colors cursor-pointer"
                             >
                               Cancel
                             </button>
                             <button
                               type="button"
                               onClick={() => handleSaveEdit(item.id, false)}
-                              className="px-3 py-1 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold active:scale-95 transition-all cursor-pointer shadow-xs"
+                              className="px-3 py-1 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
                             >
                               Save Changes
                             </button>
@@ -1104,7 +1104,7 @@ export default function ResumeImproverPage() {
                     type="button"
                     onClick={() => handleRegenerate(item.id)}
                     disabled={regeneratingId === item.id}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--glass-bg)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--glass-bg)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     <RotateCcw
                       className={`w-3.5 h-3.5 ${regeneratingId === item.id ? 'animate-spin' : ''}`}
@@ -1125,7 +1125,7 @@ export default function ResumeImproverPage() {
                         triggerToast('Suggestion dismissed.');
                       }
                     }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium active:scale-95 transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
                       isRejected
                         ? 'border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-muted)]'
                         : 'border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-rose-400 hover:border-rose-500/30'
@@ -1138,10 +1138,10 @@ export default function ResumeImproverPage() {
                   <button
                     type="button"
                     onClick={() => handleApply(item.id, item.field)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold active:scale-95 transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                       isAppliedToResume
                         ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
-                        : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow-[0_2px_12px_rgba(79,131,241,0.25)]'
+                        : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow-xs'
                     }`}
                   >
                     <Check className="w-3.5 h-3.5" />

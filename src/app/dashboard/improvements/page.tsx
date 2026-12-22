@@ -38,7 +38,7 @@ export default async function UserImprovementsPage() {
         </div>
         <Link
           href="/dashboard/tools/improver"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all shadow-sm"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors shadow-xs"
         >
           <Wand2 className="w-4 h-4" />
           <span>Open Resume Improver</span>
@@ -62,7 +62,7 @@ export default async function UserImprovementsPage() {
           {improvements.map((imp) => (
             <div
               key={imp.id}
-              className="bento-card hover:border-[var(--accent)]/40 p-5 sm:p-6 transition-all duration-200 space-y-4"
+              className="bento-card hover:border-[var(--accent)]/40 p-5 sm:p-6 transition-colors duration-200 space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[var(--glass-border)] gap-2">
                 <div className="flex items-center gap-2.5">

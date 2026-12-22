@@ -147,7 +147,7 @@ export default function CareerReadinessHUD({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 border-b border-[var(--border-color)] bg-[var(--bg-secondary)]/40">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[var(--text-muted)] uppercase tracking-wider">
-            <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
             <span className="font-bold text-[var(--text-primary)]">CAREER READINESS ENGINE</span>
             <span>{'//'}</span>
             <span className="text-[var(--accent)] font-semibold truncate max-w-[200px] sm:max-w-none">
@@ -232,7 +232,7 @@ export default function CareerReadinessHUD({
                 {/* Micro Progress Bar */}
                 <div className="w-full bg-[var(--border-color)]/60 h-1.5 rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
+                    className={`h-full rounded-full transition-[width] duration-300 ${
                       prefersReducedMotion ? '' : 'ease-out'
                     } ${
                       q.score >= 70

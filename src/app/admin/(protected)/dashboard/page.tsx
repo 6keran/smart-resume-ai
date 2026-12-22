@@ -256,7 +256,7 @@ export default function AdminDashboardPage() {
           <button
             onClick={() => fetchStats(true)}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] transition-all active:scale-95 shadow-sm disabled:opacity-60"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] transition-colors shadow-xs disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             Refresh
@@ -273,7 +273,7 @@ export default function AdminDashboardPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4">
           {/* Total Visitors */}
           <Link href="/admin/users" className="block group">
-            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-all">
+            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-colors">
               <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Total Visitors</span>
                 <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
@@ -287,7 +287,7 @@ export default function AdminDashboardPage() {
 
           {/* Resume Analyses */}
           <Link href="/admin/analyses" className="block group">
-            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-all">
+            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-colors">
               <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Resume Analyses</span>
                 <FileSearch className="w-3.5 h-3.5 text-[var(--accent)]" />
@@ -301,7 +301,7 @@ export default function AdminDashboardPage() {
 
           {/* Average ATS Score */}
           <Link href="/admin/resumes" className="block group">
-            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-all">
+            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-colors">
               <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Average ATS</span>
                 <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
@@ -315,7 +315,7 @@ export default function AdminDashboardPage() {
 
           {/* Verified Skills */}
           <Link href="/admin/skills" className="block group">
-            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-all">
+            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-colors">
               <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Verified Skills</span>
                 <BadgeCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
@@ -329,7 +329,7 @@ export default function AdminDashboardPage() {
 
           {/* Assessments */}
           <Link href="/admin/assessments" className="block group">
-            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-all">
+            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-colors">
               <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Assessments</span>
                 <Award className="w-3.5 h-3.5 text-amber-400" />
@@ -343,7 +343,7 @@ export default function AdminDashboardPage() {
 
           {/* Job Searches */}
           <Link href="/admin/jobs" className="block group">
-            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-all">
+            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-colors">
               <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Job Searches</span>
                 <Briefcase className="w-3.5 h-3.5 text-cyan-400" />
@@ -357,10 +357,10 @@ export default function AdminDashboardPage() {
 
           {/* Job Matches */}
           <Link href="/admin/job-matches" className="block group">
-            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-all">
+            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-colors">
               <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Job Matches</span>
-                <Target className="w-3.5 h-3.5 text-indigo-400" />
+                <Target className="w-3.5 h-3.5 text-[var(--accent)]" />
               </div>
               <div className="text-2xl font-black text-[var(--text-primary)] my-2">
                 {s.totalJobMatches}
@@ -371,7 +371,7 @@ export default function AdminDashboardPage() {
 
           {/* Feedback */}
           <Link href="/admin/feedback" className="block group">
-            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-all">
+            <GlassCard className="p-4 flex flex-col justify-between h-full group-hover:border-[var(--accent)]/50 transition-colors">
               <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span className="text-[10px] font-bold uppercase tracking-wider">Feedback</span>
                 <MessageSquare className="w-3.5 h-3.5 text-pink-400" />
@@ -457,7 +457,7 @@ export default function AdminDashboardPage() {
                 </p>
               </div>
               <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 <span>Operational</span>
               </span>
             </div>
@@ -844,7 +844,7 @@ export default function AdminDashboardPage() {
 
           <Link
             href="/admin/assessments?tab=questions"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold shadow-md transition-all self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold shadow-xs transition-colors self-start sm:self-auto"
           >
             <Layers className="w-3.5 h-3.5" />
             Manage Question Bank

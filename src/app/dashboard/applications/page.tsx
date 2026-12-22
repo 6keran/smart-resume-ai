@@ -81,7 +81,7 @@ function ApplicationsContent() {
   const PIPELINE_STAGES: Array<{ key: JobApplication['status']; label: string; color: string }> = [
     { key: 'Saved', label: 'Saved Jobs', color: 'border-slate-300 bg-slate-50 text-slate-800' },
     { key: 'Applied', label: 'Applied', color: 'border-blue-300 bg-blue-50 text-blue-900' },
-    { key: 'Interview', label: 'Interview', color: 'border-indigo-300 bg-indigo-50 text-indigo-900' },
+    { key: 'Interview', label: 'Interview', color: 'border-[var(--accent)]/40 bg-[var(--accent-subtle)] text-[var(--accent)]' },
     { key: 'Offer', label: 'Offer Received', color: 'border-emerald-300 bg-emerald-50 text-emerald-900' },
     { key: 'Rejected', label: 'Archived / Rejected', color: 'border-rose-200 bg-rose-50/70 text-rose-800' },
   ];
@@ -302,7 +302,7 @@ function ApplicationsContent() {
       case 'Application pending':
         return 'bg-amber-50 text-amber-700 border-amber-200';
       case 'Applied':
-        return 'bg-blue-50 text-[#3157C8] border-blue-200';
+        return 'bg-[var(--accent-subtle)] text-[var(--accent)] border-[var(--accent)]/25';
       case 'Interview':
         return 'bg-blue-100/70 text-blue-800 border-blue-200';
       case 'Offer':
@@ -452,7 +452,7 @@ function ApplicationsContent() {
           </p>
           <button
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all shadow-md shadow-[var(--accent)]/20 cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Your First Application</span>
@@ -461,7 +461,7 @@ function ApplicationsContent() {
       ) : viewMode === 'pipeline' ? (
         <div className="space-y-6">
           {/* Pipeline Progress Track Bar */}
-          <div className="reference-panel p-4 rounded-2xl bg-white border border-[var(--border-color)] shadow-sm space-y-3">
+          <div className="reference-panel p-4 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xs space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
@@ -483,7 +483,7 @@ function ApplicationsContent() {
                   st.key === 'Offer'
                     ? 'bg-emerald-500'
                     : st.key === 'Interview'
-                    ? 'bg-[#3157C8]'
+                    ? 'bg-[var(--accent)]'
                     : st.key === 'Applied'
                     ? 'bg-sky-400'
                     : st.key === 'Saved'
@@ -494,7 +494,7 @@ function ApplicationsContent() {
                   <div
                     key={st.key}
                     style={{ width: `${pct}%` }}
-                    className={`${barColor} transition-all duration-300`}
+                    className={`${barColor} transition-[width] duration-300`}
                     title={`${st.label}: ${count} (${Math.round(pct)}%)`}
                   />
                 );
@@ -693,7 +693,7 @@ function ApplicationsContent() {
                       href={app.job_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] transition-all cursor-pointer"
+                      className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors cursor-pointer"
                       title="View Job Listing"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -702,7 +702,7 @@ function ApplicationsContent() {
 
                   <button
                     onClick={() => openEditModal(app)}
-                    className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] transition-all cursor-pointer"
+                    className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors cursor-pointer"
                     title="Edit details"
                   >
                     <Edit2 className="w-4 h-4" />
@@ -710,7 +710,7 @@ function ApplicationsContent() {
 
                   <button
                     onClick={() => handleDelete(app.id)}
-                    className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-rose-600 hover:border-rose-300 transition-all cursor-pointer"
+                    className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-rose-600 hover:border-rose-300 transition-colors cursor-pointer"
                     title="Delete application"
                   >
                     <Trash2 className="w-4 h-4" />

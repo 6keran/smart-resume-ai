@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, Check, FileText, SearchCheck, Target } from 'lucide-react';
 import { ScrollReveal, StaggerChild, StaggerGroup } from '@/components/ui/MotionPrimitives';
 import { LANDING_SCORE_WEIGHTS, LANDING_UPLOAD_FORMATS } from '../landingExampleData';
+import { FormatFigure } from '../FormatFigure';
 import { SectionHeading } from './SectionHeading';
 import styles from '../ProfessionalLandingPage.module.css';
 
@@ -17,7 +18,8 @@ const STEPS = [
       <div className={styles.roleSelector} aria-label="Example target roles">
         {['Software Engineer', 'Data Analyst', 'UI/UX Designer'].map((role, index) => (
           <span key={role} className={index === 1 ? styles.roleSelected : ''}>
-            <span>{role}</span>{index === 1 && <Check aria-hidden="true" />}
+            <span>{role}</span>
+            {index === 1 && <Check strokeWidth={1.5} aria-hidden="true" />}
           </span>
         ))}
       </div>
@@ -30,8 +32,11 @@ const STEPS = [
     icon: FileText,
     visual: (
       <div className={styles.buildVisual}>
-        <div><FileText aria-hidden="true" /><span>Clean A4 layout</span></div>
-        <div className={styles.buildFormats}>{LANDING_UPLOAD_FORMATS.map((format) => <span key={format}>{format}</span>)}</div>
+        <div>
+          <FileText strokeWidth={1.5} aria-hidden="true" />
+          <span>Clean A4 layout</span>
+        </div>
+        <p className={styles.buildFormats}>{LANDING_UPLOAD_FORMATS.join(' · ')}</p>
       </div>
     ),
   },
@@ -42,9 +47,15 @@ const STEPS = [
     icon: SearchCheck,
     visual: (
       <div className={styles.reviewVisual}>
-        <div><span>Keywords</span><strong>{Math.round(KEYWORD_WEIGHT * 100)}%</strong></div>
+        <div>
+          <span>Keywords</span>
+          <strong className="tabular-nums">{Math.round(KEYWORD_WEIGHT * 100)}%</strong>
+        </div>
         <div className={styles.reviewBar}><span /></div>
-        <div className={styles.suggestionRow}><span>Add role-specific keywords?</span><div><span>Reject</span><strong>Review</strong></div></div>
+        <div className={styles.suggestionRow}>
+          <span>Add role-specific keywords?</span>
+          <span>Reject · Review</span>
+        </div>
       </div>
     ),
   },
@@ -54,16 +65,21 @@ export function HowItWorks() {
   return (
     <section className={styles.newLandingSection} aria-labelledby="how-it-works-heading">
       <div className={styles.landingContainer}>
-        <ScrollReveal>
-          <SectionHeading
-            headingId="how-it-works-heading"
-            number="01"
-            label="How it works"
-            title="Three steps"
-            accent="from role to ready."
-            description="Start with the information you already have and keep every later change visible and reviewable."
-          />
-        </ScrollReveal>
+        <div className={styles.howIntroGrid}>
+          <ScrollReveal>
+            <SectionHeading
+              headingId="how-it-works-heading"
+              number="01"
+              label="How it works"
+              title="Three steps"
+              accent="from role to ready."
+              description="Start with the information you already have and keep every later change visible and reviewable."
+            />
+          </ScrollReveal>
+          <ScrollReveal delay={0.05}>
+            <FormatFigure />
+          </ScrollReveal>
+        </div>
 
         <StaggerGroup className={styles.stepsGrid}>
           {STEPS.map((step) => {
@@ -72,8 +88,8 @@ export function HowItWorks() {
               <StaggerChild key={step.number}>
                 <article className={styles.stepCard}>
                   <div className={styles.stepCardHeader}>
-                    <span>{step.number}</span>
-                    <span className={styles.stepIcon}><Icon aria-hidden="true" /></span>
+                    <span className="tabular-nums">{step.number}</span>
+                    <span className={styles.stepIcon}><Icon strokeWidth={1.5} aria-hidden="true" /></span>
                   </div>
                   <h3>{step.title}</h3>
                   <p>{step.description}</p>
@@ -85,8 +101,11 @@ export function HowItWorks() {
         </StaggerGroup>
 
         <ScrollReveal className={styles.stepsFooter}>
-          <p>Each later change is just edit, re-check, export.</p>
-          <Link href="/builder">Start in the resume builder <ArrowRight aria-hidden="true" /></Link>
+          <p>Each later change is edit, re-check, export.</p>
+          <Link href="/builder">
+            Start in the resume builder
+            <ArrowRight strokeWidth={1.5} aria-hidden="true" />
+          </Link>
         </ScrollReveal>
       </div>
     </section>

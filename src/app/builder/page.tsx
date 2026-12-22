@@ -1399,7 +1399,7 @@ function ResumeBuilderContent() {
   // Input styling helper
   const getInputClassName = (fieldKey: string, extraClasses = '') => {
     const hasError = Boolean(fieldErrors[fieldKey]);
-    return `w-full p-2.5 rounded-xl border text-[var(--text-primary)] text-xs transition-all duration-150 focus:outline-none ${
+    return `w-full p-2.5 rounded-xl border text-[var(--text-primary)] text-xs transition-colors duration-150 focus:outline-none ${
       hasError
         ? 'border-[var(--color-error)] bg-[var(--color-error)]/10 focus:border-[var(--color-error)] focus-visible:ring-2 focus-visible:ring-[var(--color-error)]/20'
         : 'border-[var(--border-color)] bg-[var(--bg-secondary)]/80 focus:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20 hover:border-[var(--accent)]/40'
@@ -1448,7 +1448,7 @@ function ResumeBuilderContent() {
               {showResumeSelectorDropdown && (
                 <div
                   id="dropdown-resume-selector"
-                  className="absolute left-0 sm:right-0 sm:left-auto top-full mt-2 w-72 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xl z-50 p-2 space-y-1 animate-fade-in"
+                  className="absolute left-0 sm:right-0 sm:left-auto top-full mt-2 w-72 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-md z-50 p-2 space-y-1"
                 >
                   <div className="px-3 py-2 border-b border-[var(--border-color)]">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -1524,7 +1524,7 @@ function ResumeBuilderContent() {
               {showAddResumeDropdown && (
                 <div
                   id="dropdown-add-resume"
-                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xl z-50 p-2 space-y-1 animate-fade-in"
+                  className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-md z-50 p-2 space-y-1"
                 >
                   <button
                     type="button"
@@ -1737,7 +1737,7 @@ function ResumeBuilderContent() {
               </div>
               <div className="w-16 h-1.5 rounded-full bg-[var(--bg-secondary)] overflow-hidden">
                 <div
-                  className="h-full bg-[var(--accent)] transition-all duration-300"
+                  className="h-full bg-[var(--accent)] transition-[width] duration-300"
                   style={{ width: `${Math.round((completedStepsCount / steps.length) * 100)}%` }}
                 />
               </div>
@@ -2147,7 +2147,7 @@ function ResumeBuilderContent() {
                       type="button"
                       onClick={handleTailorSummary}
                       disabled={isImprovingSummary}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/30 hover:bg-[var(--accent)] hover:text-white transition-all text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/30 hover:bg-[var(--accent)] hover:text-white transition-colors text-xs font-semibold cursor-pointer disabled:opacity-50"
                     >
                       <Wand2 className={`w-3.5 h-3.5 ${isImprovingSummary ? 'animate-spin' : ''}`} />
                       {isImprovingSummary
@@ -2214,7 +2214,7 @@ function ResumeBuilderContent() {
                           <button
                             type="button"
                             onClick={() => setShowSummaryCompare(!showSummaryCompare)}
-                            className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] font-semibold text-xs hover:border-[var(--accent)] transition-all cursor-pointer"
+                            className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] font-semibold text-xs hover:border-[var(--accent)] transition-colors cursor-pointer"
                           >
                             {showSummaryCompare ? 'Hide Comparison' : 'Compare'}
                           </button>
@@ -2224,7 +2224,7 @@ function ResumeBuilderContent() {
                               setSummaryAiSuggestion(null);
                               setShowSummaryCompare(false);
                             }}
-                            className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 font-semibold text-xs hover:bg-rose-100 transition-all cursor-pointer"
+                            className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 font-semibold text-xs hover:bg-rose-100 transition-colors cursor-pointer"
                           >
                             Reject
                           </button>
@@ -2236,7 +2236,7 @@ function ResumeBuilderContent() {
                               setShowSummaryCompare(false);
                               triggerToast('Applied polished summary.');
                             }}
-                            className="px-3 py-1 rounded-md bg-[var(--accent)] text-white font-semibold text-xs hover:bg-[var(--accent-hover)] transition-all cursor-pointer shrink-0 shadow-xs"
+                            className="px-3 py-1 rounded-md bg-[var(--accent)] text-white font-semibold text-xs hover:bg-[var(--accent-hover)] transition-colors cursor-pointer shrink-0 shadow-xs"
                           >
                             Accept
                           </button>
@@ -2256,7 +2256,7 @@ function ResumeBuilderContent() {
                         );
                         clearError('summary');
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-all"
+                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
                     >
                       + Technical &amp; Engineering Focus
                     </button>
@@ -2268,7 +2268,7 @@ function ResumeBuilderContent() {
                         );
                         clearError('summary');
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-all"
+                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
                     >
                       + Software &amp; IT Professional
                     </button>
@@ -2315,7 +2315,7 @@ function ResumeBuilderContent() {
                       type="button"
                       onClick={handleTailorObjective}
                       disabled={isImprovingObjective}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/30 hover:bg-[var(--accent)] hover:text-white transition-all text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/30 hover:bg-[var(--accent)] hover:text-white transition-colors text-xs font-semibold cursor-pointer disabled:opacity-50"
                     >
                       <Wand2 className={`w-3.5 h-3.5 ${isImprovingObjective ? 'animate-spin' : ''}`} />
                       {isImprovingObjective ? 'Refining objective...' : 'AI Polish Objective'}
@@ -2352,7 +2352,7 @@ function ResumeBuilderContent() {
                             setObjectiveAiSuggestion(null);
                             triggerToast('Applied polished objective.');
                           }}
-                          className="px-3 py-1 rounded-md bg-[var(--accent)] text-white font-semibold text-xs hover:bg-[var(--accent-hover)] transition-all cursor-pointer"
+                          className="px-3 py-1 rounded-md bg-[var(--accent)] text-white font-semibold text-xs hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
                         >
                           Accept &amp; Replace
                         </button>
@@ -2371,7 +2371,7 @@ function ResumeBuilderContent() {
                         );
                         clearError('objective');
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-all"
+                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
                     >
                       + Engineering Graduate
                     </button>
@@ -2383,7 +2383,7 @@ function ResumeBuilderContent() {
                         );
                         clearError('objective');
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-all"
+                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
                     >
                       + Diploma Technician
                     </button>
@@ -2395,7 +2395,7 @@ function ResumeBuilderContent() {
                         );
                         clearError('objective');
                       }}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-all"
+                      className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-[10px] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
                     >
                       + Software Developer
                     </button>
@@ -2505,7 +2505,7 @@ function ResumeBuilderContent() {
                                 setTechnicalSkillsInput(newTechnical.join(', '));
                                 triggerToast(`Added "${skill}" to Technical Skills.`);
                               }}
-                              className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--accent-subtle)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-all border border-[var(--accent)]/20 cursor-pointer"
+                              className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--accent-subtle)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors border border-[var(--accent)]/20 cursor-pointer"
                             >
                               + {skill}
                             </button>
@@ -2764,7 +2764,7 @@ function ResumeBuilderContent() {
                         triggerToast('Could not load student profile.');
                       }
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20 hover:bg-[var(--accent)]/20 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/20 hover:bg-[var(--accent)]/20 text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <GraduationCap className="w-3.5 h-3.5" />
                     <span>Import from Student Profile</span>
@@ -3068,7 +3068,7 @@ function ResumeBuilderContent() {
                     <button
                       type="button"
                       onClick={() => handleCandidateTypeChange('fresher')}
-                      className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-all ${
+                      className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
                         isFresher ? 'bg-[var(--accent)] text-white shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -3077,7 +3077,7 @@ function ResumeBuilderContent() {
                     <button
                       type="button"
                       onClick={() => handleCandidateTypeChange('experienced')}
-                      className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-all ${
+                      className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
                         !isFresher ? 'bg-[var(--accent)] text-white shadow-xs' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -3128,7 +3128,7 @@ function ResumeBuilderContent() {
                           ]);
                           clearError('experience');
                         }}
-                        className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition-all"
+                        className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors"
                       >
                         <Plus className="w-4 h-4" />{' '}
                         {isFresher ? 'Add Internship / Training' : 'Add Work Experience'}
@@ -3449,7 +3449,7 @@ function ResumeBuilderContent() {
                                 <button
                                   type="button"
                                   onClick={() => setShowBulletCompare(!showBulletCompare)}
-                                  className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] font-semibold text-xs hover:border-[var(--accent)] transition-all cursor-pointer"
+                                  className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] font-semibold text-xs hover:border-[var(--accent)] transition-colors cursor-pointer"
                                 >
                                   {showBulletCompare ? 'Hide Comparison' : 'Compare'}
                                 </button>
@@ -3459,7 +3459,7 @@ function ResumeBuilderContent() {
                                     setBulletAiSuggestion(null);
                                     setShowBulletCompare(false);
                                   }}
-                                  className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 font-semibold text-xs hover:bg-rose-100 transition-all cursor-pointer"
+                                  className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 font-semibold text-xs hover:bg-rose-100 transition-colors cursor-pointer"
                                 >
                                   Reject
                                 </button>
@@ -3473,7 +3473,7 @@ function ResumeBuilderContent() {
                                     setShowBulletCompare(false);
                                     triggerToast('Applied refined bullet phrasing.');
                                   }}
-                                  className="px-3 py-1 rounded-md bg-[var(--accent)] text-white font-semibold text-xs hover:bg-[var(--accent-hover)] transition-all cursor-pointer shadow-xs"
+                                  className="px-3 py-1 rounded-md bg-[var(--accent)] text-white font-semibold text-xs hover:bg-[var(--accent-hover)] transition-colors cursor-pointer shadow-xs"
                                 >
                                   Accept
                                 </button>
@@ -3806,7 +3806,7 @@ function ResumeBuilderContent() {
                                 <button
                                   type="button"
                                   onClick={() => setShowBulletCompare(!showBulletCompare)}
-                                  className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] font-semibold text-xs hover:border-[var(--accent)] transition-all cursor-pointer"
+                                  className="px-2.5 py-1 rounded-md border border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)] font-semibold text-xs hover:border-[var(--accent)] transition-colors cursor-pointer"
                                 >
                                   {showBulletCompare ? 'Hide Comparison' : 'Compare'}
                                 </button>
@@ -3816,7 +3816,7 @@ function ResumeBuilderContent() {
                                     setBulletAiSuggestion(null);
                                     setShowBulletCompare(false);
                                   }}
-                                  className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 font-semibold text-xs hover:bg-rose-100 transition-all cursor-pointer"
+                                  className="px-2.5 py-1 rounded-md border border-rose-200 bg-rose-50 text-rose-700 font-semibold text-xs hover:bg-rose-100 transition-colors cursor-pointer"
                                 >
                                   Reject
                                 </button>
@@ -3830,7 +3830,7 @@ function ResumeBuilderContent() {
                                     setShowBulletCompare(false);
                                     triggerToast('Applied refined bullet phrasing.');
                                   }}
-                                  className="px-3 py-1 rounded-md bg-[var(--accent)] text-white font-semibold text-xs hover:bg-[var(--accent-hover)] transition-all cursor-pointer shadow-xs"
+                                  className="px-3 py-1 rounded-md bg-[var(--accent)] text-white font-semibold text-xs hover:bg-[var(--accent-hover)] transition-colors cursor-pointer shadow-xs"
                                 >
                                   Accept
                                 </button>
@@ -4178,7 +4178,7 @@ function ResumeBuilderContent() {
                             updateSkills({ ...resumeData.skills, soft: updated });
                             setSoftSkillsInput(updated.join(', '));
                           }}
-                          className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] border border-[var(--border-color)] transition-all cursor-pointer"
+                          className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--accent)] border border-[var(--border-color)] transition-colors cursor-pointer"
                         >
                           + {suggestion}
                         </button>
@@ -4815,14 +4815,14 @@ function ResumeBuilderContent() {
                 onClick={() => setPreviewTab('text')}
                 className={`px-3 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 relative z-10 ${
                   previewTab === 'text'
-                    ? 'text-indigo-600 font-bold'
+                    ? 'text-[var(--accent)] font-bold'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {previewTab === 'text' && (
                   <motion.div
                     layoutId="builder-preview-tab-pill"
-                    className="absolute inset-0 bg-white rounded-lg shadow-xs -z-10"
+                    className="absolute inset-0 bg-[var(--bg-card)] rounded-lg shadow-xs -z-10"
                     transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                   />
                 )}
@@ -4908,8 +4908,8 @@ function ResumeBuilderContent() {
 
       {/* Target Job Specification Modal */}
       {showTargetJobModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in no-print">
-          <div className="reference-panel w-full max-w-xl rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4 no-print">
+          <div className="reference-panel w-full max-w-xl rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-md space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
               <div className="flex items-center gap-2">
                 <Target className="w-4 h-4 text-[var(--accent)]" />
@@ -4964,8 +4964,8 @@ function ResumeBuilderContent() {
 
       {/* Save Snapshot Modal */}
       {showSaveSnapshotModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in no-print">
-          <div className="reference-panel relative w-full max-w-md rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4 no-print">
+          <div className="reference-panel relative w-full max-w-md rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-md space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 text-[var(--accent)]" />
@@ -5035,8 +5035,8 @@ function ResumeBuilderContent() {
 
       {/* Version History Modal */}
       {showVersionsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in no-print">
-          <div className="reference-panel relative w-full max-w-xl rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4 no-print">
+          <div className="reference-panel relative w-full max-w-xl rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-md space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[var(--accent)]" />
@@ -5078,7 +5078,7 @@ function ResumeBuilderContent() {
                 versions.map((ver) => (
                   <div
                     key={ver.id}
-                    className="p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)]/40 transition-all flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)]/40 transition-colors flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
@@ -5144,8 +5144,8 @@ function ResumeBuilderContent() {
 
       {/* Remove Resume Confirmation Modal */}
       {showRemoveConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in no-print">
-          <div className="reference-panel relative w-full max-w-md rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4 no-print">
+          <div className="reference-panel relative w-full max-w-md rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-md space-y-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
@@ -5182,7 +5182,7 @@ function ResumeBuilderContent() {
                 type="button"
                 onClick={handleRemoveResumeConfirmed}
                 disabled={isRemoving}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 shadow-sm"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 shadow-xs"
               >
                 {isRemoving ? (
                   <>
@@ -5203,8 +5203,8 @@ function ResumeBuilderContent() {
 
       {/* Upload Another Resume Modal */}
       {showUploadResumeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in no-print">
-          <div className="reference-panel relative w-full max-w-lg rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4 no-print">
+          <div className="reference-panel relative w-full max-w-lg rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-md space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
               <div className="flex items-center gap-2">
                 <UploadCloud className="w-4 h-4 text-[var(--accent)]" />
@@ -5251,7 +5251,7 @@ function ResumeBuilderContent() {
                 const file = e.dataTransfer.files?.[0];
                 if (file) setUploadFile(file);
               }}
-              className={`p-6 rounded-2xl border-2 border-dashed text-center transition-all cursor-pointer ${
+              className={`p-6 rounded-2xl border-2 border-dashed text-center transition-colors cursor-pointer ${
                 isDraggingUpload
                   ? 'border-[var(--accent)] bg-[var(--accent-subtle)]'
                   : 'border-[var(--border-color)] hover:border-[var(--accent)] bg-[var(--bg-secondary)]'

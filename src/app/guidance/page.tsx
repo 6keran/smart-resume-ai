@@ -396,33 +396,33 @@ export default function CareerGuidancePage() {
             <div className="space-y-2">
               <div className="w-full h-3 rounded-full bg-[var(--bg-secondary)] overflow-hidden flex">
                 <div
-                  className="h-full bg-[var(--accent-subtle)]0 transition-all duration-500"
+                  className="h-full bg-[var(--accent)] transition-[width] duration-500"
                   style={{ width: `${readiness.quadrants.technicalCompetency.score * 0.25}%` }}
                   title="Technical Competency (25%)"
                 />
                 <div
-                  className="h-full bg-indigo-500 transition-all duration-500"
+                  className="h-full bg-[var(--text-primary)]/70 transition-[width] duration-500"
                   style={{ width: `${readiness.quadrants.projectEvidence.score * 0.25}%` }}
                   title="Project Evidence (25%)"
                 />
                 <div
-                  className="h-full bg-emerald-500 transition-all duration-500"
+                  className="h-full bg-[var(--color-success)] transition-[width] duration-500"
                   style={{ width: `${readiness.quadrants.resumeAts.score * 0.25}%` }}
                   title="Resume ATS (25%)"
                 />
                 <div
-                  className="h-full bg-amber-500 transition-all duration-500"
+                  className="h-full bg-[var(--color-warning)] transition-[width] duration-500"
                   style={{ width: `${readiness.quadrants.interviewFluency.score * 0.25}%` }}
                   title="Interview Fluency (25%)"
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[var(--accent-subtle)]0" />
+                  <span className="w-2 h-2 rounded-full bg-[var(--accent)]" />
                   <span>Technical ({readiness.quadrants.technicalCompetency.score})</span>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                  <span className="w-2 h-2 rounded-full bg-[var(--text-primary)]/70" />
                   <span>Projects ({readiness.quadrants.projectEvidence.score})</span>
                 </span>
                 <span className="flex items-center gap-1.5">
@@ -823,7 +823,7 @@ export default function CareerGuidancePage() {
               <GlassCard className="p-6 space-y-4 border border-[var(--border-color)]">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Code2 className="w-4 h-4 text-indigo-500" />
+                    <Code2 className="w-4 h-4 text-[var(--accent)]" />
                     <h3 className="font-bold text-sm text-[var(--text-primary)]">
                       {readiness.quadrants.projectEvidence.name}
                     </h3>

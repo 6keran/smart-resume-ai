@@ -146,7 +146,7 @@ export default function FeedbackPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || !feedback.trim()}
-                className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs sm:text-sm shadow-md active:scale-95 transition-all disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
                 {isSubmitting ? 'Submitting...' : 'Submit Feedback'}
@@ -156,8 +156,8 @@ export default function FeedbackPage() {
         </GlassCard>
       ) : (
         /* Celebration / Success Card after submit */
-        <GlassCard className="p-10 text-center space-y-5 animate-fade-in" glow>
-          <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-400 mx-auto flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.3)]">
+        <GlassCard className="p-10 text-center space-y-5">
+          <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-[var(--color-success)] mx-auto flex items-center justify-center border border-emerald-500/25">
             <CheckCircle2 className="w-8 h-8" />
           </div>
 

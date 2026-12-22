@@ -262,7 +262,7 @@ export function ModalOverlay({
       {isOpen && (
         <motion.div
           data-no-print="true"
-          className={`no-print fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm ${className || ''}`}
+          className={`no-print fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-text)]/40 ${className || ''}`}
           variants={overlay}
           initial="hidden"
           animate="visible"
@@ -336,7 +336,7 @@ export function AnimatedDrawer({
           exit="exit"
         >
           <motion.div
-            className={`h-full bg-[var(--bg-secondary)] border-r border-[var(--border-color)] shadow-2xl ${className || ''}`}
+            className={`h-full bg-[var(--color-bg-subtle-2)] border-r border-[var(--color-border-hairline)] shadow-[var(--shadow-popover)] ${className || ''}`}
             variants={drawerLeft}
             initial="hidden"
             animate="visible"
@@ -345,7 +345,7 @@ export function AnimatedDrawer({
             {children}
           </motion.div>
           <motion.div
-            className="flex-1 bg-black/60 backdrop-blur-sm cursor-pointer"
+            className="flex-1 bg-[var(--color-text)]/40 cursor-pointer"
             onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -553,7 +553,7 @@ export function AnimatedProgressBar({
         className={`h-full rounded-full ${barClassName || 'bg-[var(--accent)]'}`}
         initial={{ width: prefersReduced ? targetWidth : '0%' }}
         animate={isInView || prefersReduced ? { width: targetWidth } : { width: '0%' }}
-        transition={prefersReduced ? { duration: 0 } : { duration: 0.55, ease: [0.16, 1, 0.3, 1], delay: 0.12 }}
+        transition={prefersReduced ? { duration: 0 } : { duration: 0.4, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
       />
     </div>
   );

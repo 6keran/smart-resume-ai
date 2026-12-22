@@ -73,7 +73,7 @@ export function UserDashboardSidebar({ user }: UserDashboardSidebarProps) {
                   href={item.href}
                   title={collapsed ? item.label : undefined}
                   className={cn(
-                    'w-full h-9 flex items-center rounded-full text-xs font-medium transition-all duration-150 relative select-none',
+                    'w-full h-9 flex items-center rounded-full text-xs font-medium transition-colors duration-150 relative select-none',
                     collapsed ? 'justify-center px-0' : 'justify-start gap-2.5 px-3.5',
                     isActive
                       ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold border border-[var(--border-color)] shadow-xs'

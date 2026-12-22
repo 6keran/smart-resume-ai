@@ -1,6 +1,18 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
+
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribeReducedMotion(onChange: () => void) {
+  const mq = window.matchMedia(REDUCED_MOTION_QUERY);
+  mq.addEventListener('change', onChange);
+  return () => mq.removeEventListener('change', onChange);
+}
+
+function getReducedMotion() {
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
 
 interface ScoreRingProps {
   score: number;
@@ -23,19 +35,24 @@ export function ScoreRing({
   showPercentage = false,
   className = '',
 }: ScoreRingProps) {
-  const [animatedScore, setAnimatedScore] = useState(0);
+  const prefersReduced = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => true);
+  const [animatedScore, setAnimatedScore] = useState(() => (prefersReduced ? score : 0));
 
   useEffect(() => {
-    let animFrame: number;
+    if (prefersReduced) {
+      setAnimatedScore(score);
+      return;
+    }
+
+    let animFrame = 0;
     const startVal = 0;
     const endVal = score;
-    const durationMs = 850;
+    const durationMs = 500;
     const startTime = performance.now();
 
     const update = (now: number) => {
       const elapsed = now - startTime;
       const progress = Math.min(elapsed / durationMs, 1);
-      // easeOutCubic
       const eased = 1 - Math.pow(1 - progress, 3);
       setAnimatedScore(startVal + (endVal - startVal) * eased);
       if (progress < 1) {
@@ -45,9 +62,10 @@ export function ScoreRing({
 
     animFrame = requestAnimationFrame(update);
     return () => cancelAnimationFrame(animFrame);
-  }, [score]);
+  }, [score, prefersReduced]);
 
-  const percentage = Math.min(Math.max((animatedScore / maxScore) * 100, 0), 100);
+  const currentScore = prefersReduced ? score : animatedScore;
+  const percentage = Math.min(Math.max((currentScore / maxScore) * 100, 0), 100);
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (percentage / 100) * circumference;
@@ -55,7 +73,7 @@ export function ScoreRing({
   const getColor = () => {
     if (score >= 80) return { stroke: 'var(--color-success)', text: 'text-[var(--color-success)]' };
     if (score >= 60) return { stroke: 'var(--color-warning)', text: 'text-[var(--color-warning)]' };
-    return { stroke: 'var(--color-error)', text: 'text-[var(--color-error)]' };
+    return { stroke: 'var(--color-danger)', text: 'text-[var(--color-danger)]' };
   };
 
   const { stroke, text } = getColor();
@@ -63,18 +81,15 @@ export function ScoreRing({
   return (
     <div className={`relative inline-flex flex-col items-center justify-center ${className}`}>
       <div className="relative" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="transform -rotate-90">
-          {/* Background circle */}
+        <svg width={size} height={size} className="-rotate-90">
           <circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke="var(--border-color)"
-            strokeOpacity={0.6}
+            stroke="var(--color-border-hairline)"
             strokeWidth={strokeWidth}
             fill="transparent"
           />
-          {/* Animated progress circle */}
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -85,20 +100,16 @@ export function ScoreRing({
             strokeDashoffset={strokeDashoffset}
             strokeLinecap="round"
             fill="transparent"
-            style={{
-              transition: 'stroke-dashoffset 1s cubic-bezier(0.16, 1, 0.3, 1)',
-            }}
           />
         </svg>
 
-        {/* Center label */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none">
-          <span className={`font-bold tracking-tight ${size > 100 ? 'text-3xl' : 'text-xl'} ${text}`}>
-            {Math.round(animatedScore)}
+          <span className={`font-semibold tabular-nums tracking-tight ${size > 100 ? 'text-3xl' : 'text-xl'} ${text}`}>
+            {Math.round(currentScore)}
             {showPercentage && <span className="text-sm font-normal">%</span>}
           </span>
           {subLabel && (
-            <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--text-secondary)] opacity-80">
+            <span className="text-caption font-medium text-[var(--color-text-secondary)]">
               {subLabel}
             </span>
           )}
@@ -106,7 +117,7 @@ export function ScoreRing({
       </div>
 
       {label && (
-        <span className="mt-2 text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+        <span className="mt-2 text-caption font-medium text-[var(--color-text)]">
           {label}
         </span>
       )}

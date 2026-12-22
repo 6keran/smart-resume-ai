@@ -1,10 +1,18 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
+
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribeReducedMotion(onChange: () => void) {
+  const mq = window.matchMedia(REDUCED_MOTION_QUERY);
+  mq.addEventListener('change', onChange);
+  return () => mq.removeEventListener('change', onChange);
+}
 
 export function AnimatedNumber({
   value,
-  duration = 1000,
+  duration = 500,
   prefix = '',
   suffix = '',
   className = '',
@@ -15,28 +23,39 @@ export function AnimatedNumber({
   suffix?: string;
   className?: string;
 }) {
-  const [displayValue, setDisplayValue] = useState(0);
+  const prefersReduced = useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
+    () => true
+  );
+  const [displayValue, setDisplayValue] = useState(value);
 
   useEffect(() => {
+    if (prefersReduced) {
+      setDisplayValue(value);
+      return;
+    }
+
     let startTimestamp: number | null = null;
+    let rafId = 0;
     const step = (timestamp: number) => {
       if (!startTimestamp) startTimestamp = timestamp;
       const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-      // easeOutCubic
       const easeProgress = 1 - Math.pow(1 - progress, 3);
-      setDisplayValue(Math.floor(easeProgress * value));
+      setDisplayValue(Math.round(easeProgress * value));
 
       if (progress < 1) {
-        window.requestAnimationFrame(step);
+        rafId = window.requestAnimationFrame(step);
       }
     };
-    window.requestAnimationFrame(step);
-  }, [value, duration]);
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [value, duration, prefersReduced]);
 
   return (
-    <span className={className}>
+    <span className={`tabular-nums ${className}`}>
       {prefix}
-      {displayValue.toLocaleString()}
+      {(prefersReduced ? value : displayValue).toLocaleString()}
       {suffix}
     </span>
   );

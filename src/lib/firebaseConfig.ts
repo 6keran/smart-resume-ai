@@ -7,9 +7,20 @@ export const firebaseWebConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim(),
 };
 
+const firebaseEmulatorConfigured = Boolean(
+  firebaseWebConfig.projectId?.startsWith('demo-') &&
+  process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST?.trim(),
+);
+
+const firebaseExplicitlyEnabled =
+  process.env.NEXT_PUBLIC_ENABLE_FIREBASE_AUTH === 'true' || firebaseEmulatorConfigured;
+
 export const firebaseWebConfigured = Boolean(
-  firebaseWebConfig.apiKey && firebaseWebConfig.authDomain &&
-  firebaseWebConfig.projectId && firebaseWebConfig.appId,
+  firebaseExplicitlyEnabled &&
+  firebaseWebConfig.apiKey &&
+  firebaseWebConfig.authDomain &&
+  firebaseWebConfig.projectId &&
+  firebaseWebConfig.appId,
 );
 
 export const GOOGLE_REDIRECT_KEY = 'sra_firebase_google_redirect';

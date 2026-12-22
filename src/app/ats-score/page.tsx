@@ -325,10 +325,10 @@ export default function AtsScorePage() {
                           onDragLeave={handleDragLeave}
                           onDrop={handleDrop}
                           onClick={() => fileInputRef.current?.click()}
-                          className={`border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                          className={`border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
                             isDragging
-                              ? 'border-[var(--accent)] bg-blue-50/50 scale-[1.01]'
-                              : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] hover:bg-white'
+                              ? 'border-[var(--accent)] bg-[var(--accent-subtle)]'
+                              : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] hover:bg-[var(--bg-card)]'
                           }`}
                         >
                           <div className="w-14 h-14 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent)]/20 text-[var(--accent)] flex items-center justify-center mx-auto mb-3 shadow-xs">
@@ -474,7 +474,7 @@ export default function AtsScorePage() {
                   type="button"
                   onClick={handleAnalyze}
                   disabled={isAnalyzing || (activeTab === 'upload' ? !selectedFile : !pastedText.trim())}
-                  className="px-6 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[15px] font-semibold transition-all inline-flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+                  className="px-6 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[15px] font-semibold transition-colors inline-flex items-center justify-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {isAnalyzing ? (
                     <>
@@ -593,7 +593,7 @@ export default function AtsScorePage() {
                   <div className="pt-2 flex flex-wrap items-center gap-4">
                     <Link
                       href="/improver"
-                      className="px-6 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[15px] font-semibold transition-all inline-flex items-center gap-2 shadow-sm"
+                      className="px-6 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[15px] font-semibold transition-colors inline-flex items-center gap-2 shadow-xs"
                     >
                       <Wand2 className="w-4 h-4" />
                       <span>Improve Resume with AI</span>
@@ -601,7 +601,7 @@ export default function AtsScorePage() {
                     </Link>
                     <Link
                       href="/builder"
-                      className="reference-panel px-4 py-2.5 rounded-lg border border-[var(--border-color)] bg-white hover:bg-[var(--bg-primary)] text-[var(--text-primary)] text-[15px] font-semibold transition-all inline-flex items-center gap-2"
+                      className="reference-panel px-4 py-2.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] hover:bg-[var(--bg-primary)] text-[var(--text-primary)] text-[15px] font-semibold transition-colors inline-flex items-center gap-2"
                     >
                       <FileEdit className="w-4 h-4 text-[var(--accent)]" />
                       <span>Open in Builder</span>

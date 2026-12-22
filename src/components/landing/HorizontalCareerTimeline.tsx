@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Send,
 } from 'lucide-react';
+import { TabList, Tab } from '@astryxdesign/core/TabList';
 import { AnimatedTabPanel } from '@/components/ui/MotionPrimitives';
 
 interface StageItem {
@@ -36,7 +37,7 @@ const STAGES: StageItem[] = [
     ctaText: 'Search Roles',
     icon: Briefcase,
     highlights: ['Skill match indicators', 'Direct verified sources', 'Salary & location filters'],
-    badge: 'STAGE 01 // DISCOVERY',
+    badge: 'Stage 01 · Discovery',
   },
   {
     id: 'pipeline',
@@ -48,7 +49,7 @@ const STAGES: StageItem[] = [
     ctaText: 'View Saved Jobs',
     icon: BookmarkCheck,
     highlights: ['Deadline tracking', 'Requirement comparison', 'Direct apply links'],
-    badge: 'STAGE 02 // SHORTLIST',
+    badge: 'Stage 02 · Shortlist',
   },
   {
     id: 'tracking',
@@ -60,7 +61,7 @@ const STAGES: StageItem[] = [
     ctaText: 'Open Tracker',
     icon: Send,
     highlights: ['Custom notes & links', 'Status progression', 'Zero data lock-in'],
-    badge: 'STAGE 03 // PIPELINE',
+    badge: 'Stage 03 · Pipeline',
   },
   {
     id: 'interview',
@@ -72,77 +73,83 @@ const STAGES: StageItem[] = [
     ctaText: 'Start Mock Interview',
     icon: Bot,
     highlights: ['STAR technique critique', 'Instant feedback scoring', 'Role-specific questions'],
-    badge: 'STAGE 04 // REHEARSAL',
+    badge: 'Stage 04 · Rehearsal',
   },
 ];
 
 export default function HorizontalCareerTimeline() {
-  const [activeStage, setActiveStage] = useState(0);
-  const stage = STAGES[activeStage];
+  const [activeStageId, setActiveStageId] = useState<string>(STAGES[0].id);
+  const stage = STAGES.find((item) => item.id === activeStageId) ?? STAGES[0];
   const Icon = stage.icon;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[19rem_minmax(0,1fr)]">
-      <div className="flex gap-2 overflow-x-auto rounded-panel bg-bg-subtle-2 p-3 shadow-card lg:flex-col lg:overflow-visible lg:p-4">
-        {STAGES.map((item, index) => {
-          const active = index === activeStage;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveStage(index)}
-              className={`min-w-56 rounded-card px-4 py-4 text-left transition-colors lg:min-w-0 ${
-                active
-                  ? 'bg-accent text-on-accent'
-                  : 'bg-transparent text-text hover:bg-bg'
-              }`}
-              aria-pressed={active}
-            >
-              <span className={`font-mono text-caption font-semibold ${active ? 'text-on-accent/70' : 'text-accent'}`}>
-                {item.step}
-              </span>
-              <span className="mt-2 block text-body font-semibold">{item.title}</span>
-              <span className={`mt-1 block text-small ${active ? 'text-on-accent/75' : 'text-text-secondary'}`}>
-                {item.subtitle}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+    <div className="space-y-6">
+      <TabList
+        role="tablist"
+        aria-label="Career pipeline stages"
+        value={stage.id}
+        onChange={setActiveStageId}
+        hasDivider
+      >
+        {STAGES.map((item) => (
+          <Tab
+            key={item.id}
+            value={item.id}
+            label={`${item.step} · ${item.title}`}
+            panelId={`pipeline-panel-${item.id}`}
+          />
+        ))}
+      </TabList>
 
       <AnimatedTabPanel tabKey={stage.id}>
-        <article className="flex min-h-[26rem] flex-col justify-between rounded-panel bg-bg-subtle-2 p-7 shadow-marketing sm:p-9">
-          <div>
-            <div className="flex items-start justify-between gap-5">
-              <span className="grid h-14 w-14 place-items-center rounded-card bg-accent text-on-accent">
-                <Icon className="h-6 w-6" />
+        <article
+          id={`pipeline-panel-${stage.id}`}
+          role="tabpanel"
+          aria-label={stage.title}
+          className="rounded-card border border-[var(--color-border-hairline)] bg-[var(--color-bg-subtle-2)] p-6 sm:p-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[var(--color-border-hairline)]">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-control bg-[var(--color-accent-tint)] text-[var(--color-accent)]">
+                <Icon className="w-[18px] h-[18px]" strokeWidth={1.5} aria-hidden="true" />
               </span>
-              <span className="font-mono text-caption font-semibold text-accent">{stage.badge}</span>
+              <div>
+                <h3 className="text-h2 font-medium tracking-heading text-[var(--color-text)]">
+                  {stage.title}
+                </h3>
+                <p className="text-small text-[var(--color-text-secondary)]">{stage.subtitle}</p>
+              </div>
             </div>
-
-            <h3 className="mt-9 text-h1 font-semibold tracking-heading text-text">
-              {stage.title}
-            </h3>
-            <p className="mt-2 text-body font-medium text-accent">{stage.subtitle}</p>
-            <p className="mt-5 max-w-2xl text-body-lg leading-7 text-text-secondary">{stage.description}</p>
-
-            <ul className="mt-7 grid gap-3 sm:grid-cols-3">
-              {stage.highlights.map((highlight) => (
-                <li key={highlight} className="flex items-start gap-2 rounded-card bg-bg p-4 text-small text-text-secondary">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                  <span>{highlight}</span>
-                </li>
-              ))}
-            </ul>
+            <span className="font-mono text-caption tabular-nums text-[var(--color-text-tertiary)]">
+              {stage.badge}
+            </span>
           </div>
 
-          <Link
-            href={stage.href}
-            className="mt-8 inline-flex min-h-12 w-fit items-center gap-2 rounded-full bg-accent px-5 text-body font-semibold text-on-accent transition-colors hover:bg-accent-hover"
-          >
-            {stage.ctaText}
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <p className="mt-6 max-w-2xl text-body-lg leading-relaxed text-[var(--color-text-secondary)]">
+            {stage.description}
+          </p>
+
+          <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+            {stage.highlights.map((highlight) => (
+              <li
+                key={highlight}
+                className="flex items-start gap-2 rounded-control border border-[var(--color-border-hairline)] bg-[var(--color-bg)] px-4 py-3 text-small text-[var(--color-text-secondary)]"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" strokeWidth={1.5} aria-hidden="true" />
+                <span>{highlight}</span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-6 pt-6 border-t border-[var(--color-border-hairline)]">
+            <Link
+              href={stage.href}
+              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-[var(--color-accent)] px-4 text-body font-medium text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-hover)]"
+            >
+              {stage.ctaText}
+              <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            </Link>
+          </div>
         </article>
       </AnimatedTabPanel>
     </div>

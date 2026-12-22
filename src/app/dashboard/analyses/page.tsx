@@ -58,7 +58,7 @@ export default async function UserAnalysesPage() {
             return (
               <div
                 key={anl.id}
-                className="bento-card p-5 sm:p-6 transition-all duration-200"
+                className="bento-card p-5 sm:p-6 transition-colors duration-200"
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-4 border-b border-[var(--glass-border)] gap-4">
                   <div>

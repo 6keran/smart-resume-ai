@@ -201,7 +201,7 @@ export function AtsFriendlyPreview({ data, mode, className = '' }: AtsFriendlyPr
         </div>
 
         {/* Monospace Raw Text Stream */}
-        <div className="p-4 sm:p-6 rounded-2xl bg-[#0F172A] text-[#F8FAFC] font-mono text-xs leading-relaxed overflow-x-auto max-h-[750px] whitespace-pre-wrap select-text border border-slate-800 shadow-inner">
+        <div className="p-4 sm:p-6 rounded-2xl bg-[var(--bg-secondary)] text-[var(--text-primary)] font-mono text-xs leading-relaxed overflow-x-auto max-h-[750px] whitespace-pre-wrap select-text border border-[var(--border-color)]">
           {plainText || 'No resume content available to display.'}
         </div>
       </div>

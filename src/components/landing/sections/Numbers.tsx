@@ -49,7 +49,7 @@ export function Numbers({ productFacts }: NumbersProps) {
           {productNumbers.map((item) => (
             <StaggerChild key={item.label}>
               <article className={styles.numberCard}>
-                <strong className={item.compact ? styles.numberCardFormats : undefined}>{item.value}</strong>
+                <strong className={`tabular-nums ${item.compact ? styles.numberCardFormats : ''}`}>{item.value}</strong>
                 <h3>{item.label}</h3>
                 <p>{item.detail}</p>
               </article>

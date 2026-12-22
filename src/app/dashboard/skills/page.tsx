@@ -42,7 +42,7 @@ export default async function UserSkillsPage() {
         </div>
         <Link
           href="/dashboard/tools/skills"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-all shadow-sm active:scale-95 shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors shadow-xs shrink-0 cursor-pointer"
         >
           <Sparkles className="w-4 h-4" />
           <span>Take a Skill Assessment</span>
@@ -123,7 +123,7 @@ export default async function UserSkillsPage() {
           {unverifiedSkills.map((s) => (
             <div
               key={s.skillId}
-              className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/70 hover:bg-[var(--bg-secondary)] p-5 flex flex-col justify-between space-y-3 transition-all duration-200 hover:border-[var(--accent)]/40"
+              className="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/70 hover:bg-[var(--bg-secondary)] p-5 flex flex-col justify-between space-y-3 transition-colors duration-200 hover:border-[var(--accent)]/40"
             >
               <div>
                 <div className="flex items-center justify-between gap-3 mb-2">
@@ -148,7 +148,7 @@ export default async function UserSkillsPage() {
                 </span>
                 <Link
                   href={`/dashboard/tools/skills/assess/${encodeURIComponent(s.skillName)}`}
-                  className="px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors flex items-center gap-1 cursor-pointer"
                 >
                   <span>Start Test</span>
                   <ArrowRight className="w-3 h-3" />

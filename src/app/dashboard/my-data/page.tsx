@@ -318,39 +318,39 @@ export default function MyCareerDataPage() {
         </div>
 
         {/* AI Transparency & Control Notice */}
-        <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-indigo-950 flex items-start gap-3 shadow-xs">
-          <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+        <div className="p-4 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent)]/25 text-xs text-[var(--text-primary)] flex items-start gap-3 shadow-xs">
+          <div className="w-7 h-7 rounded-lg bg-[var(--accent)] text-white flex items-center justify-center shrink-0 mt-0.5">
             <Sparkles className="w-4 h-4" />
           </div>
           <div className="space-y-1">
-            <h3 className="font-bold text-[13px] text-indigo-900">
+            <h3 className="font-bold text-[13px] text-[var(--text-primary)]">
               AI Transparency &amp; Data Control Notice
             </h3>
-            <p className="leading-relaxed text-[12px] text-indigo-800">
+            <p className="leading-relaxed text-[12px] text-[var(--text-secondary)]">
               Suggestions are generated from your profile, resume, skills, projects, career goals, and saved jobs.
             </p>
-            <p className="text-[11px] text-indigo-700">
+            <p className="text-[11px] text-[var(--text-secondary)]">
               Your information is exclusively used to provide explainable recommendations without hallucinating false credentials or skills. You maintain complete ownership of your career data.
             </p>
           </div>
         </div>
 
         {message && (
-          <div className="p-3.5 rounded-xl border border-[var(--accent)]/30 bg-[#FFFFFF] text-sm text-[var(--text-primary)] flex items-center gap-2">
+          <div className="p-3.5 rounded-xl border border-[var(--accent)]/30 bg-[var(--bg-card)] text-sm text-[var(--text-primary)] flex items-center gap-2">
             <Check className="w-4 h-4 text-[var(--accent)]" />
             <span>{message}</span>
           </div>
         )}
 
         {error && (
-          <div role="alert" className="p-3.5 rounded-xl border border-red-300 bg-[#FFFFFF] text-sm text-red-700 flex items-center gap-2">
+          <div role="alert" className="p-3.5 rounded-xl border border-red-300 bg-[var(--bg-card)] text-sm text-red-700 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4" />
             <span>{error}</span>
           </div>
         )}
 
         {/* 1. Career Goal & Preferences */}
-        <section className="bg-[#FFFFFF] border border-[var(--border-color)] rounded-xl p-6 space-y-5">
+        <section className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-color)] pb-4">
             <div>
               <h2 className="text-base font-bold text-[var(--text-primary)]">Career Goal & Preferences</h2>
@@ -386,7 +386,7 @@ export default function MyCareerDataPage() {
                 onSelect={setTargetRole}
                 placeholder="Type a role or leave blank (Goal not set)"
                 leadingIcon={<Briefcase className="w-4 h-4 text-[var(--text-secondary)]" />}
-                inputClassName="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-lg border border-[#E5E8ED] bg-[#FFFFFF] text-sm text-[#20242B] focus:outline-none focus:border-[#3157C8]"
+                inputClassName="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--input-bg)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
               />
             </div>
 
@@ -546,14 +546,14 @@ export default function MyCareerDataPage() {
                 onChange={setNewSkill}
                 onSelect={(val) => handleSkillAction('addSkill', { skillName: val })}
                 placeholder="Add a verified or practiced skill (e.g. AutoCAD, Financial Modeling, TypeScript)"
-                inputClassName="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-[#E5E8ED] bg-[#FFFFFF] text-sm text-[#20242B] focus:outline-none focus:border-[#3157C8]"
+                inputClassName="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--input-bg)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
               />
             </div>
             <button
               type="button"
               onClick={() => newSkill.trim() && handleSkillAction('addSkill', { skillName: newSkill.trim() })}
               disabled={isSaving || !newSkill.trim()}
-              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--accent)] text-[var(--accent)] bg-[#FFFFFF] hover:bg-[var(--accent)]/5 text-sm font-semibold cursor-pointer disabled:opacity-50"
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--accent)] text-[var(--accent)] bg-[var(--bg-card)] hover:bg-[var(--accent)]/5 text-sm font-semibold cursor-pointer disabled:opacity-50"
             >
               <Plus className="w-4 h-4" />
               <span>Add Skill</span>

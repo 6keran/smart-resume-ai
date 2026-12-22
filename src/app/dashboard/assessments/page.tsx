@@ -40,7 +40,7 @@ export default async function UserAssessmentsPage() {
         </div>
         <Link
           href="/dashboard/tools/skills"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-all shadow-sm active:scale-95 shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors shadow-xs shrink-0 cursor-pointer"
         >
           <FileCheck2 className="w-4 h-4" />
           <span>Take New Assessment</span>
@@ -60,7 +60,7 @@ export default async function UserAssessmentsPage() {
           </p>
           <Link
             href="/dashboard/tools/skills"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 transition-all shadow-md shadow-[var(--accent)]/20"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors shadow-xs"
           >
             <span>Browse Skill Tests</span>
             <ArrowRight className="w-4 h-4" />
@@ -80,7 +80,7 @@ export default async function UserAssessmentsPage() {
             return (
               <div
                 key={a.id}
-                className="bento-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-200"
+                className="bento-card p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors duration-200"
               >
                 <div className="flex items-center gap-3.5">
                   <div
@@ -157,7 +157,7 @@ export default async function UserAssessmentsPage() {
 
                     <Link
                       href={`/dashboard/tools/skills/assess/${encodeURIComponent(a.skill)}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors cursor-pointer"
                     >
                       <span>Retake</span>
                     </Link>

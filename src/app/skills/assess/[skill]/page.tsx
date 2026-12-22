@@ -1006,7 +1006,7 @@ export default function AssessmentRunnerPage() {
   if (errorMessage) {
     return (
       <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-4">
-        <GlassCard className="p-8 max-w-lg text-center space-y-4 shadow-xl border-amber-500/30">
+        <GlassCard className="p-8 max-w-lg text-center space-y-4 shadow-sm border-amber-500/30">
           <AlertTriangle className="w-12 h-12 text-amber-400 mx-auto" />
           <h2 className="text-xl font-bold text-[var(--text-primary)]">Assessment Unavailable</h2>
           <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
@@ -1015,7 +1015,7 @@ export default function AssessmentRunnerPage() {
           <div className="pt-4 flex justify-center gap-3">
             <Link
               href="/skills"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-all shadow-md"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors shadow-xs"
             >
               <ArrowLeft className="w-4 h-4" />
               Return to Skills
@@ -1046,53 +1046,53 @@ export default function AssessmentRunnerPage() {
           </div>
 
           {/* Main Readiness Card */}
-          <div className="bg-white rounded-2xl border border-[#E5E8ED] p-6 sm:p-8 space-y-6 text-left shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E5E8ED] gap-3">
+          <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-6 sm:p-8 space-y-6 text-left shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[var(--border-color)] gap-3">
               <div>
-                <span className="inline-block px-2.5 py-0.5 rounded text-xs font-semibold bg-blue-50 text-[#3157C8] border border-blue-200 mb-2">
+                <span className="inline-block px-2.5 py-0.5 rounded text-xs font-semibold bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/20 mb-2">
                   Proctored Examination
                 </span>
-                <h1 className="text-[24px] sm:text-[28px] font-bold text-[#20242B]">
+                <h1 className="text-[24px] sm:text-[28px] font-bold text-[var(--text-primary)]">
                   {skillParam} Technical Assessment
                 </h1>
-                <p className="text-[14px] text-[#626B78] mt-1">
+                <p className="text-[14px] text-[var(--text-secondary)] mt-1">
                   Mandatory Fullscreen &amp; Camera Readiness Check
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 text-[14px] font-mono px-3.5 py-2 rounded-lg bg-[#F6F7F9] border border-[#E5E8ED]">
-                <Clock className="w-4 h-4 text-[#3157C8]" />
+              <div className="flex items-center gap-2 text-[14px] font-mono px-3.5 py-2 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+                <Clock className="w-4 h-4 text-[var(--accent)]" />
                 <span>{timeLimitMinutes} Minutes</span>
               </div>
             </div>
 
             {/* Assessment Rules Summary */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-4 rounded-xl bg-[#F6F7F9] border border-[#E5E8ED] space-y-1">
-                <div className="text-[12px] uppercase font-bold text-[#626B78]">Questions</div>
-                <div className="text-[16px] font-bold text-[#20242B]">10 Multiple Choice</div>
-                <div className="text-[13px] text-[#626B78]">Randomized from question bank</div>
+              <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1">
+                <div className="text-[12px] uppercase font-bold text-[var(--text-secondary)]">Questions</div>
+                <div className="text-[16px] font-bold text-[var(--text-primary)]">10 Multiple Choice</div>
+                <div className="text-[13px] text-[var(--text-secondary)]">Randomized from question bank</div>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F6F7F9] border border-[#E5E8ED] space-y-1">
-                <div className="text-[12px] uppercase font-bold text-[#626B78]">Passing Score</div>
-                <div className="text-[16px] font-bold text-[#16845B]">70% Required</div>
-                <div className="text-[13px] text-[#626B78]">7 of 10 to certify</div>
+              <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1">
+                <div className="text-[12px] uppercase font-bold text-[var(--text-secondary)]">Passing Score</div>
+                <div className="text-[16px] font-bold text-[var(--color-success)]">70% Required</div>
+                <div className="text-[13px] text-[var(--text-secondary)]">7 of 10 to certify</div>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#F6F7F9] border border-[#E5E8ED] space-y-1">
-                <div className="text-[12px] uppercase font-bold text-[#626B78]">Integrity Policy</div>
-                <div className="text-[16px] font-bold text-[#A96812]">3 Violations Max</div>
-                <div className="text-[13px] text-[#626B78]">Terminates as INCOMPLETE</div>
+              <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1">
+                <div className="text-[12px] uppercase font-bold text-[var(--text-secondary)]">Integrity Policy</div>
+                <div className="text-[16px] font-bold text-[var(--color-warning)]">3 Violations Max</div>
+                <div className="text-[13px] text-[var(--text-secondary)]">Terminates as INCOMPLETE</div>
               </div>
             </div>
 
             {/* Camera Setup & Live Verification Card */}
-            <div className="p-5 rounded-2xl bg-[#F6F7F9] border border-[#E5E8ED] space-y-4">
+            <div className="p-5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Camera className="w-5 h-5 text-[#3157C8]" />
-                  <h3 className="text-[16px] font-bold text-[#20242B]">
+                  <Camera className="w-5 h-5 text-[var(--accent)]" />
+                  <h3 className="text-[16px] font-bold text-[var(--text-primary)]">
                     Camera Proctoring Verification
                   </h3>
                 </div>
@@ -1100,11 +1100,11 @@ export default function AssessmentRunnerPage() {
                 <div className="flex items-center gap-2">
                   {cameraActive && framesVerified ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      <span className="w-2 h-2 rounded-full bg-[#16845B] animate-pulse" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--color-success)]" />
                       Frames Verified ({measuredResolution}, {measuredFps} FPS)
                     </span>
                   ) : measuringFrames ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium bg-blue-50 text-[#3157C8] border border-blue-200">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/20">
                       <RefreshCw className="w-3 h-3 animate-spin" />
                       Verifying Video Frames...
                     </span>
@@ -1125,9 +1125,9 @@ export default function AssessmentRunnerPage() {
               </div>
 
               {/* Assessment Lifecycle Status Banner */}
-              <div className="p-3.5 rounded-xl bg-white border border-[#E5E8ED] flex items-center justify-between text-[13px]">
-                <span className="text-[#626B78]">Assessment Lifecycle Status:</span>
-                <span className="font-bold text-[#3157C8] uppercase tracking-wider text-[12px]">
+              <div className="p-3.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] flex items-center justify-between text-[13px]">
+                <span className="text-[var(--text-secondary)]">Assessment Lifecycle Status:</span>
+                <span className="font-bold text-[var(--accent)] uppercase tracking-wider text-[12px]">
                   {assessmentStatus === 'not_started'
                     ? 'Not Started'
                     : assessmentStatus === 'waiting_camera'
@@ -1142,8 +1142,8 @@ export default function AssessmentRunnerPage() {
                 </span>
               </div>
 
-              <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-[13px] text-[#626B78] leading-relaxed space-y-1">
-                <p className="font-semibold text-[#20242B]">
+              <div className="p-4 rounded-xl bg-[var(--accent-subtle)] border border-[var(--accent)]/20 text-[13px] text-[var(--text-secondary)] leading-relaxed space-y-1">
+                <p className="font-semibold text-[var(--text-primary)]">
                   Candidate Consent &amp; Camera Proctoring Notice:
                 </p>
                 <p>
@@ -1152,7 +1152,7 @@ export default function AssessmentRunnerPage() {
               </div>
 
               {/* Video Preview Box with Persistent Video Element */}
-              <div className="relative rounded-xl overflow-hidden bg-black border border-[#E5E8ED] max-w-md mx-auto aspect-video flex items-center justify-center shadow-inner">
+              <div className="relative rounded-xl overflow-hidden bg-black border border-[var(--border-color)] max-w-md mx-auto aspect-video flex items-center justify-center shadow-inner">
                 {/* Real Mirrored Video Element - Permanently mounted so ref and layout are always available */}
                 <video
                   ref={readinessVideoRef}
@@ -1164,16 +1164,16 @@ export default function AssessmentRunnerPage() {
 
                 {/* State 1: Live Verified Overlay Badge */}
                 {cameraActive && framesVerified && (
-                  <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 border border-[#E5E8ED] text-[10px] text-[#20242B] flex items-center gap-1.5 font-medium z-10 shadow-sm">
-                    <span className="w-2 h-2 rounded-full bg-[#16845B] animate-pulse" />
+                  <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[var(--bg-card)]/95 border border-[var(--border-color)] text-[10px] text-[var(--text-primary)] flex items-center gap-1.5 font-medium z-10 shadow-xs">
+                    <span className="w-2 h-2 rounded-full bg-[var(--color-success)]" />
                     Live Verified Camera Stream ({measuredResolution})
                   </div>
                 )}
 
                 {/* State 2: Camera Loading or Measuring Frames Overlay */}
                 {(cameraLoading || measuringFrames) && (
-                  <div className="absolute inset-0 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center z-10 space-y-2">
-                    <RefreshCw className="w-6 h-6 animate-spin text-[#3157C8]" />
+                  <div className="absolute inset-0 bg-black/75 flex flex-col items-center justify-center p-4 text-center z-10 space-y-2">
+                    <RefreshCw className="w-6 h-6 animate-spin text-[var(--accent)]" />
                     <p className="text-xs font-bold text-white">Verifying Camera & Video Frames...</p>
                     <p className="text-[11px] text-white/80">Checking live video playback and frame delivery</p>
                   </div>
@@ -1181,15 +1181,15 @@ export default function AssessmentRunnerPage() {
 
                 {/* State 3: Not active and not measuring (Initial prompt or idle state) */}
                 {!cameraActive && !measuringFrames && !cameraLoading && (
-                  <div className="absolute inset-0 bg-white flex flex-col items-center justify-center text-center p-6 space-y-3 z-10 border border-dashed border-[#E5E8ED] rounded-xl">
-                    <div className="w-12 h-12 rounded-xl bg-[#F6F7F9] border border-[#E5E8ED] flex items-center justify-center mx-auto text-[#626B78]">
+                  <div className="absolute inset-0 bg-[var(--bg-card)] flex flex-col items-center justify-center text-center p-6 space-y-3 z-10 border border-dashed border-[var(--border-color)] rounded-xl">
+                    <div className="w-12 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center mx-auto text-[var(--text-secondary)]">
                       <Video className="w-6 h-6" />
                     </div>
                     <div>
-                      <h4 className="text-[14px] font-bold text-[#20242B]">
+                      <h4 className="text-[14px] font-bold text-[var(--text-primary)]">
                         Camera Permission &amp; Frame Verification Required
                       </h4>
-                      <p className="text-[13px] text-[#626B78] max-w-sm mx-auto mt-0.5">
+                      <p className="text-[13px] text-[var(--text-secondary)] max-w-sm mx-auto mt-0.5">
                         Click below to request camera access and verify that active video frames are rendering.
                       </p>
                     </div>
@@ -1198,7 +1198,7 @@ export default function AssessmentRunnerPage() {
                       type="button"
                       onClick={handleEnableCamera}
                       disabled={cameraLoading || measuringFrames}
-                      className="px-5 py-2.5 rounded-lg bg-[#3157C8] hover:bg-[#2447AB] text-white text-[13px] font-semibold inline-flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+                      className="px-5 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold inline-flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
                     >
                       <Camera className="w-4 h-4" />
                       <span>Enable Camera &amp; Verify Frames</span>
@@ -1226,36 +1226,36 @@ export default function AssessmentRunnerPage() {
             </div>
 
             {/* Test Rules & Code of Conduct */}
-            <div className="p-4 rounded-xl bg-[#F6F7F9] border border-[#E5E8ED] space-y-2 text-[13px]">
-              <h4 className="font-bold text-[#20242B] flex items-center gap-1.5">
-                <Shield className="w-4 h-4 text-[#3157C8]" />
+            <div className="p-4 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2 text-[13px]">
+              <h4 className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                <Shield className="w-4 h-4 text-[var(--accent)]" />
                 Strict Fullscreen Examination Rules
               </h4>
-              <ul className="space-y-1.5 text-[#626B78] list-disc pl-5">
-                <li><strong className="text-[#20242B]">Mandatory Fullscreen:</strong> The exam starts only in full-screen mode. Exiting fullscreen will pause the timer and log a violation.</li>
-                <li><strong className="text-[#20242B]">Tab Switching:</strong> Switching browser tabs or minimizing the window pauses the exam and logs a violation.</li>
-                <li><strong className="text-[#20242B]">Live Camera:</strong> The camera feed must remain connected. Disconnecting the camera triggers a violation.</li>
-                <li><strong className="text-[#C43D43]">3 Violations Maximum:</strong> Reaching 3 violations automatically terminates the test as <strong className="text-[#C43D43]">INCOMPLETE</strong>.</li>
+              <ul className="space-y-1.5 text-[var(--text-secondary)] list-disc pl-5">
+                <li><strong className="text-[var(--text-primary)]">Mandatory Fullscreen:</strong> The exam starts only in full-screen mode. Exiting fullscreen will pause the timer and log a violation.</li>
+                <li><strong className="text-[var(--text-primary)]">Tab Switching:</strong> Switching browser tabs or minimizing the window pauses the exam and logs a violation.</li>
+                <li><strong className="text-[var(--text-primary)]">Live Camera:</strong> The camera feed must remain connected. Disconnecting the camera triggers a violation.</li>
+                <li><strong className="text-[var(--color-error)]">3 Violations Maximum:</strong> Reaching 3 violations automatically terminates the test as <strong className="text-[var(--color-error)]">INCOMPLETE</strong>.</li>
               </ul>
             </div>
 
             {/* Rules Acknowledgment Checkbox */}
-            <label className="flex items-start gap-3 p-4 rounded-xl border border-[#E5E8ED] bg-[#F6F7F9] cursor-pointer hover:bg-white transition-colors">
+            <label className="flex items-start gap-3 p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] cursor-pointer hover:bg-[var(--bg-card)] transition-colors">
               <input
                 type="checkbox"
                 checked={rulesAccepted}
                 onChange={(e) => setRulesAccepted(e.target.checked)}
-                className="mt-1 rounded border-[#E5E8ED] text-[#3157C8] focus:ring-[#3157C8]"
+                className="mt-1 rounded border-[var(--border-color)] text-[var(--accent)] focus:ring-[var(--accent)]"
               />
-              <span className="text-[14px] text-[#20242B] font-medium leading-relaxed">
+              <span className="text-[14px] text-[var(--text-primary)] font-medium leading-relaxed">
                 I agree to the strict examination rules: I understand that the exam requires fullscreen mode, and that leaving the window, switching tabs, or disconnecting the camera will record violations and terminate the session at 3 violations.
               </span>
             </label>
 
             {/* Action Bar */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-              <div className="text-[13px] text-[#626B78] flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#16845B]" />
+              <div className="text-[13px] text-[var(--text-secondary)] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[var(--color-success)]" />
                 <span>Protected by Smart Resume AI Integrity Engine</span>
               </div>
 
@@ -1263,7 +1263,7 @@ export default function AssessmentRunnerPage() {
                 type="button"
                 onClick={handleStartAssessment}
                 disabled={!cameraActive || !rulesAccepted || startLoading}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-lg bg-[#3157C8] hover:bg-[#2447AB] text-white text-[15px] font-semibold shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[15px] font-semibold shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 {startLoading ? (
                   <>
@@ -1296,10 +1296,10 @@ export default function AssessmentRunnerPage() {
         <>
           {/* SUSPENSION OVERLAY MODAL (Requirement 2: Pause timer and questions when violation occurs) */}
           {isPaused && (
-            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-              <GlassCard className="p-8 max-w-lg text-center space-y-5 border-amber-500/40 shadow-2xl">
+            <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+              <GlassCard className="p-8 max-w-lg text-center space-y-5 border-amber-500/40 shadow-md">
                 <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400">
-                  <ShieldAlert className="w-8 h-8 animate-pulse" />
+                  <ShieldAlert className="w-8 h-8" />
                 </div>
 
                 <div className="space-y-1.5">
@@ -1326,7 +1326,7 @@ export default function AssessmentRunnerPage() {
                   <button
                     type="button"
                     onClick={handleResumeAssessment}
-                    className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold shadow-lg shadow-[var(--accent)]/25 transition-all hover:scale-105 active:scale-95"
+                    className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold shadow-xs transition-colors"
                   >
                     {pauseReason === 'fullscreen_exit' ? (
                       <>
@@ -1364,12 +1364,12 @@ export default function AssessmentRunnerPage() {
             {/* Real-Time Integrity Badges */}
             <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
               <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 FULLSCREEN ACTIVE
               </div>
 
               <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 CAMERA ACTIVE
               </div>
 
@@ -1378,8 +1378,8 @@ export default function AssessmentRunnerPage() {
                   violationCount === 0
                     ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                     : violationCount === 1
-                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/25 animate-pulse'
-                    : 'bg-rose-500/10 text-rose-400 border-rose-500/25 animate-pulse'
+                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/25'
+                    : 'bg-rose-500/10 text-rose-400 border-rose-500/25'
                 }`}
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
@@ -1392,7 +1392,7 @@ export default function AssessmentRunnerPage() {
                   isPaused
                     ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
                     : timeLeft < 180
-                    ? 'border-rose-500/50 bg-rose-500/10 text-rose-400 animate-pulse'
+                    ? 'border-rose-500/50 bg-rose-500/10 text-rose-400'
                     : 'border-[var(--border-color)] bg-[var(--bg-card)] text-[var(--text-primary)]'
                 }`}
               >
@@ -1409,14 +1409,14 @@ export default function AssessmentRunnerPage() {
               {/* Progress Bar */}
               <div className="w-full bg-[var(--bg-elevated)] h-1.5 rounded-full overflow-hidden">
                 <div
-                  className="bg-[var(--accent)] h-full transition-all duration-300"
+                  className="bg-[var(--accent)] h-full transition-[width] duration-300"
                   style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
                 />
               </div>
 
               {/* Question Card */}
               {currentQ && (
-                <GlassCard className="p-6 sm:p-8 space-y-6 text-left" glow>
+                <GlassCard className="p-6 sm:p-8 space-y-6 text-left">
                   <div className="flex items-center justify-between">
                     <span className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-secondary)] text-[var(--accent)]">
                       {currentQ.topic}
@@ -1448,7 +1448,7 @@ export default function AssessmentRunnerPage() {
                           type="button"
                           onClick={() => handleSelectOption(optIdx)}
                           disabled={isPaused}
-                          className={`w-full p-4 rounded-xl border text-left text-xs sm:text-sm font-medium transition-all flex items-center justify-between ${
+                          className={`w-full p-4 rounded-xl border text-left text-xs sm:text-sm font-medium transition-colors flex items-center justify-between ${
                             isSelected
                               ? 'border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--text-primary)] font-semibold'
                               : 'border-[var(--border-color)] bg-[var(--bg-card)] hover:border-[var(--accent)]/40 text-[var(--text-primary)]'
@@ -1483,7 +1483,7 @@ export default function AssessmentRunnerPage() {
                         type="button"
                         onClick={() => !isPaused && setCurrentIndex(idx)}
                         disabled={isPaused}
-                        className={`w-8 h-8 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                        className={`w-8 h-8 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                           isCurr
                             ? 'bg-[var(--accent)] text-white ring-2 ring-[var(--accent)]'
                             : isAnswered
@@ -1543,7 +1543,7 @@ export default function AssessmentRunnerPage() {
                   </div>
 
                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                     Monitoring Active
                   </span>
                 </div>
@@ -1557,8 +1557,8 @@ export default function AssessmentRunnerPage() {
                     playsInline
                     className="w-full h-full object-cover transform -scale-x-100"
                   />
-                  <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/60 backdrop-blur-md text-[9px] text-white/90 font-mono flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[9px] text-white/90 font-mono flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                     <span>STREAMING ({measuredResolution})</span>
                   </div>
                 </div>
@@ -1593,7 +1593,7 @@ export default function AssessmentRunnerPage() {
                   {/* Violation Visual Progress Bar */}
                   <div className="w-full bg-[var(--bg-secondary)] h-2 rounded-full overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-300 ${
+                      className={`h-full transition-[width] duration-300 ${
                         violationCount === 0
                           ? 'bg-emerald-400 w-0'
                           : violationCount === 1
@@ -1638,7 +1638,7 @@ export default function AssessmentRunnerPage() {
       {/* ========================================================================= */}
       {stage === 'result' && attemptResult && (
         <div className="w-full max-w-3xl mx-auto space-y-6 text-left py-8 animate-fade-in">
-          <GlassCard variant="bento" className="p-8 text-center space-y-6" glow>
+          <GlassCard variant="bento" className="p-8 text-center space-y-6">
             <div className="flex justify-center">
               <ScoreRing
                 score={
@@ -1716,7 +1716,7 @@ export default function AssessmentRunnerPage() {
                     setUserAnswers({});
                     setRulesAccepted(false);
                   }}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold text-xs sm:text-sm transition-all shadow-md"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold text-xs sm:text-sm transition-colors shadow-xs"
                 >
                   <RotateCcw className="w-4 h-4" />
                   Retake Assessment
@@ -1725,7 +1725,7 @@ export default function AssessmentRunnerPage() {
 
               <Link
                 href="/skills"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold text-xs sm:text-sm transition-all"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] font-semibold text-xs sm:text-sm transition-colors"
               >
                 Return to Skills Directory
               </Link>
@@ -1766,7 +1766,7 @@ export default function AssessmentRunnerPage() {
                     {roadmap.resources.map((res) => (
                       <div
                         key={res.id}
-                        className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] flex flex-col justify-between space-y-3 hover:border-[var(--accent)] transition-all shadow-sm group"
+                        className="p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] flex flex-col justify-between space-y-3 hover:border-[var(--accent)] transition-colors shadow-xs group"
                       >
                         <div className="space-y-2">
                           <div className="flex items-center justify-between text-[10px]">
@@ -1800,7 +1800,7 @@ export default function AssessmentRunnerPage() {
                           href={res.youtubeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-2 w-full py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                          className="mt-2 w-full py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors"
                         >
                           <Play className="w-3.5 h-3.5 fill-white" />
                           <span>Watch Tutorial</span>

@@ -7,46 +7,40 @@ import {
   Menu,
   X,
   FileText,
-  FileSearch,
   BadgeCheck,
   FileEdit,
-  Briefcase,
   BriefcaseBusiness,
-  LayoutDashboard,
   MessageSquare,
   Wand2,
   Target,
   Home,
-  User,
   LogOut,
-  Sparkles,
   BarChart3,
   HelpCircle,
   Code2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUserProfile } from '@/components/user/UserContext';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { AnimatedDrawer } from '@/components/ui/MotionPrimitives';
+import { BrandMark } from '@/components/ui/BrandMark';
 
 export function Header() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { user, openModal, logout } = useUserProfile();
+  const { user, logout } = useUserProfile();
 
   // If in full assessment screen, admin console, user dashboard, auth pages, or public landing page, hide standard header
   if (
     pathname?.startsWith('/skills/assess/') ||
     pathname?.startsWith('/admin') ||
     pathname?.startsWith('/dashboard') ||
+    pathname?.startsWith('/workspace') ||
     pathname === '/login' ||
     pathname === '/register' ||
     (pathname === '/' && !user)
   ) {
     return null;
   }
-
-  const isPublicLanding = pathname === '/' && !user;
 
   const getPageTitle = () => {
     switch (pathname) {
@@ -80,11 +74,11 @@ export function Header() {
     }
   };
 
-  const navLinks: { label: string; href: string; icon: any; badge?: string }[] = [
+  const navLinks: { label: string; href: string; icon: React.ElementType }[] = [
     { label: 'Home', href: '/', icon: Home },
     { label: 'ATS Score', href: '/ats-score', icon: BarChart3 },
     { label: 'Resume Analyzer', href: '/analyzer', icon: FileText },
-    { label: 'Project Mentor', href: '/projects', icon: Code2, badge: 'New' },
+    { label: 'Project Mentor', href: '/projects', icon: Code2 },
     { label: 'Skill Assessments', href: '/skills', icon: BadgeCheck },
     { label: 'Resume Builder', href: '/builder', icon: FileEdit },
     { label: 'Job Search', href: '/jobs', icon: BriefcaseBusiness },
@@ -96,118 +90,70 @@ export function Header() {
     <>
       <header
         data-no-print="true"
-        className={cn(
-          "app-topbar sticky top-3 z-20 w-auto mx-3 sm:mx-4 glass-nav border border-[var(--border-color)] rounded-full flex items-center justify-between px-4 sm:px-6 no-print overflow-hidden transition-all",
-          isPublicLanding ? "h-12" : "h-14"
-        )}
+        className="app-topbar sticky top-0 z-20 w-full h-14 bg-[var(--color-bg-subtle-2)] border-b border-[var(--color-border-hairline)] flex items-center justify-between px-4 sm:px-6 no-print transition-colors"
       >
-        {/* Left: Brand or Mobile menu button & Title */}
-        <div className="flex items-center gap-3 sm:gap-6 min-w-0 shrink">
-          {isPublicLanding ? (
-            <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-              <div className="w-7 h-7 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform duration-200">
-                <Sparkles className="w-3.5 h-3.5" />
-              </div>
-              <div className="flex items-center gap-1.5 leading-tight">
-                <span className="font-extrabold text-sm sm:text-base tracking-tight text-[var(--text-primary)]">
-                  Smart Resume
-                </span>
-                <span className="text-[10px] font-bold text-[var(--accent)] px-1.5 py-0.5 rounded-md bg-[var(--accent-subtle)] border border-[var(--accent)]/20 uppercase">
-                  AI
-                </span>
-              </div>
-            </Link>
-          ) : (
-            <>
-              <button
-                onClick={() => setMobileMenuOpen(true)}
-                className="md:hidden p-2 rounded-xl border border-[var(--glass-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] active:scale-95 transition-all duration-200 shrink-0"
-                aria-label="Open mobile navigation menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
+        <div className="flex items-center gap-3 min-w-0 shrink">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="md:hidden inline-flex items-center justify-center min-w-11 min-h-11 rounded-control border border-[var(--color-border-hairline)] text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] transition-colors shrink-0"
+            aria-label="Open mobile navigation menu"
+          >
+            <Menu className="w-[18px] h-[18px]" strokeWidth={1.5} aria-hidden="true" />
+          </button>
 
-              <div className="flex items-center min-w-0">
-                <span className="font-semibold text-sm sm:text-base text-[var(--text-primary)] truncate max-w-[120px] xs:max-w-[170px] sm:max-w-none">
-                  {getPageTitle()}
-                </span>
-              </div>
-            </>
-          )}
-
-          {/* Desktop Nav Links when on public landing */}
-          {isPublicLanding && (
-            <nav className="hidden md:flex items-center gap-1 pl-4 border-l border-[var(--glass-border)]">
-              <a
-                href="#features"
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] transition-colors"
-              >
-                Features
-              </a>
-              <a
-                href="#workflow"
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] transition-colors"
-              >
-                Workflow
-              </a>
-              <a
-                href="#ai-assistant"
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] transition-colors"
-              >
-                AI Assistant
-              </a>
-            </nav>
-          )}
+          <div className="flex items-center min-w-0">
+            <span className="font-medium text-body-lg text-[var(--color-text)] truncate max-w-[160px] sm:max-w-none">
+              {getPageTitle()}
+            </span>
+          </div>
         </div>
 
-        {/* Right: Auth buttons / User Profile & Primary action */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-
           {user?.name ? (
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-2">
               <Link
                 href="/dashboard"
                 title={`Dashboard (${user.name})`}
                 aria-label={`Dashboard (${user.name})`}
-                className="inline-flex items-center gap-1.5 p-1.5 sm:px-3 sm:py-1 rounded-full bg-[var(--glass-bg)] border border-[var(--glass-border)] hover:border-[var(--glass-border-hover)] text-xs text-[var(--text-primary)] transition-all duration-200 active:scale-[0.98] cursor-pointer shadow-[var(--shadow-xs)] group shrink-0"
+                className="inline-flex items-center gap-2 min-h-9 px-3 rounded-control bg-[var(--color-bg-subtle)] border border-[var(--color-border-hairline)] hover:border-[var(--color-border)] text-small text-[var(--color-text)] transition-colors shrink-0"
               >
-                <div className="w-5 h-5 rounded-full bg-[var(--accent)]/15 text-[var(--accent)] font-semibold text-[10px] flex items-center justify-center border border-[var(--accent)]/20 shrink-0">
+                <span className="w-5 h-5 rounded-full bg-[var(--color-accent-tint)] text-[var(--color-accent)] font-medium text-caption flex items-center justify-center shrink-0">
                   {user.name.charAt(0).toUpperCase()}
-                </div>
-                <span className="font-semibold text-xs max-w-[90px] lg:max-w-[120px] truncate text-[var(--text-primary)] hidden sm:inline">
+                </span>
+                <span className="font-medium text-small max-w-[110px] lg:max-w-[140px] truncate text-[var(--color-text)] hidden sm:inline">
                   {user.name}
                 </span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-subtle)] text-[var(--accent)] hidden lg:inline">
+                <span className="text-caption font-medium text-[var(--color-accent)] hidden lg:inline">
                   Dashboard
                 </span>
               </Link>
               <button
                 type="button"
                 onClick={() => logout()}
-                className="btn-icon btn-icon-sm rounded-full text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--color-error)] hover:border-[var(--color-error)]/30 transition-all duration-200 cursor-pointer"
+                className="inline-flex items-center justify-center min-w-9 min-h-9 rounded-control border border-[var(--color-border-hairline)] bg-[var(--color-bg-subtle-2)] text-[var(--color-text-secondary)] hover:text-[var(--color-danger)] hover:border-[var(--color-danger)]/40 transition-colors cursor-pointer"
                 title="Sign Out"
                 aria-label="Sign Out"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
               <Link
                 href="/login"
-                className="btn-secondary text-xs h-8 px-3.5"
+                className="inline-flex items-center justify-center min-h-9 px-3.5 rounded-control text-small font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] transition-colors"
               >
                 Sign In
               </Link>
               <Link
                 href="/register"
-                className="btn-primary text-xs h-8 px-4 hidden sm:inline-flex"
+                className="inline-flex items-center justify-center min-h-9 px-4 rounded-control bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] text-small font-medium text-[var(--color-on-accent)] transition-colors hidden sm:inline-flex"
               >
                 Get Started
               </Link>
             </div>
           )}
-
         </div>
       </header>
 
@@ -216,30 +162,36 @@ export function Header() {
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
         containerClassName="lg:hidden"
-        className="app-navigation-drawer w-72 max-w-[85vw] p-5 flex flex-col justify-between"
+        className="app-navigation-drawer w-72 max-w-[85vw] p-4 flex flex-col justify-between bg-[var(--color-bg-subtle-2)]"
       >
         <div>
-          {/* Drawer Header - Text-only branding matching Sidebar */}
-          <div className="flex items-center justify-between pb-4 border-b border-[var(--glass-border)]">
-            <div className="flex flex-col">
-              <span className="font-bold text-[16.5px] tracking-tight text-[var(--text-primary)] leading-tight">
-                Smart Resume
-              </span>
-              <span className="text-[11px] text-[var(--accent)] font-medium tracking-wide uppercase opacity-80">
-                Career Platform
-              </span>
-            </div>
-            <button
+          <div className="flex items-center justify-between pb-4 border-b border-[var(--color-border-hairline)]">
+            <Link
+              href="/"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-1.5 rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] active:scale-95 transition-all duration-200 cursor-pointer"
+              className="flex items-center gap-2.5 min-w-0"
+            >
+              <BrandMark size={28} />
+              <div className="flex flex-col leading-tight">
+                <span className="font-semibold text-body-lg tracking-tight text-[var(--color-text)]">
+                  Smart Resume
+                </span>
+                <span className="text-caption text-[var(--color-text-secondary)]">
+                  Career workspace
+                </span>
+              </div>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="inline-flex items-center justify-center min-w-11 min-h-11 rounded-control text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] transition-colors cursor-pointer"
               aria-label="Close navigation drawer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-[18px] h-[18px]" strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
 
-          {/* Drawer Links */}
-          <nav className="mt-5 space-y-1">
+          <nav className="mt-4 space-y-1" aria-label="Primary drawer navigation">
             {navLinks.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -249,71 +201,64 @@ export function Header() {
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    'w-full h-11 flex items-center gap-3.5 px-3.5 rounded-xl text-[14px] font-medium transition-all duration-200 active:scale-[0.99]',
+                    'w-full min-h-11 flex items-center gap-2.5 px-3 rounded-control text-body font-medium transition-colors',
                     isActive
-                      ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-sm)] font-semibold'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)]'
+                      ? 'bg-[var(--color-bg-subtle)] text-[var(--color-text)] border border-[var(--color-border-hairline)]'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)]'
                   )}
                 >
-                  <div className="w-5 h-5 flex items-center justify-center shrink-0">
-                    <Icon className="w-5 h-5 shrink-0" />
-                  </div>
-                  <span className="truncate flex-1 text-left text-[15px]">{item.label}</span>
-                  {item.badge && (
-                    <span
+                  <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                    <Icon
                       className={cn(
-                        'text-[10px] px-2 py-0.5 rounded-full font-semibold tracking-wide shrink-0',
-                        isActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        'w-[18px] h-[18px]',
+                        isActive ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-tertiary)]'
                       )}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="truncate flex-1 text-left">{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          {/* Extra Tools */}
-          <div className="mt-6 pt-4 border-t border-[var(--glass-border)]">
-            <p className="px-3.5 text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-2.5">
-              AI Tools
+          <div className="mt-6 pt-4 border-t border-[var(--color-border-hairline)]">
+            <p className="px-3 text-caption font-medium text-[var(--color-text-tertiary)] mb-2">
+              AI tools
             </p>
             <div className="space-y-1">
               <Link
                 href="/improver"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full h-11 flex items-center gap-3.5 px-3.5 rounded-xl text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] transition-all duration-200"
+                className="w-full min-h-11 flex items-center gap-2.5 px-3 rounded-control text-body font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] transition-colors"
               >
-                <div className="w-5 h-5 flex items-center justify-center shrink-0">
-                  <Wand2 className="w-[18px] h-[18px] shrink-0" />
-                </div>
+                <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                  <Wand2 className="w-[18px] h-[18px] text-[var(--color-text-tertiary)]" strokeWidth={1.5} aria-hidden="true" />
+                </span>
                 <span className="truncate flex-1 text-left">Resume Improver</span>
               </Link>
               <Link
                 href="/job-match"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full h-11 flex items-center gap-3.5 px-3.5 rounded-xl text-[14px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] transition-all duration-200"
+                className="w-full min-h-11 flex items-center gap-2.5 px-3 rounded-control text-body font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] transition-colors"
               >
-                <div className="w-5 h-5 flex items-center justify-center shrink-0">
-                  <Target className="w-[18px] h-[18px] shrink-0" />
-                </div>
+                <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                  <Target className="w-[18px] h-[18px] text-[var(--color-text-tertiary)]" strokeWidth={1.5} aria-hidden="true" />
+                </span>
                 <span className="truncate flex-1 text-left">Job Match Engine</span>
               </Link>
             </div>
           </div>
         </div>
 
-        {/* Drawer Footer */}
-        <div className="pt-3 border-t border-[var(--glass-border)] space-y-2">
+        <div className="pt-4 border-t border-[var(--color-border-hairline)] space-y-2">
           {user?.name ? (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Link
                 href="/dashboard"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--glass-bg)] border border-[var(--glass-border)] text-[var(--text-primary)] text-xs font-semibold shadow-[var(--shadow-xs)] hover:border-[var(--accent)]/30 transition-all"
+                className="w-full min-h-11 flex items-center justify-center gap-2 px-3 rounded-control bg-[var(--color-bg-subtle)] border border-[var(--color-border-hairline)] text-[var(--color-text)] text-small font-medium hover:border-[var(--color-border)] transition-colors"
               >
                 <span>Dashboard ({user.name})</span>
               </Link>
@@ -323,7 +268,7 @@ export function Header() {
                   setMobileMenuOpen(false);
                   logout();
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-50 transition-all cursor-pointer"
+                className="w-full min-h-11 flex items-center justify-center gap-2 px-3 rounded-control border border-[var(--color-danger)]/30 text-[var(--color-danger)] text-small font-medium hover:bg-[var(--color-danger-tint)] transition-colors cursor-pointer"
               >
                 <span>Sign Out</span>
               </button>
@@ -333,14 +278,14 @@ export function Header() {
               <Link
                 href="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center px-3 py-2.5 rounded-xl border border-[var(--glass-border)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent)]/30 transition-all text-center"
+                className="min-h-11 flex items-center justify-center px-3 rounded-control border border-[var(--color-border)] text-small font-medium text-[var(--color-text)] hover:bg-[var(--color-bg-subtle)] transition-colors text-center"
               >
                 Sign In
               </Link>
               <Link
                 href="/register"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center px-3 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-all text-center shadow-[var(--shadow-sm)]"
+                className="min-h-11 flex items-center justify-center px-3 rounded-control bg-[var(--color-accent)] text-[var(--color-on-accent)] text-small font-medium hover:bg-[var(--color-accent-hover)] transition-colors text-center"
               >
                 Register
               </Link>
@@ -349,9 +294,9 @@ export function Header() {
           <Link
             href="/analyzer"
             onClick={() => setMobileMenuOpen(false)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold shadow-[var(--shadow-sm)] hover:bg-[var(--accent-hover)] transition-all"
+            className="w-full min-h-11 flex items-center justify-center gap-2 px-3 rounded-control bg-[var(--color-accent)] text-[var(--color-on-accent)] text-small font-medium hover:bg-[var(--color-accent-hover)] transition-colors"
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Analyze My Resume</span>
           </Link>
         </div>

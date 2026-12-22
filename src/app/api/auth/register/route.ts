@@ -57,11 +57,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // Production signups prove mailbox ownership through the Firebase registration flow.
     if (firebaseWebConfigured) return nextStep();
-    if (process.env.NODE_ENV === 'production') {
-      return NextResponse.json({ message: 'Email registration is temporarily unavailable.' }, { status: 503 });
-    }
     await registerUser({ name: fullName.trim(), email: email.trim(), password, registrationOnly: true });
     return nextStep();
   } catch (err: unknown) {

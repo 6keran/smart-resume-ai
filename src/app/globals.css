@@ -1,4 +1,10 @@
-@import "tailwindcss" source(none);
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "../**/*.{js,ts,jsx,tsx}";
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -11,18 +17,18 @@
   --color-bg: #f7f6f2;
   --color-bg-subtle: #f0eee8;
   --color-bg-subtle-2: #ffffff;
-  --color-text: #0c0b14;
-  --color-text-secondary: #5f5d69;
-  --color-text-tertiary: #787582;
+  --color-text: #171717;
+  --color-text-secondary: #525252;
+  --color-text-tertiary: #666470;
   --color-border-hairline: #e6e3db;
   --color-border: #cbc7bd;
-  --color-border-input: #6f6d7b;
-  --color-accent: #2211ff;
-  --color-accent-hover: #1a0bd6;
+  --color-border-input: #6b6875;
+  --color-accent: #1d4ed8;
+  --color-accent-hover: #1e40af;
   --color-on-accent: #ffffff;
-  --color-success: #0b7f43;
-  --color-warning: #a86800;
-  --color-danger: #c9363d;
+  --color-success: #15803d;
+  --color-warning: #a16207;
+  --color-danger: #dc2626;
   --color-accent-tint: color-mix(in srgb, var(--color-accent) 9%, var(--color-bg));
   --color-success-tint: color-mix(in srgb, var(--color-success) 10%, var(--color-bg));
   --color-warning-tint: color-mix(in srgb, var(--color-warning) 10%, var(--color-bg));
@@ -42,21 +48,21 @@
   --text-h2--line-height: 1.75rem;
   --text-h1: 1.75rem;
   --text-h1--line-height: 2.125rem;
-  --text-display: clamp(2.125rem, 5vw, 3.5rem);
-  --text-display--line-height: 1.08;
+  --text-display: clamp(2.25rem, 4.5vw, 3.5rem);
+  --text-display--line-height: 1.06;
 
-  --tracking-heading: -0.01em;
-  --tracking-display: -0.02em;
+  --tracking-heading: -0.015em;
+  --tracking-display: -0.025em;
 
-  --radius-control: 0.75rem;
-  --radius-input: 0.875rem;
-  --radius-card: 1.375rem;
-  --radius-panel: 2rem;
-  --radius-marketing: 3.125rem;
+  --radius-control: 0.5rem;
+  --radius-input: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-panel: 1rem;
+  --radius-marketing: 1.25rem;
 
-  --shadow-card: 0 0 0 1px rgb(20 18 40 / 0.086) inset, 0 1px 2px rgb(16 14 40 / 0.05);
-  --shadow-popover: 0 0 0 1px rgb(20 18 40 / 0.12) inset, 0 18px 44px -24px rgb(16 14 40 / 0.35);
-  --shadow-marketing: 0 0 0 1px rgb(20 18 40 / 0.14) inset, 0 2px 4px rgb(16 14 40 / 0.04), 0 18px 40px -14px rgb(16 14 40 / 0.20), 0 44px 90px -34px rgb(16 14 40 / 0.30);
+  --shadow-card: 0 0 0 1px rgb(23 23 23 / 0.08) inset, 0 1px 2px rgb(23 23 23 / 0.04);
+  --shadow-popover: 0 0 0 1px rgb(23 23 23 / 0.1) inset, 0 12px 28px -12px rgb(23 23 23 / 0.14);
+  --shadow-marketing: 0 0 0 1px rgb(23 23 23 / 0.09) inset, 0 2px 6px rgb(23 23 23 / 0.04), 0 16px 36px -18px rgb(23 23 23 / 0.12);
 
   --container-app: 70rem;
   --container-landing: 75rem;
@@ -146,7 +152,7 @@ body,
   --motion-fast: 150ms;
   --motion-base: 200ms;
   --motion-slow: 250ms;
-  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -212,8 +218,6 @@ h6 {
   background: color-mix(in srgb, var(--bg-primary) 88%, transparent);
   border-color: var(--landing-rule);
   box-shadow: 0 1px 0 rgba(255, 255, 255, .03);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 .landing-nav__inner {
@@ -1045,31 +1049,23 @@ h6 {
 
 .glass-panel {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-glass);
 }
 
 .glass-nav {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-nav-blur));
-  -webkit-backdrop-filter: blur(var(--glass-nav-blur));
   border-bottom: 1px solid var(--glass-border);
   box-shadow: var(--shadow-sm);
 }
 
 .glass-sidebar {
   background: var(--glass-bg-elevated);
-  backdrop-filter: blur(var(--glass-nav-blur));
-  -webkit-backdrop-filter: blur(var(--glass-nav-blur));
   border-right: 1px solid var(--glass-border);
 }
 
 .glass-card {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   border-radius: 12px;
   box-shadow: var(--shadow-glass);
@@ -1094,8 +1090,6 @@ h6 {
 
 .glass-card-interactive {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   border-radius: 12px;
   box-shadow: var(--shadow-glass);
@@ -1131,8 +1125,6 @@ h6 {
 /* ─── Hero-level Glass — Extra elevated with stronger frosting ───── */
 .glass-hero {
   background: var(--glass-bg-elevated);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
   border: 1px solid var(--glass-border);
   border-radius: 14px;
   box-shadow: var(--shadow-lg), 0 0 0 1px rgba(255, 255, 255, 0.05);
@@ -1172,8 +1164,6 @@ h6 {
 /* ─── Studio / Workbench Glass Container ────────────────────────────── */
 .glass-workbench {
   background: var(--glass-bg-elevated);
-  backdrop-filter: blur(28px) saturate(1.25);
-  -webkit-backdrop-filter: blur(28px) saturate(1.25);
   border: 1px solid var(--glass-border);
   border-radius: 20px;
   box-shadow: var(--shadow-xl), 0 0 0 1px rgba(255, 255, 255, 0.05);
@@ -1205,8 +1195,6 @@ h6 {
   border-radius: 12px;
   background: rgba(22, 28, 40, 0.6);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 [data-theme="light"] .glass-pill {
@@ -1226,8 +1214,6 @@ h6 {
 /* Section glass container — for wrapping page sections */
 .glass-section {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   border-radius: 14px;
   box-shadow: var(--shadow-glass);
@@ -1294,7 +1280,7 @@ h6 {
   color: #FFFFFF;
   border: 1px solid var(--accent);
   box-shadow: var(--shadow-xs);
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
@@ -1330,7 +1316,7 @@ h6 {
   color: var(--text-primary);
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-xs);
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
@@ -1374,8 +1360,6 @@ h6 {
 /* ─── Backward-compatible SaaS card helpers ─────────────────────────── */
 .saas-card {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   border-radius: 12px;
   box-shadow: var(--shadow-glass);
@@ -1385,8 +1369,6 @@ h6 {
 
 .saas-card-interactive {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1px solid var(--glass-border);
   border-radius: 12px;
   box-shadow: var(--shadow-glass);
@@ -1502,7 +1484,7 @@ h6 {
   border: 1px solid var(--border-color);
   background-color: var(--bg-secondary);
   color: var(--text-secondary);
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 /* ─── Standard Professional Button System ──────────────────────────── */
@@ -1740,7 +1722,7 @@ h6 {
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-xs);
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -1942,39 +1924,26 @@ h6 {
 
 /* ─── Glass overlay for modals/dialogs ──────────────────────────────── */
 .glass-overlay {
-  background: rgba(0, 0, 0, 0.50);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(23, 23, 23, 0.48);
 }
 
 .glass-dialog {
-  background: var(--glass-bg-elevated);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--shadow-xl);
-  border-radius: 20px;
+  background: var(--color-bg-subtle-2);
+  border: 1px solid var(--color-border-hairline);
+  box-shadow: var(--shadow-popover);
+  border-radius: var(--radius-panel);
   position: relative;
   overflow: hidden;
 }
 
-.glass-dialog::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--glass-highlight);
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-/* ─── Antideploy-matched application foundation ─────────────────────
-   Scoped product-shell helpers translate the reference's editorial rhythm
-   to working application screens without affecting resume/print output. */
+/* ─── Paper & Ink application foundation ─────────────────────────────
+   Scoped product-shell helpers preserve editorial rhythm without
+   affecting resume templates or print output. */
 .product-shell {
   --product-wrap: 82rem;
   --product-gutter: clamp(1rem, 3vw, 2.5rem);
   --product-section: clamp(4.5rem, 8vw, 8rem);
-  --product-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --product-ease: cubic-bezier(0.22, 1, 0.36, 1);
   min-width: 0;
   background: var(--color-bg);
   color: var(--color-text);
@@ -1983,7 +1952,7 @@ h6 {
 .product-page {
   width: min(100%, var(--product-wrap));
   margin-inline: auto;
-  padding: clamp(1.25rem, 2.6vw, 2.5rem) var(--product-gutter) clamp(4rem, 7vw, 7rem);
+  padding: clamp(1.25rem, 2.5vw, 2.5rem) var(--product-gutter) clamp(4rem, 7vw, 7rem);
 }
 
 .product-page h1,
@@ -1993,45 +1962,44 @@ h6 {
 }
 
 .product-page h1 {
-  font-size: clamp(2rem, 4vw, 4rem);
-  line-height: 0.98;
-  letter-spacing: -0.055em;
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  font-weight: 600;
 }
 
 .product-page h2 {
-  letter-spacing: -0.04em;
+  letter-spacing: -0.015em;
 }
 
 .product-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.5rem;
   color: var(--accent);
   font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.12em;
-  line-height: 1.2;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
 }
 
 .product-eyebrow::before {
   content: '';
-  width: 0.4rem;
-  height: 0.4rem;
+  width: 0.375rem;
+  height: 0.375rem;
   border-radius: 999px;
   background: currentColor;
 }
 
 .product-display-serif {
   font-family: var(--font-serif), Georgia, serif;
-  font-style: italic;
+  font-style: normal;
   font-weight: 400;
   color: var(--accent);
 }
 
 .product-night {
-  background: var(--night, #0a0a12);
+  background: #171717;
   color: #ffffff;
 }
 
@@ -2042,19 +2010,15 @@ h6 {
 
 .glass-nav,
 .app-topbar {
-  background: color-mix(in srgb, var(--color-bg) 94%, white);
+  background: var(--color-bg-subtle-2);
   border-color: var(--color-border-hairline);
-  box-shadow: 0 0 0 1px rgb(20 18 40 / 0.055) inset, 0 14px 34px -28px rgb(16 14 40 / 0.45);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  box-shadow: var(--shadow-card);
 }
 
 .glass-sidebar,
 .app-sidebar {
-  background: color-mix(in srgb, var(--color-bg) 90%, white);
+  background: var(--color-bg-subtle-2);
   border-color: var(--color-border-hairline);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 .glass-card,
@@ -2067,19 +2031,15 @@ h6 {
 .bento-card {
   background: #ffffff;
   border-color: var(--color-border-hairline);
-  border-radius: 22px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 .glass-hero {
   background: #ffffff;
   border-color: var(--color-border-hairline);
-  border-radius: 30px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow-marketing);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 .glass-card::before,
@@ -2094,16 +2054,14 @@ h6 {
 .liquid-glass-card,
 .saas-card-interactive,
 .bento-card {
-  transition: transform 180ms var(--product-ease, cubic-bezier(0.16, 1, 0.3, 1)), border-color 180ms ease, box-shadow 180ms ease;
+  transition: border-color 160ms var(--product-ease), background-color 160ms var(--product-ease);
 }
 
 .glass-card-interactive:hover,
 .liquid-glass-card:hover,
 .saas-card-interactive:hover,
 .bento-card:hover {
-  transform: translateY(-3px);
   border-color: var(--color-border);
-  box-shadow: var(--shadow-marketing);
 }
 
 .btn-primary,
@@ -2114,36 +2072,36 @@ h6 {
 .btn-destructive,
 .btn-ink-pill,
 .btn-ink-secondary {
-  min-height: 44px;
-  border-radius: 999px;
-  padding-inline: 1.25rem;
-  font-weight: 650;
-  transition: transform 180ms var(--product-ease, cubic-bezier(0.16, 1, 0.3, 1)), background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+  min-height: 40px;
+  border-radius: var(--radius-control);
+  padding-inline: 1rem;
+  font-weight: 500;
+  transition: background-color 160ms var(--product-ease), border-color 160ms var(--product-ease), color 160ms var(--product-ease), transform 120ms var(--product-ease);
 }
 
 .btn-primary,
 .btn-ink-pill {
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12) inset, 0 16px 30px -22px rgb(34 17 255 / 0.75);
+  box-shadow: none;
 }
 
 .btn-primary:hover:not(:disabled),
 .btn-ink-pill:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14) inset, 0 20px 34px -22px rgb(34 17 255 / 0.8);
+  transform: none;
+  box-shadow: none;
 }
 
 .btn-icon {
-  border-radius: 999px;
+  border-radius: var(--radius-control);
 }
 
 .saas-input,
 .search-pill,
 .select-pill {
-  min-height: 46px;
-  border-radius: 14px;
+  min-height: 44px;
+  border-radius: var(--radius-input);
   background: #ffffff;
-  border-color: var(--color-border-hairline);
-  box-shadow: 0 0 0 1px rgb(20 18 40 / 0.035) inset;
+  border-color: var(--color-border-input);
+  box-shadow: none;
 }
 
 .saas-input:focus,
@@ -2153,7 +2111,7 @@ h6 {
 .select-pill:focus,
 .select-pill:focus-visible {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 @media (max-width: 767px) {
@@ -2578,19 +2536,16 @@ body.resume-exporting .no-print {
 
 /* ─── App-Wide Motion System Utilities ─────────────────────────────── */
 .interactive-card {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
-  transform: translateZ(0);
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .interactive-card:hover {
-  transform: translateY(-1.5px) scale(1.01);
-  box-shadow: var(--shadow-md);
   border-color: var(--border-hover);
 }
 
 .interactive-card:active {
-  transform: translateY(0px) scale(0.995);
-  transition: transform 0.08s ease;
+  transform: scale(0.995);
+  transition: transform 80ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Skeleton shimmer loading */

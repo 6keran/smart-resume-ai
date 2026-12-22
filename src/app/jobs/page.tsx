@@ -712,7 +712,7 @@ function JobSearchContent() {
       {/* Return Confirmation Modal */}
       {showConfirmPrompt && pendingApplication && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--text-primary)]/40 flex items-center justify-center p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowConfirmPrompt(false);
           }}
@@ -724,9 +724,8 @@ function JobSearchContent() {
             aria-labelledby="application-confirm-title"
             aria-describedby="application-confirm-description"
             tabIndex={-1}
-            className="reference-panel w-full max-w-md rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xl p-6 space-y-5 animate-fade-in relative overflow-hidden focus:outline-none"
+            className="reference-panel w-full max-w-md rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-md p-6 space-y-5 relative overflow-hidden focus:outline-none"
           >
-            <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/40 to-transparent pointer-events-none" />
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center shrink-0 border border-[var(--accent)]/20 shadow-xs">
@@ -881,7 +880,7 @@ function JobSearchContent() {
               type="button"
               onClick={() => handleNlpSearch()}
               disabled={isParsingNlp || !nlpPrompt.trim()}
-              className="btn-primary text-xs py-2 px-5 rounded-lg inline-flex items-center gap-1.5 shrink-0 shadow-xs hover:shadow-md transition-all cursor-pointer"
+              className="btn-primary text-xs py-2 px-5 rounded-lg inline-flex items-center gap-1.5 shrink-0 shadow-xs transition-colors cursor-pointer"
             >
               {isParsingNlp ? (
                 <>
@@ -957,7 +956,7 @@ function JobSearchContent() {
               onClick={handleUseMyLocation}
               title="Use my location"
               aria-label="Use my location"
-              className="absolute right-2 top-2 z-10 px-2.5 py-1 rounded-lg hover:bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--accent)] active:scale-95 transition-all duration-150 text-xs flex items-center gap-1 font-medium cursor-pointer"
+              className="absolute right-2 top-2 z-10 px-2.5 py-1 rounded-lg hover:bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors duration-150 text-xs flex items-center gap-1 font-medium cursor-pointer"
             >
               <LocateFixed className={`w-3.5 h-3.5 ${geoLocating ? 'animate-spin text-[var(--accent)]' : ''}`} />
               <span className="text-[10px] hidden sm:inline">Use my location</span>
@@ -970,7 +969,7 @@ function JobSearchContent() {
               type="submit"
               data-magnetic="true"
               disabled={isLoading}
-              className="btn-ink-pill w-full !h-[44px] px-6 text-xs sm:text-sm font-bold disabled:opacity-50 shadow-sm hover:shadow-md transition-all"
+              className="btn-ink-pill w-full !h-[44px] px-6 text-xs sm:text-sm font-bold disabled:opacity-50 shadow-xs transition-colors"
             >
               {isLoading ? (
                 <>
@@ -1003,7 +1002,7 @@ function JobSearchContent() {
                 setJobType(next);
                 performSearch(1, false, { employmentType: next === 'any' ? 'all' : next });
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${jobType === 'Internship'
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${jobType === 'Internship'
                 ? 'bg-[var(--accent)] text-white shadow-xs'
                 : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)]'
                 }`}
@@ -1018,7 +1017,7 @@ function JobSearchContent() {
                 setExperienceLevel(next);
                 performSearch(1, false, { experienceLevel: next === 'any' ? 'all' : next });
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${experienceLevel === 'Fresher'
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${experienceLevel === 'Fresher'
                 ? 'bg-[var(--accent)] text-white shadow-xs'
                 : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)]'
                 }`}
@@ -1033,7 +1032,7 @@ function JobSearchContent() {
                 setWorkMode(next);
                 performSearch(1, false, { workplaceType: next === 'any' ? 'all' : next });
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${workMode === 'Remote'
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 ${workMode === 'Remote'
                 ? 'bg-[var(--accent)] text-white shadow-xs'
                 : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-color)]'
                 }`}
@@ -1053,7 +1052,7 @@ function JobSearchContent() {
               aria-label="Filter by experience level"
               value={experienceLevel}
               onChange={(e) => setExperienceLevel(e.target.value)}
-              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-all duration-150 cursor-pointer"
+              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-colors duration-150 cursor-pointer"
             >
               <option value="any">Experience: Any</option>
               <option value="Fresher">Fresher</option>
@@ -1068,7 +1067,7 @@ function JobSearchContent() {
               aria-label="Filter by job type"
               value={jobType}
               onChange={(e) => setJobType(e.target.value)}
-              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-all duration-150 cursor-pointer"
+              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-colors duration-150 cursor-pointer"
             >
               <option value="any">Job type: Any</option>
               <option value="Full-time">Full-time</option>
@@ -1083,7 +1082,7 @@ function JobSearchContent() {
               aria-label="Filter by work mode"
               value={workMode}
               onChange={(e) => setWorkMode(e.target.value)}
-              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-all duration-150 cursor-pointer"
+              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-colors duration-150 cursor-pointer"
             >
               <option value="any">Work mode: Any</option>
               <option value="On-site">On-site</option>
@@ -1096,7 +1095,7 @@ function JobSearchContent() {
               aria-label="Filter by date posted"
               value={postedDays}
               onChange={(e) => setPostedDays(Number(e.target.value))}
-              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-all duration-150 cursor-pointer"
+              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-colors duration-150 cursor-pointer"
             >
               <option value={0}>Posted: Any time</option>
               <option value={1}>Past 24 hours</option>
@@ -1111,7 +1110,7 @@ function JobSearchContent() {
               aria-label="Sort jobs by"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-all duration-150 cursor-pointer"
+              className="p-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)]/80 text-[var(--text-primary)] text-xs font-medium focus:outline-none focus:border-[var(--accent)] transition-colors duration-150 cursor-pointer"
             >
               {hasCandidateResume && <option value="match">Sort: Best Resume Match</option>}
               <option value="relevance">Sort: Relevance</option>
@@ -1392,7 +1391,7 @@ function JobSearchContent() {
             <button
               type="button"
               onClick={() => performSearch(currentPage, true)}
-              className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:opacity-90 text-white font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
+              className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span>Retry Search</span>
@@ -1488,7 +1487,7 @@ function JobSearchContent() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.98 }}
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="reference-panel bg-white rounded-2xl border border-[var(--border-color)] hover:border-[var(--accent)] hover:shadow-md transition-all p-5 flex flex-col justify-between group text-left space-y-4"
+                  className="reference-panel bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] hover:border-[var(--accent)] hover:shadow-md transition-[border-color,box-shadow] p-5 flex flex-col justify-between group text-left space-y-4"
                 >
                 <div className="space-y-2.5">
                   {/* Top: Match Badge & Workplace/Employment */}
@@ -1640,7 +1639,7 @@ function JobSearchContent() {
       {/* Slide-over Detailed Job View Drawer */}
       {selectedJob && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-50 flex justify-end bg-[var(--text-primary)]/40"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedJob(null);
           }}

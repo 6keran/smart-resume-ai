@@ -75,7 +75,7 @@ export function AdminSidebar({ adminEmail, adminRole }: AdminSidebarProps) {
     <aside
       data-no-print="true"
       className={cn(
-        'app-sidebar hidden md:flex flex-col border border-[var(--border-color)] transition-all duration-300 relative z-30 shrink-0 h-[calc(100vh-1.5rem)] sticky top-3 my-3 ml-3 rounded-[26px] overflow-hidden no-print',
+        'app-sidebar hidden md:flex flex-col border border-[var(--border-color)] transition-[width,padding] duration-300 relative z-30 shrink-0 h-[calc(100vh-1.5rem)] sticky top-3 my-3 ml-3 rounded-[26px] overflow-hidden no-print',
         collapsed ? 'w-20' : 'w-64'
       )}
     >
@@ -127,7 +127,7 @@ export function AdminSidebar({ adminEmail, adminRole }: AdminSidebarProps) {
                 href={item.href}
                 title={collapsed ? item.label : undefined}
                 className={cn(
-                  'flex items-center gap-3 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all group relative',
+                  'flex items-center gap-3 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors group relative',
                   isActive
                     ? 'bg-[var(--accent)] text-white'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'

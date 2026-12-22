@@ -22,7 +22,7 @@ export function ThemeToggle({ className = '', variant = 'segmented' }: ThemeTogg
         onClick={toggleTheme}
         aria-label={`Switch to ${isDark ? 'Light' : 'Dark'} mode`}
         title={`Switch to ${isDark ? 'Light' : 'Dark'} mode`}
-        className={`theme-toggle theme-toggle-btn w-9 h-9 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] hover:bg-[var(--bg-secondary)] hover:border-[var(--border-hover)] flex items-center justify-center transition-all duration-150 cursor-pointer shadow-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${className}`}
+        className={`theme-toggle theme-toggle-btn w-9 h-9 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] hover:bg-[var(--bg-secondary)] hover:border-[var(--border-hover)] flex items-center justify-center transition-colors duration-150 cursor-pointer shadow-xs text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${className}`}
       >
         {isDark ? (
           <Sun className="w-4 h-4 text-amber-500 rotate-0 scale-100 transition-transform duration-150" />
@@ -51,9 +51,9 @@ export function ThemeToggle({ className = '', variant = 'segmented' }: ThemeTogg
           e.stopPropagation();
           setTheme('light');
         }}
-        className={`theme-toggle-btn theme-toggle-light flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all duration-150 cursor-pointer select-none whitespace-nowrap shrink-0 ${
+        className={`theme-toggle-btn theme-toggle-light flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer select-none whitespace-nowrap shrink-0 ${
           !isDark
-            ? 'bg-white text-[var(--text-primary)] shadow-xs border border-[var(--border-color)]'
+            ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs border border-[var(--border-color)]'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
         title="Activate Light Mode"
@@ -77,7 +77,7 @@ export function ThemeToggle({ className = '', variant = 'segmented' }: ThemeTogg
           e.stopPropagation();
           setTheme('dark');
         }}
-        className={`theme-toggle-btn theme-toggle-dark flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all duration-150 cursor-pointer select-none whitespace-nowrap shrink-0 ${
+        className={`theme-toggle-btn theme-toggle-dark flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors duration-150 cursor-pointer select-none whitespace-nowrap shrink-0 ${
           isDark
             ? 'bg-[var(--accent)] text-white shadow-xs'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

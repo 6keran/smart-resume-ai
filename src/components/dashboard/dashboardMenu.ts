@@ -1,5 +1,5 @@
 import {
-  Award, BarChart3, Briefcase, Code2, Compass, Database, FileEdit, FileSearch,
+  Award, BarChart3, Briefcase, Code2, Compass, Database, FileCheck2, FileEdit, FileSearch,
   FileText, LayoutDashboard, MessagesSquare, Send, User, Wand2, type LucideIcon,
 } from 'lucide-react';
 
@@ -31,6 +31,7 @@ export const dashboardMenuGroups: { label?: string; items: DashboardMenuItem[] }
   {
     label: 'Workspace',
     items: [
+      { label: 'Editorial Workbench', href: '/workspace', icon: FileCheck2 },
       { label: 'Certifications & Learning', href: '/dashboard/certifications', icon: Award },
       { label: 'Course discovery', href: '/dashboard/courses', icon: Compass },
       { label: 'Job Search', href: '/dashboard/tools/jobs', icon: Briefcase },

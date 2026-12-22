@@ -160,7 +160,7 @@ export function AdminHeader({ adminEmail, adminRole }: AdminHeaderProps) {
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-sm animate-fade-in flex">
+        <div className="fixed inset-0 z-50 lg:hidden bg-[var(--text-primary)]/40 flex">
           <div className="app-navigation-drawer w-72 max-w-[85vw] h-full bg-[var(--bg-secondary)] border-r border-[var(--border-color)] p-5 flex flex-col justify-between shadow-2xl">
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[var(--border-color)]">
@@ -198,7 +198,7 @@ export function AdminHeader({ adminEmail, adminRole }: AdminHeaderProps) {
                       href={item.href}
                       onClick={() => setMobileMenuOpen(false)}
                       className={cn(
-                        'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all',
+                        'flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors',
                         isActive
                           ? 'bg-[var(--accent)] text-white'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card)]'

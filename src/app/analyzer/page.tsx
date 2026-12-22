@@ -561,7 +561,7 @@ export default function ResumeAnalyzerPage() {
                 <div className="relative w-20 h-20 mx-auto">
                   <div className="w-20 h-20 rounded-full border-4 border-[var(--border-color)] border-t-[var(--accent)] animate-spin" />
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <Cpu className="w-8 h-8 text-[var(--accent)] animate-pulse" />
+                    <Cpu className="w-8 h-8 text-[var(--accent)]" />
                   </div>
                 </div>
 
@@ -581,7 +581,7 @@ export default function ResumeAnalyzerPage() {
 
                 <div className="max-w-sm mx-auto w-full bg-[var(--bg-primary)] h-2.5 rounded-full overflow-hidden p-0.5 border border-[var(--border-color)]">
                   <div
-                    className="bg-[var(--accent)] h-full rounded-full transition-all duration-300 ease-out"
+                    className="bg-[var(--accent)] h-full rounded-full transition-[width] duration-300 ease-out"
                     style={{
                       width:
                         state === 'UPLOADING'
@@ -600,10 +600,10 @@ export default function ResumeAnalyzerPage() {
                 onDragLeave={() => setDragActive(false)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
-                className={`relative p-8 sm:p-12 rounded-2xl border-2 border-dashed transition-all duration-300 text-center ${
+                className={`relative p-8 sm:p-12 rounded-2xl border-2 border-dashed transition-colors duration-200 text-center ${
                   dragActive
-                    ? 'border-[var(--accent)] bg-blue-50/50 scale-[1.01]'
-                    : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] hover:bg-white'
+                    ? 'border-[var(--accent)] bg-[var(--accent-subtle)]'
+                    : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] hover:bg-[var(--bg-card)]'
                 }`}
               >
                 <input
@@ -1129,7 +1129,7 @@ export default function ResumeAnalyzerPage() {
                     </div>
                     <div className="w-full bg-[var(--border-color)] h-2 rounded-full overflow-hidden">
                       <div
-                        className="bg-[var(--accent)] h-full rounded-full transition-all duration-500"
+                        className="bg-[var(--accent)] h-full rounded-full transition-[width] duration-500"
                         style={{ width: `${analysisResult.keywordMatchScore}%` }}
                       />
                     </div>
@@ -1145,7 +1145,7 @@ export default function ResumeAnalyzerPage() {
                     </div>
                     <div className="w-full bg-[var(--border-color)] h-2 rounded-full overflow-hidden">
                       <div
-                        className="bg-[#4F46E5] h-full rounded-full transition-all duration-500"
+                        className="bg-[var(--accent)] h-full rounded-full transition-[width] duration-500"
                         style={{ width: `${analysisResult.formattingScore}%` }}
                       />
                     </div>
@@ -1161,7 +1161,7 @@ export default function ResumeAnalyzerPage() {
                     </div>
                     <div className="w-full bg-[var(--border-color)] h-2 rounded-full overflow-hidden">
                       <div
-                        className="bg-[#16845B] h-full rounded-full transition-all duration-500"
+                        className="bg-[var(--color-success)] h-full rounded-full transition-[width] duration-500"
                         style={{ width: `${analysisResult.contentScore}%` }}
                       />
                     </div>
@@ -1177,7 +1177,7 @@ export default function ResumeAnalyzerPage() {
                     </div>
                     <div className="w-full bg-[var(--border-color)] h-2 rounded-full overflow-hidden">
                       <div
-                        className="bg-[var(--accent)] h-full rounded-full transition-all duration-500"
+                        className="bg-[var(--accent)] h-full rounded-full transition-[width] duration-500"
                         style={{ width: `${analysisResult.sectionScore}%` }}
                       />
                     </div>
@@ -1270,10 +1270,10 @@ export default function ResumeAnalyzerPage() {
                       type="button"
                       onClick={() => handleAddMissingSkill(skill)}
                       disabled={alreadyInResume}
-                      className={`px-3 py-1.5 rounded-lg text-[14px] font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-[14px] font-medium border transition-colors flex items-center gap-1.5 cursor-pointer ${
                         alreadyInResume
                           ? 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-color)] cursor-default'
-                          : 'bg-white hover:bg-blue-50 text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--accent)] shadow-xs'
+                          : 'bg-[var(--bg-card)] hover:bg-[var(--accent-subtle)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--accent)] shadow-xs'
                       }`}
                     >
                       {alreadyInResume ? (
@@ -1364,7 +1364,7 @@ export default function ResumeAnalyzerPage() {
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-2xl p-6 border transition-all space-y-4 bg-white shadow-sm ${
+                    className={`rounded-2xl p-6 border transition-colors space-y-4 bg-[var(--bg-card)] shadow-xs ${
                       isRejected
                         ? 'border-[var(--border-color)] opacity-60'
                         : isAppliedToResume
@@ -1480,7 +1480,7 @@ export default function ResumeAnalyzerPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleSaveEdit(item.id, false)}
-                                  className="px-3 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold transition-all cursor-pointer shadow-sm"
+                                  className="px-3 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[13px] font-semibold transition-colors cursor-pointer shadow-xs"
                                 >
                                   Save Changes
                                 </button>

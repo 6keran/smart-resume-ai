@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronDown, FileText, Menu, X } from 'lucide-react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { BrandMark } from '@/components/ui/BrandMark';
 import styles from '../ProfessionalLandingPage.module.css';
 
 const PRODUCT_GROUPS = [
@@ -118,8 +119,8 @@ export function LandingHeader() {
       <header className={styles.landingHeader} aria-hidden={mobileOpen || undefined}>
         <div className={styles.headerInner}>
           <Link href="/" className={styles.landingBrand} aria-label="Smart Resume AI home">
-            <span className={styles.brandIcon} aria-hidden="true"><FileText /></span>
-            <span>Smart Resume <strong>AI</strong></span>
+            <BrandMark size={28} />
+            <span>Smart Resume AI</span>
           </Link>
 
           <nav className={styles.headerNav} aria-label="Main navigation">
@@ -140,7 +141,7 @@ export function LandingHeader() {
                 }}
               >
                 Product
-                <ChevronDown aria-hidden="true" />
+                <ChevronDown strokeWidth={1.5} aria-hidden="true" />
               </button>
 
               {productOpen && (
@@ -189,7 +190,7 @@ export function LandingHeader() {
               setMobileOpen(true);
             }}
           >
-            <Menu aria-hidden="true" />
+            <Menu strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -217,7 +218,7 @@ export function LandingHeader() {
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation menu"
               >
-                <X aria-hidden="true" />
+                <X strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
             <nav className={styles.mobileDrawerNav} aria-label="Mobile navigation">

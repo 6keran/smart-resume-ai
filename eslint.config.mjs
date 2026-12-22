@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "data/test_sandboxes/**",
     "coverage/**",
+    "src/themes/**/*.d.ts",
+    "src/themes/**/*.doc.mjs",
   ]),
   {
     rules: {

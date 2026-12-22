@@ -153,7 +153,7 @@ export default function JobMatchPage() {
                 onSelect={setJobTitle}
                 placeholder="e.g. Data Analyst, Mechanical Engineer"
                 leadingIcon={<Briefcase className="w-4 h-4 text-[var(--text-secondary)]" />}
-                inputClassName="w-full min-h-[42px] pl-9 pr-3 py-2 rounded-lg border border-[#E5E8ED] bg-white text-[#20242B] text-[14px] focus:outline-none focus:border-[#3157C8]"
+                inputClassName="w-full min-h-[42px] pl-9 pr-3 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--input-bg)] text-[var(--text-primary)] text-[14px] focus:outline-none focus:border-[var(--accent)]"
               />
             </div>
 
@@ -212,7 +212,7 @@ export default function JobMatchPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="px-6 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[15px] font-semibold shadow-sm transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
+              className="px-6 py-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[15px] font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
               <span>{isLoading ? 'Analyzing Match...' : 'Compare Against My Resume'}</span>

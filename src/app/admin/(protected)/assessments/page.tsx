@@ -475,7 +475,7 @@ export default function AdminAssessmentsWorkspace() {
               else if (activeTab === 'skills' || activeTab === 'settings') fetchSkills();
               else if (activeTab === 'attempts') fetchAttempts();
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] transition-all active:scale-95 shadow-sm"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] hover:bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] transition-colors shadow-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh
@@ -487,7 +487,7 @@ export default function AdminAssessmentsWorkspace() {
       <div className="flex items-center gap-2 border-b border-[var(--border-color)] overflow-x-auto pb-px">
         <button
           onClick={() => setActiveTab('questions')}
-          className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'questions'
               ? 'border-[var(--accent)] text-[var(--accent)]'
               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -499,7 +499,7 @@ export default function AdminAssessmentsWorkspace() {
 
         <button
           onClick={() => setActiveTab('skills')}
-          className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'skills'
               ? 'border-[var(--accent)] text-[var(--accent)]'
               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -511,7 +511,7 @@ export default function AdminAssessmentsWorkspace() {
 
         <button
           onClick={() => setActiveTab('attempts')}
-          className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'attempts'
               ? 'border-[var(--accent)] text-[var(--accent)]'
               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -523,7 +523,7 @@ export default function AdminAssessmentsWorkspace() {
 
         <button
           onClick={() => setActiveTab('settings')}
-          className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
+          className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'settings'
               ? 'border-[var(--accent)] text-[var(--accent)]'
               : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -699,7 +699,7 @@ export default function AdminAssessmentsWorkspace() {
                         <td className="py-3 px-4 text-center whitespace-nowrap">
                           <button
                             onClick={() => handleToggleQuestionStatus(q.id, q.is_active)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-all ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-colors ${
                               q.is_active
                                 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25'
                                 : 'bg-slate-500/15 text-slate-400 border border-slate-500/30 hover:bg-slate-500/25'
@@ -716,14 +716,14 @@ export default function AdminAssessmentsWorkspace() {
                           <div className="inline-flex items-center gap-2">
                             <button
                               onClick={() => handleOpenEditQuestion(q)}
-                              className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)] transition-all"
+                              className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:text-[var(--accent)] hover:border-[var(--accent)] transition-colors"
                               title="Edit Question"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => setDeletingQuestion(q)}
-                              className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:text-rose-400 hover:border-rose-400 transition-all"
+                              className="p-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:text-rose-400 hover:border-rose-400 transition-colors"
                               title="Delete Question"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -786,7 +786,7 @@ export default function AdminAssessmentsWorkspace() {
 
                     <button
                       onClick={() => handleToggleSkillStatus(s.id, s.is_active)}
-                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-all ${
+                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-colors ${
                         s.is_active
                           ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                           : 'bg-slate-500/15 text-slate-400 border border-slate-500/30'
@@ -954,7 +954,7 @@ export default function AdminAssessmentsWorkspace() {
                         <td className="py-3 px-4 text-right">
                           <button
                             onClick={() => openAttemptDetail(att.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-xs font-semibold transition-all"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-xs font-semibold transition-colors"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             Review
@@ -1029,7 +1029,7 @@ export default function AdminAssessmentsWorkspace() {
                               timeLimitMinutes: s.config.timeLimitMinutes,
                             });
                           }}
-                          className="px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-xs font-semibold transition-all"
+                          className="px-3 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-xs font-semibold transition-colors"
                         >
                           Configure
                         </button>
@@ -1212,7 +1212,7 @@ export default function AdminAssessmentsWorkspace() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-bold shadow-md hover:bg-[var(--accent-hover)] transition-all"
+                  className="px-5 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-bold shadow-xs hover:bg-[var(--accent-hover)] transition-colors"
                 >
                   SAVE QUESTION
                 </button>

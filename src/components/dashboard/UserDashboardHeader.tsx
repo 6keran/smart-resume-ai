@@ -115,7 +115,7 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search jobs, resumes, applications..."
-              className="w-full h-9 pl-9 pr-10 text-xs bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-full text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_rgba(79,131,241,0.22)] transition-all"
+              className="w-full h-9 pl-9 pr-10 text-xs bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-full text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 transition-colors"
             />
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-[var(--text-muted)] px-1.5 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)]">
               ↵
@@ -150,7 +150,7 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
           <div className="relative">
             <button
               onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-              className="flex items-center gap-2 p-1 sm:px-2.5 rounded-full border border-[var(--border-color)] hover:border-[var(--border-hover)] bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-2 p-1 sm:px-2.5 rounded-full border border-[var(--border-color)] hover:border-[var(--border-hover)] bg-[var(--bg-card)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer shadow-xs"
               aria-label="User menu"
               aria-expanded={profileDropdownOpen}
             >
@@ -229,7 +229,7 @@ export function UserDashboardHeader({ user }: UserDashboardHeaderProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-sm flex"
+            className="fixed inset-0 z-50 lg:hidden bg-[var(--text-primary)]/40 flex"
             onClick={(e) => {
               if (e.target === e.currentTarget) setMobileMenuOpen(false);
             }}

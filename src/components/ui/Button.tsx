@@ -23,13 +23,13 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       className,
       variant = 'primary',
       size = 'md',
-      rounded = 'full',
+      rounded = 'xl',
       isLoading = false,
       leftIcon,
       rightIcon,
       href,
       disabled,
-      glow = false,
+      glow: _glow = false,
       ...props
     },
     ref
@@ -41,7 +41,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ghost: 'btn-ghost',
       ink: 'btn-ink-pill',
       destructive: 'btn-destructive',
-      glossy: 'btn-primary shadow-lg',
+      glossy: 'btn-primary',
     };
 
     const sizeClasses = {
@@ -56,15 +56,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const roundedClasses = {
       full: 'rounded-full',
-      xl: 'rounded-xl',
-      '2xl': 'rounded-2xl',
+      xl: 'rounded-control',
+      '2xl': 'rounded-card',
     };
 
     const combinedClasses = cn(
       variantClasses[variant],
       sizeClasses[size],
       roundedClasses[rounded],
-      glow && 'shadow-[var(--shadow-marketing)]',
       isLoading && 'opacity-80 pointer-events-none',
       className
     );
@@ -103,4 +102,3 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 
 Button.displayName = 'Button';
-

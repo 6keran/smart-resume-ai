@@ -270,7 +270,7 @@ export default function DashboardResumesGrid({ initialResumes }: DashboardResume
               <div
                 key={r.id}
                 data-testid={`resume-card-${r.id}`}
-                className={`bg-white rounded-2xl border p-6 flex flex-col justify-between transition-all duration-200 hover:border-slate-300 shadow-sm ${
+                className={`bg-[var(--bg-card)] rounded-2xl border p-6 flex flex-col justify-between transition-[border-color,box-shadow] duration-200 hover:border-[var(--border-hover)] shadow-xs ${
                   r.isActive ? 'ring-2 ring-[var(--accent)]/30 border-[var(--accent)]' : 'border-[var(--border-color)]'
                 }`}
               >
@@ -412,9 +412,9 @@ export default function DashboardResumesGrid({ initialResumes }: DashboardResume
           role="dialog"
           aria-modal="true"
           aria-labelledby="remove-resume-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4"
         >
-          <div className="reference-panel w-full max-w-md rounded-2xl bg-white border border-[var(--border-color)] p-6 shadow-xl space-y-4">
+          <div className="reference-panel w-full max-w-md rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-md space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
@@ -477,9 +477,9 @@ export default function DashboardResumesGrid({ initialResumes }: DashboardResume
           role="dialog"
           aria-modal="true"
           aria-labelledby="rename-resume-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--text-primary)]/40 p-4"
         >
-          <div className="reference-panel w-full max-w-md rounded-2xl bg-white border border-[var(--border-color)] p-6 shadow-xl space-y-4">
+          <div className="reference-panel w-full max-w-md rounded-2xl bg-[var(--bg-card)] border border-[var(--border-color)] p-6 shadow-md space-y-4">
             <div className="flex items-center justify-between border-b border-[var(--border-color)] pb-3">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-4 h-4 text-[var(--accent)]" />

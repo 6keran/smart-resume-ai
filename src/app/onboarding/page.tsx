@@ -281,7 +281,7 @@ export default function OnboardingPage() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      <header className="bg-[#FFFFFF] border-b border-[var(--border-color)]">
+      <header className="bg-[var(--bg-card)] border-b border-[var(--border-color)]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link href="/dashboard" className="text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]">
@@ -295,7 +295,7 @@ export default function OnboardingPage() {
             type="button"
             onClick={handleSkip}
             disabled={isSaving}
-            className="px-3.5 py-2 rounded-lg border border-[var(--border-color)] bg-[#FFFFFF] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--text-primary)]/30 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--text-primary)]/30 transition-colors cursor-pointer disabled:opacity-50"
           >
             Skip for now
           </button>
@@ -304,7 +304,7 @@ export default function OnboardingPage() {
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {/* Stepper Header */}
-        <div className="bg-[#FFFFFF] border border-[var(--border-color)] rounded-xl p-5">
+        <div className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl p-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {[
               { id: 1, label: 'Step 1', title: 'Role & Preferences', icon: Target },
@@ -324,7 +324,7 @@ export default function OnboardingPage() {
                       ? 'border-[var(--accent)] bg-[var(--accent)]/5'
                       : isDone
                       ? 'border-[var(--border-color)] bg-[var(--bg-primary)]'
-                      : 'border-[var(--border-color)] bg-[#FFFFFF]'
+                      : 'border-[var(--border-color)] bg-[var(--bg-card)]'
                   }`}
                 >
                   <div
@@ -332,7 +332,7 @@ export default function OnboardingPage() {
                       isActive
                         ? 'bg-[var(--accent)] text-white'
                         : isDone
-                        ? 'bg-[var(--text-primary)] text-white'
+                        ? 'bg-[var(--text-primary)] text-[var(--bg-card)]'
                         : 'bg-[var(--bg-primary)] text-[var(--text-secondary)]'
                     }`}
                   >
@@ -353,7 +353,7 @@ export default function OnboardingPage() {
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 p-4 rounded-xl border border-red-300 bg-[#FFFFFF] text-sm text-red-700"
+            className="flex items-start gap-2.5 p-4 rounded-xl border border-red-300 bg-[var(--bg-card)] text-sm text-red-700"
           >
             <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0" />
             <span>{error}</span>
@@ -362,7 +362,7 @@ export default function OnboardingPage() {
 
         {/* STEP 1 */}
         {step === 1 && (
-          <section className="bg-[#FFFFFF] border border-[var(--border-color)] rounded-xl p-6 space-y-6">
+          <section className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl p-6 space-y-6">
             <div>
               <h1 className="text-xl font-bold text-[var(--text-primary)]">What role are you aiming for?</h1>
               <p className="text-sm text-[var(--text-secondary)] mt-1">
@@ -382,7 +382,7 @@ export default function OnboardingPage() {
                 onSelect={setTargetRole}
                 placeholder="Start typing a role (e.g. Mechanical Engineer, Data Analyst, HR Generalist)"
                 leadingIcon={<Briefcase className="w-4 h-4 text-[var(--text-secondary)]" />}
-                inputClassName="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg border border-[#E5E8ED] bg-[#FFFFFF] text-sm text-[#20242B] focus:outline-none focus:border-[#3157C8]"
+                inputClassName="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg border border-[var(--border-color)] bg-[var(--input-bg)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
               />
 
               <div className="pt-2">
@@ -517,7 +517,7 @@ export default function OnboardingPage() {
 
         {/* STEP 2 */}
         {step === 2 && (
-          <section className="bg-[#FFFFFF] border border-[var(--border-color)] rounded-xl p-6 space-y-6">
+          <section className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl p-6 space-y-6">
             <div>
               <h2 className="text-xl font-bold text-[var(--text-primary)]">Import your resume or enter core details</h2>
               <p className="text-sm text-[var(--text-secondary)] mt-1">
@@ -654,7 +654,7 @@ export default function OnboardingPage() {
 
         {/* STEP 3 */}
         {step === 3 && (
-          <section className="bg-[#FFFFFF] border border-[var(--border-color)] rounded-xl p-6 space-y-6">
+          <section className="bg-[var(--bg-card)] border border-[var(--border-color)] rounded-xl p-6 space-y-6">
             <div>
               <h2 className="text-xl font-bold text-[var(--text-primary)]">Confirm your career profile</h2>
               <p className="text-sm text-[var(--text-secondary)] mt-1">
@@ -701,13 +701,13 @@ export default function OnboardingPage() {
                     onChange={setNewSkillInput}
                     onSelect={(val) => handleAddSkill(val)}
                     placeholder="Type a skill (e.g. AutoCAD, Financial Modeling, Python, Figma)"
-                    inputClassName="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-[#E5E8ED] bg-[#FFFFFF] text-sm text-[#20242B] focus:outline-none focus:border-[#3157C8]"
+                    inputClassName="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--input-bg)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => handleAddSkill()}
-                  className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--accent)] text-[var(--accent)] bg-[#FFFFFF] hover:bg-[var(--accent)]/5 text-sm font-semibold cursor-pointer"
+                  className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-[var(--accent)] text-[var(--accent)] bg-[var(--bg-card)] hover:bg-[var(--accent)]/5 text-sm font-semibold cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Add Skill</span>

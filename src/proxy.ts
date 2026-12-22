@@ -77,7 +77,10 @@ function forwardWithPathname(request: NextRequest, pathname: string): NextRespon
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
-    dev ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
+    // Allow Astryx's static #astryx-layer-slide-rules @position-try stylesheet by exact SHA-256 hash.
+    dev
+      ? "style-src 'self' 'unsafe-inline'"
+      : `style-src 'self' 'nonce-${nonce}' 'sha256-7RCzpugkJ4JcWivB/25TI7s8Lxo575bXK3fGWOd+B9E='`,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob: https://*.googleusercontent.com",
     "font-src 'self' data:",
@@ -152,6 +155,7 @@ export async function proxy(request: NextRequest) {
     pathname === '/analyzer' ||
     pathname === '/resume-analyzer' ||
     pathname === '/ats-score' ||
+    pathname === '/workspace' ||
     pathname.startsWith('/skills/certificate/');
   if (isPublicPage) {
     const res = forwardWithPathname(request, pathname);

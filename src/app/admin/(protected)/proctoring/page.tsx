@@ -258,7 +258,7 @@ export default function AdminProctoringPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[var(--border-color)] gap-4">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20 mb-2">
-            <Radio className="w-3.5 h-3.5 text-red-500 animate-pulse" />
+            <Radio className="w-3.5 h-3.5 text-red-500" />
             Live Candidate Proctoring Center
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
@@ -271,7 +271,7 @@ export default function AdminProctoringPage() {
 
         <button
           onClick={fetchProctoringData}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-xs font-semibold shadow-sm transition-all"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-elevated)] text-[var(--text-primary)] text-xs font-semibold shadow-xs transition-colors"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Refresh Feed</span>
@@ -279,8 +279,8 @@ export default function AdminProctoringPage() {
       </div>
 
       {/* Candidate Consent Notice Banner */}
-      <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-start gap-3 text-xs leading-relaxed">
-        <Lock className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+      <div className="p-4 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent)]/25 flex items-start gap-3 text-xs leading-relaxed">
+        <Lock className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
         <div>
           <strong className="text-[var(--text-primary)] block font-semibold">
             Candidate Privacy & Consent Compliance:
@@ -310,7 +310,7 @@ export default function AdminProctoringPage() {
         <div className="reference-panel p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs font-medium text-[var(--text-secondary)]">Total Telemetry Events</span>
-            <Activity className="w-4 h-4 text-indigo-400" />
+            <Activity className="w-4 h-4 text-[var(--accent)]" />
           </div>
           <span className="text-2xl font-black text-[var(--text-primary)]">
             {data?.totalEvents || 0}
@@ -376,7 +376,7 @@ export default function AdminProctoringPage() {
                 <div
                   key={sess.id}
                   onClick={() => setSelectedSession(sess)}
-                  className={`p-3.5 rounded-xl border text-xs cursor-pointer transition-all space-y-2 ${
+                  className={`p-3.5 rounded-xl border text-xs cursor-pointer transition-colors space-y-2 ${
                     isSelected
                       ? 'border-[var(--accent)] bg-[var(--accent)]/10 shadow-sm ring-1 ring-[var(--accent)]/20'
                       : 'border-[var(--border-color)] bg-[var(--bg-secondary)]/50 hover:border-[var(--border-hover)]'
@@ -394,7 +394,7 @@ export default function AdminProctoringPage() {
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 uppercase tracking-wider ${
                         isLive
-                          ? 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 animate-pulse'
+                          ? 'bg-[var(--accent-subtle)] text-[var(--accent)] border border-[var(--accent)]/30'
                           : sess.status === 'passed'
                           ? 'bg-emerald-500/10 text-emerald-400'
                           : sess.status === 'terminated'
@@ -417,7 +417,7 @@ export default function AdminProctoringPage() {
                       <span
                         className={`w-2 h-2 rounded-full ${
                           isLive && isGoodHealth
-                            ? 'bg-emerald-400 animate-pulse'
+                            ? 'bg-emerald-400'
                             : isLive
                             ? 'bg-amber-400'
                             : 'bg-slate-500'
@@ -454,13 +454,13 @@ export default function AdminProctoringPage() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleModerateSession('warn', selectedSession.id)}
-                  className="px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-xs font-semibold transition-all cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Send Warning
                 </button>
                 <button
                   onClick={() => handleModerateSession('terminate', selectedSession.id)}
-                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                 >
                   Terminate Session
                 </button>
@@ -499,7 +499,7 @@ export default function AdminProctoringPage() {
 
                   {/* Top Live Overlay HUD */}
                   <div className="absolute top-3 left-3 flex items-center gap-2 bg-white/95 px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] text-[10px] text-[var(--text-primary)] font-mono shadow-sm">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#16845B] animate-pulse" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#16845B]" />
                     <span className="font-bold tracking-wide">LIVE PROCTOR STREAM</span>
                     <span className="text-[var(--text-secondary)]">({liveResolution} • {liveFps} FPS)</span>
                   </div>
@@ -538,7 +538,7 @@ export default function AdminProctoringPage() {
               ) : (
                 /* Privacy Protection Placeholder when test is completed/inactive */
                 <div className="relative aspect-video rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden flex flex-col items-center justify-center text-center p-6 space-y-3">
-                  <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+                  <div className="w-14 h-14 rounded-2xl bg-[var(--accent-subtle)] border border-[var(--accent)]/25 flex items-center justify-center text-[var(--accent)]">
                     <Lock className="w-7 h-7 opacity-80" />
                   </div>
                   <div className="space-y-1 max-w-md">
@@ -614,7 +614,7 @@ export default function AdminProctoringPage() {
       <GlassCard className="p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-color)] pb-3">
           <div className="flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-indigo-400" />
+            <Terminal className="w-4 h-4 text-[var(--accent)]" />
             <h3 className="font-bold text-sm text-[var(--text-primary)]">
               Real-Time Behavioral Audit Log Stream
             </h3>
@@ -627,7 +627,7 @@ export default function AdminProctoringPage() {
                 <button
                   key={sev}
                   onClick={() => setSeverityFilter(sev)}
-                  className={`px-2.5 py-1 rounded-lg font-semibold uppercase text-[10px] transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg font-semibold uppercase text-[10px] transition-colors cursor-pointer ${
                     severityFilter === sev
                       ? 'bg-[var(--accent)] text-white shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -667,7 +667,7 @@ export default function AdminProctoringPage() {
                         ? 'bg-rose-500 ring-2 ring-rose-500/30'
                         : evt.severity === 'warning'
                         ? 'bg-amber-500 ring-2 ring-amber-500/30'
-                        : 'bg-indigo-400'
+                        : 'bg-[var(--accent)]'
                     }`}
                   />
                   <div>

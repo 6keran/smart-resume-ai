@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { firebaseWebConfigured } from '@/lib/firebaseConfig';
 import Image from 'next/image';
 import {
   User,
@@ -201,7 +202,7 @@ export default function UserProfilePage() {
     setIsChangingPass(true);
 
     try {
-      if (user?.authProvider === 'password' && user.hasLocalPassword === false && user.email) {
+      if (firebaseWebConfigured && user?.authProvider === 'password' && user.hasLocalPassword === false && user.email) {
         const firebase = await import('@/lib/firebaseClient');
         try {
           await firebase.changeFirebasePassword(user.email, currentPassword, newPassword);
@@ -355,9 +356,9 @@ export default function UserProfilePage() {
             aria-selected={activeTab === 'student'}
             type="button"
             onClick={() => setActiveTab('student')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer flex items-center gap-2 ${
               activeTab === 'student'
-                ? 'bg-[var(--accent)] text-white shadow-sm'
+                ? 'bg-[var(--accent)] text-white shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -369,7 +370,7 @@ export default function UserProfilePage() {
             aria-selected={activeTab === 'account'}
             type="button"
             onClick={() => setActiveTab('account')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer flex items-center gap-2 ${
               activeTab === 'account'
                 ? 'bg-[var(--accent)] text-white shadow-sm'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -879,14 +880,14 @@ export default function UserProfilePage() {
                 <div className="pt-3 border-t border-[var(--border-color)] space-y-2">
                   <Link
                     href="/dashboard/tools/guidance"
-                    className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--accent)]/10 text-[var(--text-primary)] hover:text-[var(--accent)] transition-all font-semibold text-sm"
+                    className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--accent)]/10 text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors font-semibold text-sm"
                   >
                     <span>View Career Studio</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                   <Link
                     href="/dashboard/tools/jobs"
-                    className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--accent)]/10 text-[var(--text-primary)] hover:text-[var(--accent)] transition-all font-semibold text-sm"
+                    className="w-full flex items-center justify-between p-2.5 rounded-lg bg-[var(--bg-secondary)] hover:bg-[var(--accent)]/10 text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors font-semibold text-sm"
                   >
                     <span>Browse Fresher & Internship Jobs</span>
                     <ExternalLink className="w-4 h-4" />

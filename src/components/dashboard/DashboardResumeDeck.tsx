@@ -174,7 +174,7 @@ export default function DashboardResumeDeck({
                   cx="30"
                   cy="30"
                   r="26"
-                  className="stroke-[var(--accent)] transition-all duration-500 ease-out"
+                  className="stroke-[var(--accent)] transition-[stroke-dashoffset] duration-500 ease-out"
                   strokeWidth="5"
                   strokeDasharray={circumference}
                   strokeDashoffset={strokeDashoffset}
