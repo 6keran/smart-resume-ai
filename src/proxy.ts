@@ -80,14 +80,14 @@ function forwardWithPathname(request: NextRequest, pathname: string): NextRespon
     // Allow Astryx's static #astryx-layer-slide-rules @position-try stylesheet by exact SHA-256 hash.
     dev
       ? "style-src 'self' 'unsafe-inline'"
-      : `style-src 'self' 'nonce-${nonce}' 'sha256-7RCzpugkJ4JcWivB/25TI7s8Lxo575bXK3fGWOd+B9E='`,
+      : `style-src 'self' 'nonce-${nonce}' 'sha256-7RCzpugkJ4JcWivB/25TI7s8Lxo575bXK3fGWOd+B9E=' https://accounts.google.com`,
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob: https://*.googleusercontent.com",
     "font-src 'self' data:",
     "media-src 'self' blob:",
     "worker-src 'self' blob:",
     "frame-src 'self' blob: https://challenges.cloudflare.com https://accounts.google.com" + authOrigin,
-    "connect-src 'self' https://challenges.cloudflare.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://api.pwnedpasswords.com" + authOrigin + devConnectExtras,
+    "connect-src 'self' https://accounts.google.com https://challenges.cloudflare.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com https://api.pwnedpasswords.com" + authOrigin + devConnectExtras,
     "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'",
   ].join('; ');
   requestHeaders.set('Content-Security-Policy', policy);

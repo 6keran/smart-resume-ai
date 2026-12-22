@@ -15,6 +15,9 @@ const firebaseEmulatorConfigured = Boolean(
 const firebaseExplicitlyEnabled =
   process.env.NEXT_PUBLIC_ENABLE_FIREBASE_AUTH === 'true' || firebaseEmulatorConfigured;
 
+export const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || '';
+export const googleOAuthConfigured = Boolean(googleClientId);
+
 export const firebaseGoogleConfigured = Boolean(
   firebaseWebConfig.apiKey &&
   firebaseWebConfig.authDomain &&

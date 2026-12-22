@@ -1,6 +1,6 @@
 import 'server-only';
-import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTPayload } from 'jose';
-import { firebaseGoogleConfigured, firebaseWebConfig } from '@/lib/firebaseConfig';
+import { createRemoteJWKSet, decodeJwt, errors as joseErrors, jwtVerify, type JWTPayload } from 'jose';
+import { firebaseGoogleConfigured, firebaseWebConfig, googleClientId } from '@/lib/firebaseConfig';
 
 export type FirebaseProvider = 'google.com' | 'password';
 
@@ -22,6 +22,8 @@ export class FirebaseVerificationError extends Error {
   }
 }
 
+const GOOGLE_ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
+const GOOGLE_JWKS_URL = new URL('https://www.googleapis.com/oauth2/v3/certs');
 const FIREBASE_JWKS_URL = new URL(
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',
 );
@@ -36,10 +38,15 @@ const INVALID_TOKEN_JOSE_CODES = new Set([
   'ERR_JWKS_MULTIPLE_MATCHING_KEYS',
 ]);
 
-let cachedJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+let cachedGoogleJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+let cachedFirebaseJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+
+function getGoogleJwks() {
+  return cachedGoogleJwks ??= createRemoteJWKSet(GOOGLE_JWKS_URL);
+}
 
 function getFirebaseJwks() {
-  return cachedJwks ??= createRemoteJWKSet(FIREBASE_JWKS_URL);
+  return cachedFirebaseJwks ??= createRemoteJWKSet(FIREBASE_JWKS_URL);
 }
 
 function firebaseUnavailable() {
@@ -48,6 +55,14 @@ function firebaseUnavailable() {
 
 function invalidTokenError() {
   return new FirebaseVerificationError('Sign in again to verify your Firebase account.', 401, 'invalid-token');
+}
+
+function getConfiguredGoogleClientId(): string {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || googleClientId).trim();
+  if (!clientId) {
+    throw new Error('Set NEXT_PUBLIC_GOOGLE_CLIENT_ID or GOOGLE_CLIENT_ID in the environment.');
+  }
+  return clientId;
 }
 
 function getConfiguredProjectId(): string {
@@ -111,24 +126,41 @@ interface FirebaseJwtClaims extends JWTPayload {
 }
 
 export async function verifyFirebaseIdentity(idToken: string): Promise<FirebaseIdentity> {
-  let projectId: string;
+  if (!idToken || typeof idToken !== 'string') {
+    throw invalidTokenError();
+  }
+
+  let unverifiedIssuer = '';
   try {
-    projectId = getConfiguredProjectId();
+    unverifiedIssuer = String(decodeJwt(idToken).iss ?? '').trim();
+  } catch {
+    throw invalidTokenError();
+  }
+
+  const isGoogleIdToken = GOOGLE_ISSUERS.has(unverifiedIssuer);
+
+  let expectedIssuer: string | string[];
+  let expectedAudience: string;
+  try {
+    if (isGoogleIdToken) {
+      expectedIssuer = ['https://accounts.google.com', 'accounts.google.com'];
+      expectedAudience = getConfiguredGoogleClientId();
+    } else {
+      const projectId = getConfiguredProjectId();
+      expectedIssuer = `https://securetoken.google.com/${projectId}`;
+      expectedAudience = projectId;
+    }
   } catch (error) {
     logVerificationError('configuration', error, idToken);
     throw firebaseUnavailable();
   }
 
-  if (!idToken || typeof idToken !== 'string') {
-    throw invalidTokenError();
-  }
-
   let claims: FirebaseJwtClaims;
   try {
-    const { payload } = await jwtVerify(idToken, getFirebaseJwks(), {
+    const { payload } = await jwtVerify(idToken, isGoogleIdToken ? getGoogleJwks() : getFirebaseJwks(), {
       algorithms: ['RS256'],
-      issuer: `https://securetoken.google.com/${projectId}`,
-      audience: projectId,
+      issuer: expectedIssuer,
+      audience: expectedAudience,
       clockTolerance: 30,
     });
     claims = payload as FirebaseJwtClaims;
@@ -149,9 +181,15 @@ export async function verifyFirebaseIdentity(idToken: string): Promise<FirebaseI
     throw invalidTokenError();
   }
 
-  const provider = claims.firebase?.sign_in_provider;
-  if (claims.firebase?.tenant || (provider !== 'google.com' && provider !== 'password')) {
-    throw new FirebaseVerificationError('This Firebase sign-in method is unavailable.', 401, 'invalid-token');
+  let provider: FirebaseProvider;
+  if (isGoogleIdToken) {
+    provider = 'google.com';
+  } else {
+    const fbProvider = claims.firebase?.sign_in_provider;
+    if (claims.firebase?.tenant || (fbProvider !== 'google.com' && fbProvider !== 'password')) {
+      throw new FirebaseVerificationError('This Firebase sign-in method is unavailable.', 401, 'invalid-token');
+    }
+    provider = fbProvider;
   }
 
   const email = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '';

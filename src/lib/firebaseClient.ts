@@ -175,11 +175,10 @@ export async function clearFirebaseBrowserSession(): Promise<void> {
   await signOut(getFirebaseAuth());
 }
 
-export async function exchangeFirebaseSession(firebaseUser: User, legacyPassword?: string, verification?: string): Promise<{
+export async function exchangeGoogleIdToken(idToken: string, legacyPassword?: string, verification?: string): Promise<{
   user: UserProfileData;
   created: boolean;
 }> {
-  const idToken = await firebaseUser.getIdToken();
   let tabId = window.__sraTabSession?.getTabId() ?? sessionStorage.getItem('sra_tab_id');
   if (!tabId) {
     tabId = `t_${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
@@ -203,4 +202,12 @@ export async function exchangeFirebaseSession(firebaseUser: User, legacyPassword
     throw new FirebaseSessionError(data.message || 'Unable to finish sign-in.', data.code || '');
   }
   return data;
+}
+
+export async function exchangeFirebaseSession(firebaseUser: User, legacyPassword?: string, verification?: string): Promise<{
+  user: UserProfileData;
+  created: boolean;
+}> {
+  const idToken = await firebaseUser.getIdToken();
+  return exchangeGoogleIdToken(idToken, legacyPassword, verification);
 }
