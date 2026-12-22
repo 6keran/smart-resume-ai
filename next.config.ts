@@ -25,7 +25,7 @@ function getLocalDevOrigins(): string[] {
 }
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ['pdf-parse', 'mammoth', 'pg', 'firebase-admin'],
+  serverExternalPackages: ['pdf-parse', 'mammoth', 'pg'],
   // Application data and test databases are local development files.
   outputFileTracingExcludes: {
     '/*': ['./data/**/*'],

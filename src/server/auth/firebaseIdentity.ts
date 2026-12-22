@@ -1,6 +1,5 @@
 import 'server-only';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth, type Auth, type DecodedIdToken } from 'firebase-admin/auth';
+import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTPayload } from 'jose';
 import { firebaseGoogleConfigured, firebaseWebConfig } from '@/lib/firebaseConfig';
 
 export type FirebaseProvider = 'google.com' | 'password';
@@ -23,62 +22,36 @@ export class FirebaseVerificationError extends Error {
   }
 }
 
-const APP_NAME = 'smart-resume-auth';
-const INVALID_CREDENTIAL_CODES = new Set([
-  'auth/argument-error',
-  'auth/id-token-expired',
-  'auth/id-token-revoked',
-  'auth/invalid-id-token',
-  'auth/user-disabled',
-  'auth/user-not-found',
+const FIREBASE_JWKS_URL = new URL(
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com',
+);
+
+const INVALID_TOKEN_JOSE_CODES = new Set([
+  'ERR_JWT_EXPIRED',
+  'ERR_JWT_CLAIM_VALIDATION_FAILED',
+  'ERR_JWT_INVALID',
+  'ERR_JWS_INVALID',
+  'ERR_JWS_SIGNATURE_VERIFICATION_FAILED',
+  'ERR_JWKS_NO_MATCHING_KEY',
+  'ERR_JWKS_MULTIPLE_MATCHING_KEYS',
 ]);
+
+let cachedJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
+
+function getFirebaseJwks() {
+  return cachedJwks ??= createRemoteJWKSet(FIREBASE_JWKS_URL);
+}
 
 function firebaseUnavailable() {
   return new FirebaseVerificationError('Firebase sign-in is temporarily unavailable.', 503, 'firebase-unavailable');
 }
 
-function readCredential(value: string | undefined): string {
-  const trimmed = value?.trim() || '';
-  const quote = trimmed[0];
-  if (trimmed.length >= 2 && (quote === '"' || quote === "'") && trimmed.endsWith(quote)) {
-    return trimmed.slice(1, -1).trim();
-  }
-  return trimmed;
+function invalidTokenError() {
+  return new FirebaseVerificationError('Sign in again to verify your Firebase account.', 401, 'invalid-token');
 }
 
-function readPrivateKey(value: string | undefined): string {
-  return readCredential(value).replace(/\\r\\n|\\[rn]/g, '\n').replace(/\r\n?/g, '\n').trim();
-}
-
-function adminErrorCode(error: unknown): string {
-  if (error && typeof error === 'object' && 'code' in error &&
-      typeof error.code === 'string' && /^[a-z0-9][a-z0-9/_-]{0,79}$/i.test(error.code)) {
-    return error.code;
-  }
-  return 'unknown';
-}
-
-function logAdminError(stage: 'initialization' | 'token verification', error: unknown, idToken?: string) {
-  const heading = '[Firebase Auth] Admin ' + stage + ' failed (' + adminErrorCode(error) + ').';
-  if (process.env.NODE_ENV !== 'development' || !(error instanceof Error)) {
-    console.error(heading);
-    return;
-  }
-
-  // Log the message only. SDK error objects can also carry requests and credentials.
-  let message = error.message;
-  const key = process.env.FIREBASE_PRIVATE_KEY;
-  for (const secret of [idToken, readCredential(process.env.FIREBASE_CLIENT_EMAIL), key, readPrivateKey(key)]) {
-    if (secret) message = message.replaceAll(secret, '[redacted]');
-  }
-  message = message
-    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[redacted private key]')
-    .replace(/\b(?:Bearer\s+\S+|ya29\.[\w.-]+|eyJ[\w-]+\.[\w-]+\.[\w-]*)/gi, '[redacted token]');
-  console.error(heading, message.slice(0, 1000));
-}
-
-function getFirebaseAdminAuth(): Auth {
-  const projectId = firebaseWebConfig.projectId;
+function getConfiguredProjectId(): string {
+  const projectId = (firebaseWebConfig.projectId || process.env.FIREBASE_PROJECT_ID || '').trim();
   if (!firebaseGoogleConfigured || !projectId) {
     throw new Error('Set the Firebase web app variables, including NEXT_PUBLIC_FIREBASE_PROJECT_ID, in the project environment.');
   }
@@ -90,17 +63,28 @@ function getFirebaseAdminAuth(): Auth {
   )) {
     throw new Error('FIREBASE_AUTH_EMULATOR_HOST requires a loopback host and a demo project in local development.');
   }
+  return projectId;
+}
 
-  const existingApp = getApps().find((app) => app.name === APP_NAME);
-  if (existingApp) return getAuth(existingApp);
-  if (emulatorHost) return getAuth(initializeApp({ projectId }, APP_NAME));
+function adminErrorCode(error: unknown): string {
+  if (error && typeof error === 'object' && 'code' in error &&
+      typeof error.code === 'string' && /^[a-z0-9/_-]{1,80}$/i.test(error.code)) {
+    return error.code;
+  }
+  return 'unknown';
+}
 
-  const clientEmail = readCredential(process.env.FIREBASE_CLIENT_EMAIL);
-  const privateKey = readPrivateKey(process.env.FIREBASE_PRIVATE_KEY);
-  const missing = [!clientEmail && 'FIREBASE_CLIENT_EMAIL', !privateKey && 'FIREBASE_PRIVATE_KEY'].filter(Boolean);
-  if (missing.length) throw new Error('Set ' + missing.join(' and ') + ' in the server environment.');
+function logVerificationError(stage: 'configuration' | 'token verification', error: unknown, idToken?: string) {
+  const heading = '[Firebase Auth] ' + stage + ' failed (' + adminErrorCode(error) + ').';
+  if (process.env.NODE_ENV !== 'development' || !(error instanceof Error)) {
+    console.error(heading);
+    return;
+  }
 
-  return getAuth(initializeApp({ projectId, credential: cert({ projectId, clientEmail, privateKey }) }, APP_NAME));
+  let message = error.message;
+  if (idToken) message = message.replaceAll(idToken, '[redacted]');
+  message = message.replace(/\b(?:Bearer\s+\S+|ya29\.[\w.-]+|eyJ[\w-]+\.[\w-]+\.[\w-]*)/gi, '[redacted token]');
+  console.error(heading, message.slice(0, 1000));
 }
 
 function googlePhotoUrl(picture: unknown): string | null {
@@ -114,39 +98,69 @@ function googlePhotoUrl(picture: unknown): string | null {
   }
 }
 
+interface FirebaseJwtClaims extends JWTPayload {
+  auth_time?: unknown;
+  email?: unknown;
+  email_verified?: unknown;
+  name?: unknown;
+  picture?: unknown;
+  firebase?: {
+    sign_in_provider?: unknown;
+    tenant?: unknown;
+  };
+}
+
 export async function verifyFirebaseIdentity(idToken: string): Promise<FirebaseIdentity> {
-  let auth: Auth;
+  let projectId: string;
   try {
-    auth = getFirebaseAdminAuth();
+    projectId = getConfiguredProjectId();
   } catch (error) {
-    logAdminError('initialization', error, idToken);
+    logVerificationError('configuration', error, idToken);
     throw firebaseUnavailable();
   }
 
-  let claims: DecodedIdToken;
+  if (!idToken || typeof idToken !== 'string') {
+    throw invalidTokenError();
+  }
+
+  let claims: FirebaseJwtClaims;
   try {
-    claims = await auth.verifyIdToken(idToken, true);
+    const { payload } = await jwtVerify(idToken, getFirebaseJwks(), {
+      algorithms: ['RS256'],
+      issuer: `https://securetoken.google.com/${projectId}`,
+      audience: projectId,
+      clockTolerance: 30,
+    });
+    claims = payload as FirebaseJwtClaims;
   } catch (error) {
-    if (INVALID_CREDENTIAL_CODES.has(adminErrorCode(error))) {
-      if (process.env.NODE_ENV === 'development') logAdminError('token verification', error, idToken);
-      throw new FirebaseVerificationError('Sign in again to verify your Firebase account.', 401, 'invalid-token');
+    if (error instanceof joseErrors.JOSEError && INVALID_TOKEN_JOSE_CODES.has(error.code)) {
+      if (process.env.NODE_ENV === 'development') logVerificationError('token verification', error, idToken);
+      throw invalidTokenError();
     }
-    logAdminError('token verification', error, idToken);
+    logVerificationError('token verification', error, idToken);
     throw firebaseUnavailable();
   }
 
-  const provider = claims.firebase.sign_in_provider;
-  if (claims.firebase.tenant || (provider !== 'google.com' && provider !== 'password')) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (typeof claims.sub !== 'string' || !claims.sub.trim() || claims.sub.length > 128) {
+    throw invalidTokenError();
+  }
+  if (typeof claims.auth_time === 'number' && claims.auth_time > nowSec + 60) {
+    throw invalidTokenError();
+  }
+
+  const provider = claims.firebase?.sign_in_provider;
+  if (claims.firebase?.tenant || (provider !== 'google.com' && provider !== 'password')) {
     throw new FirebaseVerificationError('This Firebase sign-in method is unavailable.', 401, 'invalid-token');
   }
 
-  const email = claims.email?.trim().toLowerCase();
+  const email = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '';
   if (claims.email_verified !== true || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new FirebaseVerificationError('Verify your email address, then sign in again.', 403, 'email-unverified');
   }
 
   return {
-    uid: claims.uid,
+    uid: claims.sub,
     email,
     name: typeof claims.name === 'string' ? claims.name.replaceAll('\0', '').trim().slice(0, 70) || null : null,
     photoUrl: provider === 'google.com' ? googlePhotoUrl(claims.picture) : null,

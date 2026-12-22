@@ -81,9 +81,14 @@ export function firebaseErrorMessage(error: unknown): string {
     case 'auth/network-request-failed':
       return 'Could not connect to Firebase. Check your connection and try again.';
     default: {
+      console.error('[Firebase Client] Unexpected auth error:', error);
       const code = errorCode(error);
-      return /^[a-z0-9/_-]{1,64}$/i.test(code)
-        ? `Firebase authentication could not finish (${code}). Please try again.`
+      if (/^[a-z0-9/_-]{1,64}$/i.test(code)) {
+        return `Firebase authentication could not finish (${code}). Please try again.`;
+      }
+      const detail = (error instanceof Error ? error.message : String(error ?? '')).trim().slice(0, 160);
+      return detail
+        ? `Firebase authentication could not finish: ${detail}`
         : 'Firebase authentication could not finish. Please try again.';
     }
   }
