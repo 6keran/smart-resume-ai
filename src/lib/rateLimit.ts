@@ -16,7 +16,14 @@ export function checkAnonymousAtsRateLimit(req: Request, options: RateLimitOptio
   return consumeQuota(stateKey(['anonymous-ats', extractTrustedClientIp(req.headers)]), options.limit ?? 5, options.windowMs ?? 600_000);
 }
 
-const authLimits = { login: [10, 300_000], firebase_login: [10, 300_000], admin_login: [5, 300_000], register: [5, 900_000] };
+const authLimits = {
+  login: [10, 300_000],
+  firebase_login: [10, 300_000],
+  admin_login: [5, 300_000],
+  register: [5, 900_000],
+  forgot_password: [5, 900_000],
+  reset_password: [10, 900_000],
+};
 export function checkAuthRateLimit(req: Request, action: keyof typeof authLimits, options: RateLimitOptions = {}) {
   const [limit, windowMs] = authLimits[action];
   return consumeQuota(stateKey(['auth', action, extractTrustedClientIp(req.headers)]), options.limit ?? limit, options.windowMs ?? windowMs);

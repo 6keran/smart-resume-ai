@@ -156,10 +156,12 @@ export async function proxy(request: NextRequest) {
     pathname === '/resume-analyzer' ||
     pathname === '/ats-score' ||
     pathname === '/workspace' ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password' ||
     pathname.startsWith('/skills/certificate/');
   if (isPublicPage) {
     const res = forwardWithPathname(request, pathname);
-    if (pathname === '/') {
+    if (pathname === '/' || pathname === '/forgot-password' || pathname === '/reset-password') {
       applyNoStoreHeaders(res);
     }
     return res;
@@ -172,6 +174,8 @@ export async function proxy(request: NextRequest) {
     '/api/auth/login',
     '/api/auth/firebase',
     '/api/auth/register',
+    '/api/auth/forgot-password',
+    '/api/auth/reset-password',
     '/api/auth/logout',
     '/api/auth/me',
     '/api/auth/session-check',
@@ -233,6 +237,27 @@ export async function proxy(request: NextRequest) {
             {
               error: 'Too many registration attempts. Please wait a few minutes before trying again.',
               message: 'Too many registration attempts. Please wait a few minutes before trying again.',
+              retryAfter: rateLimit.retryAfter,
+            },
+            {
+              status: 429,
+              headers: {
+                'Retry-After': String(rateLimit.retryAfter),
+                'X-RateLimit-Limit': String(rateLimit.limit),
+                'X-RateLimit-Remaining': '0',
+                'X-RateLimit-Reset': String(rateLimit.resetInSeconds),
+              },
+            }
+          );
+        }
+      } else if (normalizedPath === '/api/auth/forgot-password' || normalizedPath === '/api/auth/reset-password') {
+        const action = normalizedPath.endsWith('/forgot-password') ? 'forgot_password' : 'reset_password';
+        const rateLimit = await checkAuthRateLimit(request, action);
+        if (!rateLimit.allowed) {
+          return NextResponse.json(
+            {
+              error: 'Too many password recovery attempts. Please wait a few minutes before trying again.',
+              message: 'Too many password recovery attempts. Please wait a few minutes before trying again.',
               retryAfter: rateLimit.retryAfter,
             },
             {

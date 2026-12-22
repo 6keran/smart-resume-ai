@@ -175,6 +175,14 @@ async function ensureAuthSchema(db: ReturnType<typeof getDb>): Promise<void> {
           metadata_json TEXT,
           created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS password_reset_tokens (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          token_hash TEXT UNIQUE NOT NULL,
+          expires_at TEXT NOT NULL,
+          used_at TEXT,
+          created_at TEXT NOT NULL
+        );
       `);
 
       const requiredUsersColumns: Array<[string, string]> = [
@@ -217,6 +225,8 @@ async function ensureAuthSchema(db: ReturnType<typeof getDb>): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_auth_sessions_tab ON auth_sessions(actor_type, tab_id);
         CREATE INDEX IF NOT EXISTS idx_auth_sessions_token ON auth_sessions(token_hash);
         CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at);
+        CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset_tokens(user_id);
+        CREATE INDEX IF NOT EXISTS idx_password_reset_token ON password_reset_tokens(token_hash);
       `);
       authSessionsSchemaEnsured = true;
     } catch (error) {
@@ -823,6 +833,137 @@ export async function loginUser(data: {
     },
     sessionToken,
   };
+}
+
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+
+export async function createPasswordResetToken(emailRaw: string): Promise<{
+  userId: string;
+  name: string;
+  email: string;
+  token: string;
+  expiresAt: string;
+} | null> {
+  const email = (emailRaw || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return null;
+  }
+
+  const db = getDb();
+  await ensureAuthSchema(db);
+
+  const user = (await db.prepare(`
+    SELECT id, name, email, is_active
+    FROM users
+    WHERE LOWER(email) = ?
+    ORDER BY
+      CASE WHEN password_hash IS NOT NULL AND length(trim(password_hash)) > 0 THEN 1 ELSE 0 END DESC,
+      updated_at DESC
+    LIMIT 1
+  `).get(email)) as { id: string; name: string; email: string | null; is_active: number | null } | undefined;
+
+  if (!user || !user.email || Number(user.is_active) === 0) {
+    return null;
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashSessionToken(rawToken);
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + PASSWORD_RESET_TTL_MS).toISOString();
+
+  await db.transaction(async (tx) => {
+    await lockUserEmail(tx, email);
+    await tx.prepare('DELETE FROM password_reset_tokens WHERE expires_at < ?').run(now);
+    await tx.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL').run(now, user.id);
+    await tx.prepare(`
+      INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, used_at, created_at)
+      VALUES (?, ?, ?, ?, NULL, ?)
+    `).run(`prt_${crypto.randomUUID()}`, user.id, tokenHash, expiresAt, now);
+  });
+
+  await logAuditEvent({
+    eventType: 'PASSWORD_RESET_REQUESTED',
+    actorType: 'USER',
+    actorId: user.id,
+    description: 'Password reset token requested.',
+    metadata: { userId: user.id },
+  });
+
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    token: rawToken,
+    expiresAt,
+  };
+}
+
+export async function resetPasswordWithToken(rawToken: string, newPassword: string): Promise<{ userId: string }> {
+  const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+  if (token.length < 16 || token.length > 256) {
+    throw new Error('Invalid or expired password reset link.');
+  }
+
+  await checkNewPassword(newPassword);
+  const newPasswordHash = await hashPassword(newPassword);
+  const tokenHash = hashSessionToken(token);
+  const db = getDb();
+  await ensureAuthSchema(db);
+
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+
+  const userId = await db.transaction(async (tx) => {
+    const tokenRow = (await tx.prepare(`
+      SELECT id, user_id, expires_at, used_at
+      FROM password_reset_tokens
+      WHERE token_hash = ?
+      LIMIT 1 FOR UPDATE
+    `).get(tokenHash)) as { id: string; user_id: string; expires_at: string; used_at: string | null } | undefined;
+
+    if (!tokenRow || tokenRow.used_at !== null || new Date(tokenRow.expires_at).getTime() <= nowMs) {
+      throw new Error('Invalid or expired password reset link.');
+    }
+
+    const userRow = (await tx.prepare('SELECT id, is_active FROM users WHERE id = ? FOR UPDATE').get(tokenRow.user_id)) as
+      | { id: string; is_active: number | null }
+      | undefined;
+    if (!userRow || Number(userRow.is_active) === 0) {
+      throw new Error('Invalid or expired password reset link.');
+    }
+
+    const marked = await tx.prepare('UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL').run(now, tokenRow.id);
+    if (!marked.changes) {
+      throw new Error('Invalid or expired password reset link.');
+    }
+
+    const rotatedSessionToken = `tab_scoped_${crypto.randomUUID()}`;
+    await tx.prepare(`
+      UPDATE users
+      SET password_hash = ?, session_token = ?, updated_at = ?
+      WHERE id = ?
+    `).run(newPasswordHash, rotatedSessionToken, now, userRow.id);
+
+    await tx.prepare(`
+      UPDATE auth_sessions
+      SET revoked_at = ?
+      WHERE actor_type = 'USER' AND actor_id = ? AND revoked_at IS NULL
+    `).run(now, userRow.id);
+
+    await tx.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').run(now);
+    return userRow.id;
+  });
+
+  await logAuditEvent({
+    eventType: 'PASSWORD_RESET_COMPLETED',
+    actorType: 'USER',
+    actorId: userId,
+    description: 'User password was reset via recovery token.',
+    metadata: { userId },
+  });
+
+  return { userId };
 }
 
 type FirebaseAccountRow = {

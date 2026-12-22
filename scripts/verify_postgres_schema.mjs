@@ -63,6 +63,7 @@ const REQUIRED_TABLES = [
   'courses',
   'users',
   'auth_sessions',
+  'password_reset_tokens',
   'visitors',
   'resumes',
   'resume_analyses',
@@ -238,6 +239,14 @@ const CRITICAL_COLUMNS = {
     'created_at',
     'last_active_at',
   ],
+  password_reset_tokens: [
+    'id',
+    'user_id',
+    'token_hash',
+    'expires_at',
+    'used_at',
+    'created_at',
+  ],
   audit_events: [
     'id',
     'event_type',
@@ -284,6 +293,10 @@ const CRITICAL_INDEXES = {
     'idx_auth_sessions_actor',
     'idx_auth_sessions_tab',
     'idx_auth_sessions_token',
+  ],
+  password_reset_tokens: [
+    'idx_password_reset_user',
+    'idx_password_reset_token',
   ],
   audit_events: [
     'idx_audit_created',

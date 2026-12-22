@@ -18,8 +18,6 @@ import {
   BadgeCheck,
   Briefcase,
   ShieldCheck,
-  X,
-  HelpCircle,
 } from 'lucide-react';
 import { useUserProfile } from '@/components/user/UserContext';
 import { useTurnstileChallenge } from '@/components/ats/useAtsChallenge';
@@ -80,26 +78,11 @@ function LoginForm() {
   } | null>(null);
   const [linkPassword, setLinkPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [showForgotModal, setShowForgotModal] = useState(false);
-  const [resetMessage, setResetMessage] = useState('');
-  const [sendingReset, setSendingReset] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  // Escape key handling for Forgot Password modal
-  useEffect(() => {
-    if (!showForgotModal) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowForgotModal(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showForgotModal]);
 
   // If already authenticated, redirect immediately to dashboard
   useEffect(() => {
@@ -205,25 +188,6 @@ function LoginForm() {
     setError(null);
     if (firebaseWebConfigured) {
       void import('@/lib/firebaseClient').then(firebase => firebase.clearFirebaseBrowserSession()).catch(() => {});
-    }
-  };
-
-  const sendPasswordReset = async () => {
-    const address = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
-      setResetMessage('Enter your email address on the sign-in form first.');
-      return;
-    }
-    setSendingReset(true);
-    setResetMessage('');
-    try {
-      const firebase = await import('@/lib/firebaseClient');
-      await firebase.resetFirebasePassword(address);
-      setResetMessage('If the address has a Firebase password account, check its inbox for the reset link.');
-    } catch {
-      setResetMessage('Could not send a reset email. Please try again.');
-    } finally {
-      setSendingReset(false);
     }
   };
 
@@ -539,13 +503,12 @@ function LoginForm() {
                 >
                   Password
                 </label>
-                <button
-                  type="button"
-                  onClick={() => { setResetMessage(''); setShowForgotModal(true); }}
-                  className="text-xs font-medium text-[var(--accent)] hover:underline focus:outline-none cursor-pointer"
+                <Link
+                  href={`/forgot-password${safeFrom !== '/dashboard' ? `?from=${encodeURIComponent(safeFrom)}` : ''}`}
+                  className="text-xs font-medium text-[var(--accent)] hover:underline focus:outline-none"
                 >
                   Forgot password?
-                </button>
+                </Link>
               </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--text-secondary)]">
@@ -639,72 +602,6 @@ function LoginForm() {
           </div>
         </div>
       </motion.div>
-
-      {/* Forgot Password Information Modal */}
-      {showForgotModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="forgot-password-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--text-primary)]/40"
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="reference-panel w-full max-w-md rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] p-6 shadow-2xl space-y-4"
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--glass-border)]">
-              <div className="flex items-center gap-2 text-[var(--accent)]">
-                <HelpCircle className="w-5 h-5" />
-                <h3 id="forgot-password-title" className="font-bold text-base text-[var(--text-primary)]">
-                  Password Recovery Notice
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowForgotModal(false)}
-                className="p-1 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--glass-bg)] cursor-pointer transition-colors"
-                aria-label="Close dialog"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="text-xs sm:text-sm text-[var(--text-secondary)] space-y-2.5 leading-relaxed">
-              {firebaseWebConfigured && (
-                <>
-                  <p>For a Firebase password account, enter your email on the sign-in form and request a reset link.</p>
-                  <button
-                    type="button"
-                    onClick={sendPasswordReset}
-                    disabled={sendingReset}
-                    className="btn-secondary px-3 py-2 text-xs font-semibold disabled:opacity-50"
-                  >
-                    {sendingReset ? 'Sending…' : 'Send reset email'}
-                  </button>
-                  {resetMessage && <p role="status">{resetMessage}</p>}
-                </>
-              )}
-              <p>
-                For an original Smart Resume AI password, contact an administrator for help recovering your account.
-              </p>
-              <p className="p-3 rounded-xl bg-[var(--glass-bg)] border border-[var(--glass-border)] text-xs text-[var(--text-primary)]">
-                <strong>Tip:</strong> If you are already logged in on another device or remember your current password, you can change it anytime in your dashboard profile.
-              </p>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowForgotModal(false)}
-                className="px-4 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold hover:bg-[var(--accent-hover)] transition-colors cursor-pointer shadow-xs"
-              >
-                Understood
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      )}
     </div>
   );
 }
