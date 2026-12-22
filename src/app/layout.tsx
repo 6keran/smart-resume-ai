@@ -72,6 +72,8 @@ function isPublicLayoutPath(pathname: string): boolean {
     pathname === '/' ||
     pathname === '/login' ||
     pathname === '/register' ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password' ||
     pathname === '/admin/login' ||
     pathname === '/privacy' ||
     pathname === '/terms' ||

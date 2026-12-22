@@ -37,6 +37,8 @@ export function Header() {
     pathname?.startsWith('/workspace') ||
     pathname === '/login' ||
     pathname === '/register' ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password' ||
     (pathname === '/' && !user)
   ) {
     return null;

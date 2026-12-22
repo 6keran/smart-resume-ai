@@ -10,7 +10,7 @@ function localDestination(from: string | null) {
 
 export function getUserAuthDestination(from: string | null): string {
   const to = localDestination(from);
-  if (!to || ['/login', '/register', '/admin'].includes(to.path) || to.path.startsWith('/admin/')) return '/dashboard';
+  if (!to || ['/login', '/register', '/forgot-password', '/reset-password', '/admin'].includes(to.path) || to.path.startsWith('/admin/')) return '/dashboard';
   return to.href;
 }
 

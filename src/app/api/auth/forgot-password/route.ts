@@ -35,12 +35,17 @@ export async function POST(req: Request) {
 
     const issued = await createPasswordResetOtp(email);
     if (issued) {
-      await sendOtpEmail({
+      const delivery = await sendOtpEmail({
         userId: issued.userId,
         to: issued.email,
         name: issued.name,
         otp: issued.otp,
       });
+      if (!delivery.delivered) {
+        console.error(
+          `[Auth Forgot Password] OTP generated for user ${issued.userId}, but email delivery failed (${delivery.reason || 'unknown'}).`,
+        );
+      }
     }
 
     return NextResponse.json(GENERIC_OTP_RESPONSE, {

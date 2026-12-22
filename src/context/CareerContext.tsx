@@ -51,6 +51,8 @@ export function CareerProvider({ children }: { children: React.ReactNode }) {
   const isPublicOrAdmin =
     pathname === '/login' ||
     pathname === '/register' ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password' ||
     Boolean(pathname?.startsWith('/admin'));
 
   const refreshSkills = useCallback(async () => {

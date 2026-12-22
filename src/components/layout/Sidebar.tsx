@@ -34,6 +34,8 @@ export function Sidebar() {
     pathname?.startsWith('/workspace') ||
     pathname === '/login' ||
     pathname === '/register' ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password' ||
     pathname === '/faq' ||
     (pathname === '/' && !user)
   ) {
