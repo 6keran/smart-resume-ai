@@ -80,8 +80,12 @@ export function firebaseErrorMessage(error: unknown): string {
       return 'This domain is not authorized in Firebase Authentication. Open the app on localhost or add this domain in Firebase Console.';
     case 'auth/network-request-failed':
       return 'Could not connect to Firebase. Check your connection and try again.';
-    default:
-      return 'Firebase authentication could not finish. Please try again.';
+    default: {
+      const code = errorCode(error);
+      return /^[a-z0-9/_-]{1,64}$/i.test(code)
+        ? `Firebase authentication could not finish (${code}). Please try again.`
+        : 'Firebase authentication could not finish. Please try again.';
+    }
   }
 }
 

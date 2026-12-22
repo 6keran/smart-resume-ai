@@ -2,6 +2,9 @@
   "name": "smart-resume-ai",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3000",
     "dev:local": "next dev -H localhost -p 3000",
